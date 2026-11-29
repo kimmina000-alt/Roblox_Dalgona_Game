@@ -1,8 +1,8 @@
 # D47 대량 납품 3D (묶음 1201, 2026-11-29, 달고나 게임 세션 → 3D 세션)
 #   ① 공장 뒷벽 롤 셔터: 가게 3D 공장동 '공장 뒤 셔터' 벽 가운데 트럭 문 DockDoor 10 × 10 (판매 세션 feat/delivery-1201)
-#      가로 판 12장으로 나눔 → 코드가 아래 판부터 위로 올려 감는 것처럼 보이게 (Shutter_Slat01 = 맨 아래 … 12 = 맨 위).
+#      가로 판 8장으로 나눔 → 코드가 아래 판부터 위로 올려 감는 것처럼 보이게 (Shutter_Slat01 = 맨 아래 … 08 = 맨 위).
 #      위 감는 통 Shutter_Box · 양옆 레일 Shutter_Rails (움직이지 않음).
-#   ② 파스텔 트럭: 민트 운전석 + 분홍 짐칸, 짐칸 양옆에 달고나 그림 + "달고나 골목" 글씨. 짐칸 뒷문 2장(Truck_DoorL/R) · 바퀴 4개(Truck_Wheel_*) 따로.
+#   ② 파스텔 트럭: 민트 운전석 + 분홍 짐칸, 짐칸 양옆에 달고나 그림 + "달고나 골목" 글씨. 짐칸 뒷문 CargoDoor(위 경첩) · 바퀴 4개(Truck_Wheel_*) 따로.
 #      짐칸 바닥 높이 2.6 = 출고장 롤러 윗면과 같음 → 상자가 롤러에서 짐칸으로 바로 미끄러짐.
 #   ③ 납품 상자 (25개 들이): 골판지 + 테이프 + 앞면은 비움 (코드가 도안 스티커), 한 변 1.6.
 #   ④ 출고장 롤러: 틀 + 롤러 묶음 (윗면 2.6, 상자는 -Y 쪽(앞 끝)으로 흘러감).
@@ -54,7 +54,7 @@ SIDE_NX = Matrix(((0, 0, -1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 
 # ───────── ① 롤 셔터 ─────────
 def build_shutter(ox):
-    W, H, N = 10.0, 10.0, 12  # 판매 세션 자리(feat/delivery-1201): 공장 뒤 셔터 벽 가운데 트럭 문 DockDoor 10 × 10
+    W, H, N = 10.0, 10.0, 8   # 판매 세션 자리(feat/delivery-1201): 공장 뒤 셔터 벽 가운데 트럭 문 DockDoor 10 × 10
     sh = H / N
     for i in range(N):
         p = part(f"Shutter_Slat{i + 1:02d}", f"셔터 판 {i + 1}/{N} (01 = 맨 아래). 폭 {W} × 높이 {sh:.2f}. 올릴 때 아래 판부터 위 통 쪽으로 감기게 (코드)")
@@ -130,16 +130,17 @@ def build_truck(ox):
     # 뒤 빨간 불 2
     for sx in (-1, 1):
         box(body, (ox + sx * (Wd / 2 - 0.5), yb + 0.33, 1.95), (0.6, 0.1, 0.35), RED_L, bev=0.05, seg=1)
-    # 짐칸 뒷문 2장 (제작 화면 세션 연출 코드 feat/delivery-fx-1201: Truck_DoorL/R, 경첩 = 문 바깥 세로 끝, 바깥으로 ∓100°)
+    # 짐칸 뒷문 1장 CargoDoor (제작 화면 세션 연출 코드: 위 모서리가 경첩, 위로 약 100° 들어 올림)
     dh = TOP - FLOOR - 0.5
-    for nm, sx in (("Truck_DoorL", 1), ("Truck_DoorR", -1)):
-        d = part(nm, f"짐칸 뒷문 ({'Roblox -X' if sx > 0 else 'Roblox +X'} 쪽). 경첩 = 문 바깥 세로 끝 (부품 표의 hinge), 열 때 바깥으로 약 100° 돌림")
-        dw = Wd / 2 - 0.1
-        cx = ox + sx * (Wd / 2 - 0.05 - dw / 2)
-        box(d, (cx, yb + 0.1, FLOOR + 0.25 + dh / 2), (dw, 0.2, dh), PINK_D, bev=0.12, seg=2)
-        box(d, (cx, yb + 0.22, FLOOR + 0.25 + dh / 2), (dw - 0.6, 0.06, dh - 0.8), PINK, bev=0.05, seg=1)
-        box(d, (ox + sx * 0.35, yb + 0.28, FLOOR + 0.25 + dh * 0.5), (0.12, 0.1, 1.4), CREAM, bev=0.03, seg=1)
-        flat_shape(d, (cx, yb + 0.26, FLOOR + 0.25 + dh * 0.72), [(x * 0.4, y * 0.4) for x, y in star_pts(1)], 0.04, BUTTER, m=rot(x=-90))
+    d = part("CargoDoor", "짐칸 뒷문 한 장 (뒤 +Z 쪽). 경첩 = 문 위 모서리 (부품 표의 hinge), 위로 약 100° 들어 올려 엶")
+    dw = Wd - 0.3
+    dz0 = FLOOR + 0.25
+    box(d, (ox, yb + 0.1, dz0 + dh / 2), (dw, 0.2, dh), PINK_D, bev=0.12, seg=2)
+    box(d, (ox, yb + 0.22, dz0 + dh / 2), (dw - 0.7, 0.06, dh - 0.8), PINK, bev=0.05, seg=1)
+    box(d, (ox, yb + 0.3, dz0 + 0.5), (1.6, 0.12, 0.18), CREAM, bev=0.04, seg=1)          # 아래 손잡이
+    for k in range(3):                                                                    # 가로 보강대
+        box(d, (ox, yb + 0.25, dz0 + 1.4 + k * 1.4), (dw - 0.8, 0.06, 0.12), PINK_D, bev=0, seg=1)
+    flat_shape(d, (ox, yb + 0.26, dz0 + dh * 0.8), [(x * 0.5, y * 0.5) for x, y in star_pts(1)], 0.04, BUTTER, m=rot(x=-90))
     # 바퀴 4 (가운데 = 바퀴 축, 굴릴 때 Roblox X축으로 돌림)
     R, Tw = 1.3, 0.9
     for nm, wy in (("F", yf + 2.6), ("R", yb - 2.6)):
@@ -158,7 +159,7 @@ def build_truck(ox):
 
 # ───────── ③ 납품 상자 ─────────
 def build_box(ox):
-    S, Hh = 1.6, 1.2    # 한 변 약 1.6 (판매·제작 화면 세션), 앞(-Z) 면은 스티커 판만
+    S, Hh = 1.6, 1.2    # 제작 화면 세션: 한 변 약 1.6, 앞(-Z) 면은 코드가 도안 스티커를 붙이니 비워 둠
     b = part("DeliveryBox", "납품 상자 (25개 들이) 골판지 + 테이프. 앞(-Z) 면은 비움 (코드가 도안 스티커). Studio에서 피벗 = 가운데")
     box(b, (ox, 0, Hh / 2), (S, S, Hh), KRAFT, bev=0.05, seg=2)
     box(b, (ox, 0, Hh + 0.005), (S - 0.04, 0.03, 0.015), KRAFT_D, bev=0, seg=1)          # 뚜껑 이음
@@ -166,7 +167,7 @@ def build_box(ox):
     box(b, (ox, S / 2 + 0.01, Hh - 0.18), (0.36, 0.02, 0.36), TAPE, bev=0, seg=1)       # 뒤로 내려온 테이프 (앞은 비움)
     for sx in (-1, 1):                                                                  # 옆면 작은 별 도장
         flat_shape(b, (ox + sx * (S / 2 + 0.01), 0.35, 0.3), star_pts(0.12), 0.01, CHOCO, m=rot(y=90 * sx))
-    st = part("DeliveryBox_Sticker", "앞(-Z)면 도안 스티커 판 (흰 판 0.9 × 0.7). 연출 코드가 이 위에 도안 그림을 붙임. 충돌 끔")
+    st = part("DeliveryBox_Sticker", "앞(-Z)면 흰 스티커 판 0.9 × 0.7 (연출 코드가 도안 그림을 붙일 자리, 안 써도 됨). 충돌 끔")
     box(st, (ox, -S / 2 - 0.015, Hh * 0.47), (0.9, 0.02, 0.7), WHITE, bev=0, seg=1)
     return {"box": ((ox + 3.2, -4.5, 2.8), (ox, 0, 0.6), 35)}
 
@@ -204,7 +205,7 @@ preview(OUT, base, objs, cams, glass_suffix=("_Glass",), res=(1200, 800))
 # 트럭 뒷문 경첩·바퀴 축 (Roblox 좌표, 원점 = 트럭 바닥 가운데)
 L, Wd = 14.4, 6.4
 with open(os.path.join(OUT, base + "_parts.txt"), "a", encoding="utf-8") as fh:
-    fh.write(f"# 트럭(원점 = 트럭 바닥 가운데, 앞 = Roblox -Z): 뒷문 경첩 DoorL x = {-(Wd / 2 - 0.05):.2f}, DoorR x = {Wd / 2 - 0.05:.2f}, z = {L / 2 + 0.1:.2f}, 세로 y 2.85~8.35\n")
+    fh.write(f"# 트럭(원점 = 트럭 바닥 가운데, 앞 = Roblox -Z): CargoDoor 경첩 = 문 위 모서리 y = {2.6 + 0.25 + (8.6 - 2.6 - 0.5):.2f}, z = {L / 2 + 0.1:.2f} (가로선, X축으로 위로 돌림)\n")
     fh.write(f"# 바퀴 축 높이 y = 1.3, 앞바퀴 z = {-L / 2 + 2.6:.2f}, 뒷바퀴 z = {L / 2 - 2.6:.2f}\n")
-    fh.write("# 셔터: 판 12장 각 높이 0.83, 01 = 맨 아래 … 12 = 맨 위. 감는 통 가운데 y 10.7\n")
+    fh.write("# 셔터: 판 8장 각 높이 1.25, 01 = 맨 아래 (y 0~1.25) … 08 = 맨 위. 감는 통 가운데 y 10.7\n")
 print(f"[{base}] done")
