@@ -2,9 +2,9 @@
 #   ① 공장 뒷벽 롤 셔터 (지금 가게 3D 공장동 뒤 "공장 뒤 셔터" 자리 = 폭 36.2 × 높이 27.5에 맞춤)
 #      가로 판 12장으로 나눔 → 코드가 아래 판부터 위로 올려 감는 것처럼 보이게 (Shutter_Slat01 = 맨 아래 … 12 = 맨 위).
 #      위 감는 통 Shutter_Box · 양옆 레일 Shutter_Rails (움직이지 않음).
-#   ② 파스텔 트럭: 민트 운전석 + 분홍 짐칸, 짐칸 양옆에 달고나 그림 + "달고나 골목" 글씨. 짐칸 뒷문 2장(Truck_DoorL/R) · 바퀴 4개(Truck_Wheel_*) 따로.
+#   ② 파스텔 트럭: 민트 운전석 + 분홍 짐칸, 짐칸 양옆에 달고나 그림 + "달고나 골목" 글씨. 짐칸 뒷문 CargoDoor(위 경첩) · 바퀴 4개(Truck_Wheel_*) 따로.
 #      짐칸 바닥 높이 2.6 = 출고장 롤러 윗면과 같음 → 상자가 롤러에서 짐칸으로 바로 미끄러짐.
-#   ③ 납품 상자 (25개 들이): 골판지 + 테이프 + 앞면 도안 스티커 자리(DeliveryBox_Sticker, 흰 판 → 코드가 도안 그림·색).
+#   ③ 납품 상자 (25개 들이): 골판지 + 테이프 + 앞면은 비움 (코드가 도안 스티커), 한 변 1.6.
 #   ④ 출고장 롤러: 틀 + 롤러 묶음 (윗면 2.6, 상자는 -Y 쪽(앞 끝)으로 흘러감).
 # 그림체 = cozy_kit (아늑한 가게 + 파스텔 사탕 공장). 원점·앞은 물건마다 아래 표, Blender (x,y,z) → Roblox (-x, z, y), 앞 = Blender -Y = Roblox -Z.
 #   glb 하나에 넷을 x로 떨어뜨려 넣음 (셔터 x 0, 트럭 x 32, 상자 x 44, 롤러 x 52). 가져온 뒤 물건마다 따로 옮겨 정리.
@@ -130,16 +130,17 @@ def build_truck(ox):
     # 뒤 빨간 불 2
     for sx in (-1, 1):
         box(body, (ox + sx * (Wd / 2 - 0.5), yb + 0.33, 1.95), (0.6, 0.1, 0.35), RED_L, bev=0.05, seg=1)
-    # 짐칸 뒷문 2장 (경첩 = 짐칸 뒤 양 끝 세로선 x = ±(Wd/2 - 0.05), y = yb)
+    # 짐칸 뒷문 1장 CargoDoor (제작 화면 세션 연출 코드: 위 모서리가 경첩, 위로 약 100° 들어 올림)
     dh = TOP - FLOOR - 0.5
-    for nm, sx in (("Truck_DoorL", 1), ("Truck_DoorR", -1)):
-        d = part(nm, f"짐칸 뒷문 ({'Roblox -X' if sx > 0 else 'Roblox +X'} 쪽). 경첩 = 문 바깥 세로 끝 (부품 표의 hinge), 열 때 바깥으로 약 100° 돌림")
-        dw = Wd / 2 - 0.1
-        cx = ox + sx * (Wd / 2 - 0.05 - dw / 2)
-        box(d, (cx, yb + 0.1, FLOOR + 0.25 + dh / 2), (dw, 0.2, dh), PINK_D, bev=0.12, seg=2)
-        box(d, (cx, yb + 0.22, FLOOR + 0.25 + dh / 2), (dw - 0.6, 0.06, dh - 0.8), PINK, bev=0.05, seg=1)
-        box(d, (ox + sx * 0.35, yb + 0.28, FLOOR + 0.25 + dh * 0.5), (0.12, 0.1, 1.4), CREAM, bev=0.03, seg=1)
-        flat_shape(d, (cx, yb + 0.26, FLOOR + 0.25 + dh * 0.72), [(x * 0.45, y * 0.45) for x, y in star_pts(1)], 0.04, BUTTER, m=rot(x=-90))
+    d = part("CargoDoor", "짐칸 뒷문 한 장 (뒤 +Z 쪽). 경첩 = 문 위 모서리 (부품 표의 hinge), 위로 약 100° 들어 올려 엶")
+    dw = Wd - 0.3
+    dz0 = FLOOR + 0.25
+    box(d, (ox, yb + 0.1, dz0 + dh / 2), (dw, 0.2, dh), PINK_D, bev=0.12, seg=2)
+    box(d, (ox, yb + 0.22, dz0 + dh / 2), (dw - 0.7, 0.06, dh - 0.8), PINK, bev=0.05, seg=1)
+    box(d, (ox, yb + 0.3, dz0 + 0.5), (1.6, 0.12, 0.18), CREAM, bev=0.04, seg=1)          # 아래 손잡이
+    for k in range(3):                                                                    # 가로 보강대
+        box(d, (ox, yb + 0.25, dz0 + 1.4 + k * 1.4), (dw - 0.8, 0.06, 0.12), PINK_D, bev=0, seg=1)
+    flat_shape(d, (ox, yb + 0.26, dz0 + dh * 0.8), [(x * 0.5, y * 0.5) for x, y in star_pts(1)], 0.04, BUTTER, m=rot(x=-90))
     # 바퀴 4 (가운데 = 바퀴 축, 굴릴 때 Roblox X축으로 돌림)
     R, Tw = 1.3, 0.9
     for nm, wy in (("F", yf + 2.9), ("R", yb - 3.2)):
@@ -158,17 +159,15 @@ def build_truck(ox):
 
 # ───────── ③ 납품 상자 ─────────
 def build_box(ox):
-    S, Hh = 2.4, 1.6
-    b = part("DeliveryBox", "납품 상자 (25개 들이) 골판지 + 테이프. 원점 = 바닥 가운데, 앞 = -Z(Roblox). 충돌 켬")
-    box(b, (ox, 0, Hh / 2), (S, S, Hh), KRAFT, bev=0.06, seg=2)
-    box(b, (ox, 0, Hh + 0.005), (S - 0.05, 0.04, 0.02), KRAFT_D, bev=0, seg=1)          # 뚜껑 이음
-    box(b, (ox, 0, Hh + 0.012), (S + 0.02, 0.5, 0.02), TAPE, bev=0, seg=1)              # 위 테이프 (가로)
-    for sy in (-1, 1):
-        box(b, (ox, sy * (S / 2 + 0.01), Hh - 0.25), (0.5, 0.02, 0.5), TAPE, bev=0, seg=1)  # 앞뒤로 내려온 테이프
-    flat_shape(b, (ox + 0.75, -S / 2 - 0.01, 0.35), star_pts(0.16), 0.01, CHOCO, m=rot(x=90))   # 위로 표시 비슷한 작은 별 도장
-    st = part("DeliveryBox_Sticker", "앞면 도안 스티커 자리 (흰 판 1.2 × 0.9). 코드가 Decal/Texture로 도안 그림 또는 색. 충돌 끔")
-    box(st, (ox - 0.2, -S / 2 - 0.02, Hh * 0.45), (1.2, 0.02, 0.9), WHITE, bev=0, seg=1)
-    return {"box": ((ox + 4.5, -6.5, 4), (ox, 0, 0.8), 35)}
+    S, Hh = 1.6, 1.2    # 제작 화면 세션: 한 변 약 1.6, 앞(-Z) 면은 코드가 도안 스티커를 붙이니 비워 둠
+    b = part("DeliveryBox", "납품 상자 (25개 들이) 골판지 + 테이프. 앞(-Z) 면은 비움 (코드가 도안 스티커). Studio에서 피벗 = 가운데")
+    box(b, (ox, 0, Hh / 2), (S, S, Hh), KRAFT, bev=0.05, seg=2)
+    box(b, (ox, 0, Hh + 0.005), (S - 0.04, 0.03, 0.015), KRAFT_D, bev=0, seg=1)          # 뚜껑 이음
+    box(b, (ox, 0, Hh + 0.012), (S + 0.02, 0.36, 0.02), TAPE, bev=0, seg=1)             # 위 테이프
+    box(b, (ox, S / 2 + 0.01, Hh - 0.18), (0.36, 0.02, 0.36), TAPE, bev=0, seg=1)       # 뒤로 내려온 테이프 (앞은 비움)
+    for sx in (-1, 1):                                                                  # 옆면 작은 별 도장
+        flat_shape(b, (ox + sx * (S / 2 + 0.01), 0.35, 0.3), star_pts(0.12), 0.01, CHOCO, m=rot(y=90 * sx))
+    return {"box": ((ox + 3.2, -4.5, 2.8), (ox, 0, 0.6), 35)}
 
 
 # ───────── ④ 출고장 롤러 ─────────
