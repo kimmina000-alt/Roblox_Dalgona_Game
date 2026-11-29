@@ -1,6 +1,6 @@
 # D47 대량 납품 3D (묶음 1201, 2026-11-29, 달고나 게임 세션 → 3D 세션)
-#   ① 공장 뒷벽 롤 셔터 (지금 가게 3D 공장동 뒤 "공장 뒤 셔터" 자리 = 폭 36.2 × 높이 27.5에 맞춤)
-#      가로 판 12장으로 나눔 → 코드가 아래 판부터 위로 올려 감는 것처럼 보이게 (Shutter_Slat01 = 맨 아래 … 12 = 맨 위).
+#   ① 공장 뒷벽 롤 셔터: 가게 3D 공장동 '공장 뒤 셔터' 벽 가운데 트럭 문 DockDoor 10 × 10 (판매 세션 feat/delivery-1201)
+#      가로 판 8장으로 나눔 → 코드가 아래 판부터 위로 올려 감는 것처럼 보이게 (Shutter_Slat01 = 맨 아래 … 08 = 맨 위).
 #      위 감는 통 Shutter_Box · 양옆 레일 Shutter_Rails (움직이지 않음).
 #   ② 파스텔 트럭: 민트 운전석 + 분홍 짐칸, 짐칸 양옆에 달고나 그림 + "달고나 골목" 글씨. 짐칸 뒷문 CargoDoor(위 경첩) · 바퀴 4개(Truck_Wheel_*) 따로.
 #      짐칸 바닥 높이 2.6 = 출고장 롤러 윗면과 같음 → 상자가 롤러에서 짐칸으로 바로 미끄러짐.
@@ -54,7 +54,7 @@ SIDE_NX = Matrix(((0, 0, -1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 
 # ───────── ① 롤 셔터 ─────────
 def build_shutter(ox):
-    W, H, N = 36.2, 27.5, 12
+    W, H, N = 10.0, 10.0, 8   # 판매 세션 자리(feat/delivery-1201): 공장 뒤 셔터 벽 가운데 트럭 문 DockDoor 10 × 10
     sh = H / N
     for i in range(N):
         p = part(f"Shutter_Slat{i + 1:02d}", f"셔터 판 {i + 1}/{N} (01 = 맨 아래). 폭 {W} × 높이 {sh:.2f}. 올릴 때 아래 판부터 위 통 쪽으로 감기게 (코드)")
@@ -65,23 +65,23 @@ def build_shutter(ox):
         if i == 0:   # 맨 아래 판: 크림 아래 막대 + 손잡이 2
             box(p, (ox, -0.05, 0.12), (W, 0.4, 0.24), CREAM, bev=0.08, seg=2)
             for sx in (-1, 1):
-                box(p, (ox + sx * W * 0.25, -0.32, sh * 0.45), (1.6, 0.18, 0.25), BUTTER, bev=0.06, seg=2)
+                box(p, (ox + sx * W * 0.25, -0.32, sh * 0.45), (0.9, 0.16, 0.2), BUTTER, bev=0.05, seg=2)
         if i == N // 2:  # 가운데 판: 큰 사탕 별 하나 (파스텔 사탕 공장 결)
-            flat_shape(p, (ox, -0.15, z), star_pts(0.9), 0.06, BUTTER, m=rot(x=90))
+            flat_shape(p, (ox, -0.15, z), star_pts(0.45), 0.05, BUTTER, m=rot(x=90))
     b = part("Shutter_Box", "위 감는 통 (크림 + 분홍 띠). 셔터 판이 이 안으로 말려 들어감. 충돌 켬")
-    box(b, (ox, -0.3, H + 1.0), (W + 1.6, 2.0, 2.0), CREAM, bev=0.4, seg=3)
-    box(b, (ox, -1.32, H + 1.0), (W + 1.0, 0.06, 0.5), PINK, bev=0, seg=1)
+    box(b, (ox, -0.3, H + 0.7), (W + 1.2, 1.4, 1.4), CREAM, bev=0.3, seg=3)
+    box(b, (ox, -1.02, H + 0.7), (W + 0.8, 0.06, 0.35), PINK, bev=0, seg=1)
     r = part("Shutter_Rails", "양옆 레일 (버터색 쇠). 충돌 켬")
     for sx in (-1, 1):
-        box(r, (ox + sx * (W / 2 + 0.3), -0.05, H / 2), (0.6, 0.7, H), BUTTER, bev=0.12, seg=2)
-    return {"shutter": ((ox + 14, -38, 16), (ox, 0, 13), 35)}
+        box(r, (ox + sx * (W / 2 + 0.25), -0.05, H / 2), (0.5, 0.6, H), BUTTER, bev=0.1, seg=2)
+    return {"shutter": ((ox + 6, -16, 7), (ox, 0, 5), 35)}
 
 
 # ───────── ② 트럭 ─────────
 def build_truck(ox):
-    L, Wd = 17.0, 7.0
+    L, Wd = 14.4, 6.4                # 판매 세션 자리: 길이 15 (범퍼 포함), 폭 7 안 (거울 포함)
     yf, yb = -L / 2, L / 2           # 앞(운전석) -Y, 뒤(짐칸 문) +Y
-    cab0, cab1 = yf, yf + 5.6
+    cab0, cab1 = yf, yf + 5.0
     car0, car1 = cab1 + 0.3, yb
     FLOOR = 2.6                      # 짐칸 바닥 = 롤러 윗면
     TOP = 8.6
@@ -117,7 +117,7 @@ def build_truck(ox):
     # 양옆 그림: 달고나(막대 꽂힌 금빛 원 + 별) + 글씨
     for side, M in ((1, SIDE_PX), (-1, SIDE_NX)):
         xo = ox + side * (Wd / 2 + 0.02)
-        dy = car0 + 2.4                      # 달고나 그림은 앞쪽
+        dy = car0 + 1.9                      # 달고나 그림은 앞쪽
         dz = (FLOOR + TOP) / 2 + 0.3
         def lay(off):  # 짐칸 옆면에서 바깥으로 off만큼 띄운 판 자리
             return Matrix.Translation((xo + side * off, dy, dz)) @ M
@@ -125,8 +125,8 @@ def build_truck(ox):
         flat_shape(body, (0, 0, 0), poly_pts(1.4, 24), 0.04, DALGONA, m=lay(0.06))
         flat_shape(body, (0, 0, 0), star_pts(0.75), 0.04, DALGONA_D, m=lay(0.1))
         cyl(body, (xo + side * 0.08, dy, dz - 1.5), (xo + side * 0.08, dy, dz - 2.6), 0.1, 0.1, CREAM, seg=6)
-        tx = car0 + 7.2                      # 글씨는 뒤쪽
-        text(body, "달고나 골목", (xo, tx, dz + 0.1), 1.35, 0.08, CHOCO, m=Matrix.Translation((0, 0, 0)) @ M.to_3x3().to_4x4())
+        tx = car0 + 6.3                      # 글씨는 뒤쪽
+        text(body, "달고나 골목", (xo, tx, dz + 0.1), 1.05, 0.08, CHOCO, m=Matrix.Translation((0, 0, 0)) @ M.to_3x3().to_4x4())
     # 뒤 빨간 불 2
     for sx in (-1, 1):
         box(body, (ox + sx * (Wd / 2 - 0.5), yb + 0.33, 1.95), (0.6, 0.1, 0.35), RED_L, bev=0.05, seg=1)
@@ -143,7 +143,7 @@ def build_truck(ox):
     flat_shape(d, (ox, yb + 0.26, dz0 + dh * 0.8), [(x * 0.5, y * 0.5) for x, y in star_pts(1)], 0.04, BUTTER, m=rot(x=-90))
     # 바퀴 4 (가운데 = 바퀴 축, 굴릴 때 Roblox X축으로 돌림)
     R, Tw = 1.3, 0.9
-    for nm, wy in (("F", yf + 2.9), ("R", yb - 3.2)):
+    for nm, wy in (("F", yf + 2.6), ("R", yb - 2.6)):
         for sname, sx in (("L", 1), ("R", -1)):
             w = part(f"Truck_Wheel_{nm}{sname}", "바퀴 (MeshPart 가운데 = 축). 달릴 때 Roblox X축으로 돌림")
             x = ox + sx * (Wd / 2 - Tw / 2 + 0.05)
@@ -151,7 +151,7 @@ def build_truck(ox):
             lathe(w, prof, TIRE, seg=16, c=(x, wy, R), m=rot(y=90))
             lathe(w, [(0, Tw / 2 + 0.01), (R * 0.5, Tw / 2 + 0.01), (R * 0.45, Tw / 2 + 0.06), (0, Tw / 2 + 0.06)], CREAM, seg=12, c=(x, wy, R), m=rot(y=90 if sx > 0 else -90))
     # 바퀴 덮개 (짐칸 밑)
-    for wy in (yf + 2.9, yb - 3.2):
+    for wy in (yf + 2.6, yb - 2.6):
         for sx in (-1, 1):
             box(body, (ox + sx * (Wd / 2 - 0.45), wy, 2.75), (1.1, 3.2, 0.25), CREAM, bev=0.08, seg=1)
     return {"truck": ((ox + 16, -14, 9), (ox, 1, 4), 30), "truck_back": ((ox - 9, 22, 7), (ox, 6, 4), 30)}
@@ -172,7 +172,7 @@ def build_box(ox):
 
 # ───────── ④ 출고장 롤러 ─────────
 def build_roller(ox):
-    Ln, Wd, TOPZ = 12.0, 3.2, 2.6
+    Ln, Wd, TOPZ = 12.0, 3.6, 2.6   # 판매 세션 자리 DockRoller: 길이 12, 폭 4 (틀 포함)
     f = part("Roller_Frame", f"출고장 롤러 틀 (길이 {Ln}, 폭 {Wd}, 윗면 {TOPZ} = 트럭 짐칸 바닥). 원점 = 바닥 가운데, 상자는 Roblox -Z 끝으로 흘러감. 충돌 켬")
     for sx in (-1, 1):
         box(f, (ox + sx * (Wd / 2 + 0.1), 0, TOPZ - 0.05), (0.2, Ln, 0.5), BUTTER, bev=0.06, seg=2)
@@ -201,9 +201,9 @@ base = "dalgona_delivery"
 objs = finish(OUT, base, f"# {base} — tools/blender/delivery.py. 셔터 x 0(원점 = 문 아래 가운데 벽면), 트럭 x 32·상자 x 44·롤러 x 52(Blender, 원점 = 바닥 가운데). Roblox에서는 x 부호 반대")
 preview(OUT, base, objs, cams, glass_suffix=("_Glass",), res=(1200, 800))
 # 트럭 뒷문 경첩·바퀴 축 (Roblox 좌표, 원점 = 트럭 바닥 가운데)
-L, Wd = 17.0, 7.0
+L, Wd = 14.4, 6.4
 with open(os.path.join(OUT, base + "_parts.txt"), "a", encoding="utf-8") as fh:
-    fh.write(f"# 트럭(원점 = 트럭 바닥 가운데, 앞 = Roblox -Z): 뒷문 경첩 DoorL x = {-(Wd / 2 - 0.05):.2f}, DoorR x = {Wd / 2 - 0.05:.2f}, z = {L / 2 + 0.1:.2f}, 세로(y 2.85~8.35)\n")
-    fh.write(f"# 바퀴 축 높이 y = 1.3, 앞바퀴 z = {-L / 2 + 2.9:.2f}, 뒷바퀴 z = {L / 2 - 3.2:.2f}\n")
-    fh.write("# 셔터: 판 12장 각 높이 2.29, 01 = 맨 아래 (y 0~2.29) … 12 = 맨 위. 감는 통 가운데 y 28.5\n")
+    fh.write(f"# 트럭(원점 = 트럭 바닥 가운데, 앞 = Roblox -Z): CargoDoor 경첩 = 문 위 모서리 y = {2.6 + 0.25 + (8.6 - 2.6 - 0.5):.2f}, z = {L / 2 + 0.1:.2f} (가로선, X축으로 위로 돌림)\n")
+    fh.write(f"# 바퀴 축 높이 y = 1.3, 앞바퀴 z = {-L / 2 + 2.6:.2f}, 뒷바퀴 z = {L / 2 - 2.6:.2f}\n")
+    fh.write("# 셔터: 판 8장 각 높이 1.25, 01 = 맨 아래 (y 0~1.25) … 08 = 맨 위. 감는 통 가운데 y 10.7\n")
 print(f"[{base}] done")
