@@ -20,9 +20,9 @@ local A = {}
 
 local P = GrowthConfig.Plots
 local PER_ROW = math.ceil(P.count / 2) -- 한 줄 가게 수 (3)
-local ROAD_W = 32 -- 두 줄 가게 앞선 사이
+local ROAD_W = 40 -- 두 줄 가게 앞선 사이 (2026-11-29 사용자 "길 더 넓게": 32 → 40, GrowthConfig.Plots.rowZNorth -4 → 4와 같이)
 local S_FRONT = P.rowZ + P.size.Z / 2 -- 남쪽 줄 가게 앞선 (-54)
-local N_FRONT = S_FRONT + ROAD_W -- 북쪽 줄 가게 앞선 (-22)
+local N_FRONT = S_FRONT + ROAD_W -- 북쪽 줄 가게 앞선 (-14)
 local ROAD_Z0, ROAD_Z1 = S_FRONT, N_FRONT
 local ROAD_ZC = (ROAD_Z0 + ROAD_Z1) / 2
 local SHOP_HALF = 32 -- 가게 3D 반폭 (2026-11-27 가게 3D 3판: 벽 20.85 + 2층 바깥 계단 10.5 → 31.3. 예전 26 = 폭 46.7 + 걸이 간판)
