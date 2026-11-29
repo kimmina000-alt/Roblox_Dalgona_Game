@@ -456,6 +456,101 @@ local function shipButton(rec, show)
 	rec.button = bb
 end
 
+---------------------------------------------------------------- 채우는 중인 빈 상자 (묶음 1207)
+-- [이 주문 만들기]로 주문이 시작되면 더미 다음 자리에 뚜껑 열린 빈 골판지 상자 하나. 25개가 차면(Boxes +1) 뚜껑 4장을 닫고
+-- 테이프를 붙인 뒤 닫힌 상자(더미)로 바뀌고, 다음 자리에 새 빈 상자. 주문을 멈추거나(Active 0) 다 차거나 출고하면 없어짐.
+-- 서버 속성(Plot<i>.Delivery: Active·Got·Need·Boxes)만 보고 그려서 다른 플레이어 화면에도 같이 보임.
+
+-- 상자 크기를 3D 에셋에서 한 번 잼 (닫힌 상자와 같은 크기로)
+local function measureBox()
+	if boxMeasured then
+		return
+	end
+	local src = asset("Box")
+	if not src then
+		return
+	end
+	local m = cloneStatic(src, nil)
+	local _, size = m:GetBoundingBox()
+	m:Destroy()
+	boxMeasured = true
+	BOX_SIZE = size
+end
+
+local FLAP_T = 0.05
+local FLAP_OPEN = -1.95 -- 뚜껑이 바깥으로 젖혀진 각 (라디안, 0 = 닫힘)
+
+-- 피벗 = 바닥 가운데, 앞 = -Z. 뚜껑 4장은 위 모서리 경첩 (앞뒤 긴 뚜껑, 좌우 짧은 뚜껑)
+local function makeOpenBox(parent, cf)
+	measureBox()
+	local W, H, D = BOX_SIZE.X, BOX_SIZE.Y, BOX_SIZE.Z
+	local m = Instance.new("Model")
+	m.Name = "OpenDeliveryBox"
+	local inside = Color3.fromRGB(170, 124, 78)
+	local root = part(m, "Bottom", Vector3.new(W, FLAP_T, D), CFrame.new(0, FLAP_T / 2, 0), inside, Enum.Material.Cardboard)
+	part(m, "WallF", Vector3.new(W, H, FLAP_T), CFrame.new(0, H / 2, -D / 2 + FLAP_T / 2), C.card, Enum.Material.Cardboard)
+	part(m, "WallB", Vector3.new(W, H, FLAP_T), CFrame.new(0, H / 2, D / 2 - FLAP_T / 2), C.card, Enum.Material.Cardboard)
+	part(m, "WallL", Vector3.new(FLAP_T, H, D), CFrame.new(-W / 2 + FLAP_T / 2, H / 2, 0), C.card, Enum.Material.Cardboard)
+	part(m, "WallR", Vector3.new(FLAP_T, H, D), CFrame.new(W / 2 - FLAP_T / 2, H / 2, 0), C.card, Enum.Material.Cardboard)
+	m.PrimaryPart = root
+	m.WorldPivot = CFrame.new()
+	-- 뚜껑: yaw만큼 돌린 틀에서 앞(-Z) 모서리 경첩, 닫히면 안쪽으로 반만큼 덮음. 짧은 뚜껑이 아래(먼저 닫힘)
+	local flaps = {}
+	for _, s in ipairs({
+		{ yaw = math.pi / 2, half = W / 2, width = D, lift = 0, short = true },
+		{ yaw = -math.pi / 2, half = W / 2, width = D, lift = 0, short = true },
+		{ yaw = 0, half = D / 2, width = W, lift = FLAP_T, short = false },
+		{ yaw = math.pi, half = D / 2, width = W, lift = FLAP_T, short = false },
+	}) do
+		local hinge = CFrame.Angles(0, s.yaw, 0) * CFrame.new(0, H + s.lift, -s.half)
+		local p = part(m, "Flap", Vector3.new(s.width, FLAP_T, s.half), hinge * CFrame.Angles(FLAP_OPEN, 0, 0) * CFrame.new(0, FLAP_T / 2, s.half / 2), C.card, Enum.Material.Cardboard)
+		table.insert(flaps, { p = p, hinge = hinge, half = s.half, short = s.short })
+	end
+	m.Parent = parent
+	m:PivotTo(cf)
+	return m, flaps
+end
+
+-- 뚜껑 닫기(짧은 것 → 긴 것) + 테이프. 끝나면 돌아옴
+local function closeOpenBox(ob)
+	local m, flaps = ob.model, ob.flaps
+	local base = m:GetPivot()
+	local function setAngle(short, a)
+		for _, fl in ipairs(flaps) do
+			if fl.short == short and fl.p.Parent then
+				fl.p.CFrame = base * fl.hinge * CFrame.Angles(a, 0, 0) * CFrame.new(0, FLAP_T / 2, fl.half / 2)
+			end
+		end
+	end
+	for _, short in ipairs({ true, false }) do
+		for t = 1, 8 do
+			if not m.Parent then
+				return
+			end
+			local k = t / 8
+			setAngle(short, FLAP_OPEN * (1 - k * k * (3 - 2 * k)))
+			task.wait(0.03)
+		end
+	end
+	if not m.Parent then
+		return
+	end
+	local top = base * CFrame.new(0, BOX_SIZE.Y + FLAP_T * 2 + 0.012, 0)
+	sound("tape", top.Position, 0.5)
+	-- 테이프: 앞에서 뒤로 쭉 (긴 뚜껑 이음매 위)
+	local tape = part(m, "Tape", Vector3.new(BOX_SIZE.X * 0.22, 0.03, 0.05), top * CFrame.new(0, 0, -BOX_SIZE.Z / 2), C.tape)
+	for t = 1, 8 do
+		if not m.Parent then
+			return
+		end
+		local len = BOX_SIZE.Z * 1.02 * t / 8
+		tape.Size = Vector3.new(BOX_SIZE.X * 0.22, 0.03, len)
+		tape.CFrame = top * CFrame.new(0, 0, -BOX_SIZE.Z * 0.51 + len / 2)
+		task.wait(0.03)
+	end
+	task.wait(0.15)
+end
+
 local function syncSite(rec)
 	local f = rec.f
 	local has = factoryReady(f)
@@ -464,6 +559,23 @@ local function syncSite(rec)
 		buildShutter(rec)
 	end
 	local want = math.clamp(math.floor(tonumber(f:GetAttribute("Boxes")) or 0), 0, 9999)
+	-- 빈 상자가 다 찼음 (25개 더): 뚜껑 닫고 테이프 붙이는 동안 더미는 그대로, 끝나면 그 자리에 닫힌 상자 + 다음 빈 상자
+	if rec.closing then
+		return
+	end
+	if rec.openBox and rec.shown and want > rec.shown and has and not rec.playing and rec.shapeDrawn == f:GetAttribute("Shape") then
+		local ob = rec.openBox
+		rec.openBox = nil
+		rec.closing = true
+		rec.landK = math.min(rec.shown, PILE_MAX) + 1 -- 이 자리 닫힌 상자는 떨어지지 않고 바로 놓임 (소리도 이미 남)
+		task.spawn(function()
+			closeOpenBox(ob)
+			ob.model:Destroy()
+			rec.closing = false
+			syncSite(rec)
+		end)
+		return
+	end
 	local draw = (has and not rec.playing) and math.min(want, PILE_MAX) or (rec.playing and #rec.pile or 0)
 	local shape = f:GetAttribute("Shape")
 	if rec.shapeDrawn ~= shape and not rec.playing then
@@ -479,6 +591,11 @@ local function syncSite(rec)
 		local cf = pileCF(rec, k)
 		if not cf then
 			break
+		end
+		if rec.landK == k then
+			rec.landK = nil
+			table.insert(rec.pile, makeBox(rec.folder, shape, cf))
+			continue
 		end
 		local box = makeBox(rec.folder, shape, cf * CFrame.new(0, 1.2, 0))
 		table.insert(rec.pile, box)
@@ -501,6 +618,35 @@ local function syncSite(rec)
 	end
 	while #rec.pile > draw do
 		table.remove(rec.pile):Destroy()
+	end
+	rec.landK = nil
+	-- 채우는 중인 빈 상자: 주문 진행 중이고 아직 덜 찼을 때 더미 다음 자리
+	local active = (tonumber(f:GetAttribute("Active")) or 0) > 0
+	local got, need = tonumber(f:GetAttribute("Got")) or 0, tonumber(f:GetAttribute("Need")) or 0
+	local openCF = (has and not rec.playing and active and need > 0 and got < need) and pileCF(rec, draw + 1) or nil
+	if openCF then
+		if not rec.openBox then
+			local m, flaps = makeOpenBox(rec.folder, openCF * CFrame.new(0, 0.8, 0))
+			rec.openBox = { model = m, flaps = flaps, cf = openCF }
+			if rec.shown then -- 처음 그릴 때(들어왔을 때)는 조용히
+				sound("thump", openCF.Position, 0.3)
+			end
+			task.spawn(function()
+				for t = 1, 6 do
+					if not m.Parent then
+						return
+					end
+					m:PivotTo(openCF * CFrame.new(0, 0.8 * (1 - t / 6) ^ 2, 0))
+					task.wait(0.025)
+				end
+			end)
+		elseif (rec.openBox.cf.Position - openCF.Position).Magnitude > 0.01 then
+			rec.openBox.cf = openCF
+			rec.openBox.model:PivotTo(openCF)
+		end
+	elseif rec.openBox then
+		rec.openBox.model:Destroy()
+		rec.openBox = nil
 	end
 	rec.shown = want
 	shipButton(rec, has and ownerOf(rec) == player.UserId and f:GetAttribute("Ready") == true and not rec.playing)
@@ -746,6 +892,10 @@ local function play(rec, info)
 	end
 	rec.playing = true
 	shipButton(rec, false)
+	if rec.openBox then -- 출고 중엔 빈 상자 없음
+		rec.openBox.model:Destroy()
+		rec.openBox = nil
+	end
 	local stage = Instance.new("Folder")
 	stage.Name = "ShipFx"
 	stage.Parent = rec.folder
@@ -997,7 +1147,7 @@ local function watchFolder(f)
 	rec.folder.Parent = localRoot
 	sites[f] = rec
 	task.defer(syncSite, rec)
-	for _, a in ipairs({ "Boxes", "Shape", "Ready" }) do
+	for _, a in ipairs({ "Boxes", "Shape", "Ready", "Active", "Got", "Need" }) do
 		f:GetAttributeChangedSignal(a):Connect(function()
 			syncSite(rec)
 		end)
