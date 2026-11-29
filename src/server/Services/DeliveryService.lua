@@ -458,9 +458,9 @@ local function buildDock(i)
 	local mid = (a + b) / 2
 	marker(f, "DockRoller", cf * CFrame.lookAt(mid, mid + (b - a).Unit), Vector3.new(K.roller.width, 0.3, (b - a).Magnitude))
 	marker(f, "DockBoxPile", cf * CFrame.new(K.boxPile), Vector3.new(4, 0.2, 4))
-	-- 출고장 칠판 (UI 세션이 내 화면에서 SurfaceGui를 붙임, 면 = BoardFace "Front" = 공장 안 쪽)
+	-- 출고장 칠판 (UI 세션이 내 화면에서 SurfaceGui를 붙임, 면 = BoardFace "Front" = 뒷길 쪽, 길에서 보임)
 	local bp = K.board.pos
-	local board = marker(f, "DeliveryBoard", cf * CFrame.lookAt(bp, bp + Vector3.new(0, 0, -1)), K.board.size)
+	local board = marker(f, "DeliveryBoard", cf * CFrame.lookAt(bp, bp + Vector3.new(0, 0, 1)), K.board.size)
 	board.Transparency = 0
 	board.Material = Enum.Material.SmoothPlastic
 	board.Color = Color3.fromRGB(46, 78, 60)
