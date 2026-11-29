@@ -74,6 +74,9 @@ local rotateBtn = bigButton("🔄 돌리기", C.cyan, 1)
 local storeBtn = bigButton("💰 팔기", C.yellow, 2)
 storeBtn.Visible = false -- 가구 상점에서 산 가구를 골랐을 때만 (반값)
 local shopBtn = UI.button({ Name = "ShopButton", Text = "🛒 가구 상점", Color = C.green, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(170, 50), TextSize = 18, Parent = topBar })
+-- 테이블보 바꾸기 (묶음 1203): 테이블보 진열 테이블(table3…)을 고르면 보임
+local clothBtn = UI.button({ Name = "ClothButton", Text = "🎨 테이블보 바꾸기", Color = C.pink, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -90), Size = UDim2.fromOffset(220, 52), TextSize = 19, Visible = false, Parent = root })
+fit(clothBtn)
 local cancelBtn = bigButton("취소", C.red, 3)
 local doneBtn = bigButton("✔ 완료", C.green, 4)
 
@@ -188,6 +191,7 @@ local function refresh()
 	end
 	UI.setButton(rotateBtn, { Enabled = selected ~= nil })
 	storeBtn.Visible = selected ~= nil and selected.furn ~= nil
+	clothBtn.Visible = selected ~= nil and selected.furn == "table3" -- 테이블보 진열 테이블 (get items[key].furn)
 	UI.setButton(storeBtn, { Enabled = selected ~= nil })
 end
 
@@ -828,4 +832,111 @@ task.spawn(function()
 	local btn = UI.button({ Name = "Build", Text = "🛠", Color = C.woodLight, Radius = 18, TextSize = 30, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(64, 66), Parent = slot })
 	UI.text({ Text = "꾸미기", TextSize = 17, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 64), Size = UDim2.new(1, 0, 0, 20), Parent = slot })
 	btn.Activated:Connect(enter)
+end)
+
+---------------------------------------------------------------- 테이블보 깅엄 색 고르기 (묶음 1203)
+-- 6색 중 고르기, 안 산 색은 [200코인] 사고 바로 씀. 서버 (저장·부지 세션 feat/cloth-1203 3de4bd5):
+--   BuildAction("get") → { …, cloth = { { id, name, tex, price, owned } × 6 }, items["f<번호>"].cloth = 지금 색 (table3만) }
+--   BuildAction("buyCloth", 색 id) → { ok, kind, name, cloth = 새 목록 } / BuildAction("cloth", "f<번호>", 색 id) → { ok, key, kind }
+--   색 정보는 G.ShopCloth.kinds (분홍 기본 무료, 나머지 200)
+local CLOTH_FALLBACK = {
+	{ id = "red", name = "빨강", color = Color3.fromRGB(220, 70, 70) },
+	{ id = "blue", name = "파랑", color = Color3.fromRGB(70, 120, 220) },
+	{ id = "green", name = "초록", color = Color3.fromRGB(80, 170, 90) },
+	{ id = "yellow", name = "노랑", color = Color3.fromRGB(240, 196, 60) },
+	{ id = "pink", name = "분홍", color = Color3.fromRGB(240, 130, 170) },
+	{ id = "mint", name = "민트", color = Color3.fromRGB(110, 205, 190) },
+}
+local clothWin, clothBody = UI.window({ Name = "ClothPicker", Title = "테이블보 바꾸기", Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(620, 300), ZIndex = 30, Parent = root })
+fit(clothWin, 620, 320)
+local clothGrid = new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), BackgroundTransparency = 1, ZIndex = 31, Parent = clothBody }, {
+	new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -8, 0.5, -6), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+clothWin.Close.Activated:Connect(function()
+	clothWin.Visible = false
+end)
+-- 꾸미기 중에는 다른 화면(HUD 알림)이 숨어 있어서 알림은 위 안내 글로
+local function clothSay(text)
+	hint.Text = text
+end
+-- 꾸미기를 나가면 닫음
+gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+	if not gui.Enabled then
+		clothWin.Visible = false
+	end
+end)
+
+-- 깅엄 무늬 미리 보기 (가로·세로 반투명 띠)
+local function gingham(parent, color, z)
+	local box = new("Frame", { Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, ZIndex = z, Parent = parent }, { UI.corner(10), UI.stroke(C.woodDark, 2) })
+	for k = 0, 5 do
+		new("Frame", { Position = UDim2.new(k / 6, 0, 0, 0), Size = UDim2.new(1 / 12, 0, 1, 0), BackgroundColor3 = color, BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = z + 1, Parent = box })
+		new("Frame", { Position = UDim2.new(0, 0, k / 6, 0), Size = UDim2.new(1, 0, 1 / 12, 0), BackgroundColor3 = color, BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = z + 1, Parent = box })
+	end
+	return box
+end
+
+local function openCloth(key)
+	for _, c in ipairs(clothGrid:GetChildren()) do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local res = buildAction("get")
+	if not (type(res) == "table" and res.ok and type(res.cloth) == "table") then
+		clothSay("테이블보 서버가 아직 없어요")
+		return
+	end
+	local item = res.items and res.items[key]
+	local current = (item and item.cloth) or (G.ShopCloth and G.ShopCloth.defaultKind) or "pink"
+	clothWin.Visible = true
+	for i, c in ipairs(res.cloth) do
+		local owned = c.owned == true or (c.price or 0) <= 0
+		local on = c.id == current
+		local card = UI.card({ LayoutOrder = i, ZIndex = 32, Parent = clothGrid })
+		if on then
+			local st = card:FindFirstChildOfClass("UIStroke")
+			st.Color = C.green
+			st.Thickness = 4
+		end
+		-- 견본: 서버 tex 그림 (없으면 색 띠 깅엄)
+		if c.tex then
+			new("ImageLabel", { Image = c.tex, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(64, 64), Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 33, Parent = card }, { UI.corner(10), UI.stroke(C.woodDark, 2) })
+		else
+			local fb = CLOTH_FALLBACK[i]
+			gingham(card, fb and fb.color or C.red, 33)
+		end
+		local label = on and "✓ 쓰는 중" or (owned and "이 색 쓰기" or string.format("%d코인", c.price or 200))
+		local b = UI.button({ Text = (c.name and (c.name .. " · ") or "") .. label, Color = on and C.green or (owned and C.yellow or C.cyan), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 42), TextSize = 15, ZIndex = 33, Parent = card })
+		b.Activated:Connect(function()
+			if on then
+				return
+			end
+			if not owned then
+				local r = buildAction("buyCloth", c.id)
+				if not (type(r) == "table" and r.ok) then
+					clothSay(type(r) == "table" and (r.reason or "살 수 없어요") or "살 수 없어요")
+					return
+				end
+				UI.coinSound()
+				task.wait(0.45) -- 서버 연달아 부르기 제한
+			end
+			local r = buildAction("cloth", key, c.id)
+			if type(r) == "table" and r.ok then
+				clothSay(string.format("테이블보를 %s(으)로 바꿨어요!", c.name or c.id))
+				if selected and selected.key == key then
+					selected.cloth = c.id
+				end
+				openCloth(key)
+			else
+				clothSay(type(r) == "table" and (r.reason or "바꿀 수 없어요") or "바꿀 수 없어요")
+			end
+		end)
+	end
+end
+
+clothBtn.Activated:Connect(function()
+	if selected and type(selected.key) == "string" then
+		openCloth(selected.key)
+	end
 end)
