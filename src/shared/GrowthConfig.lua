@@ -1303,10 +1303,12 @@ G.Delivery = {
 	-- 지붕 끝 z 91.7. 뒷길은 두 줄(D31) 바깥, 그 뒤 폭 16. 3D 세션 셔터·트럭·상자·롤러는 아래 표시 부품 자리에 맞춤
 	dock = {
 		shutterRole = "공장 뒤 셔터", -- 있으면 그 부품 자리가 셔터
-		shutter = { pos = Vector3.new(0, 5, 90.2), size = Vector3.new(10, 10, 0.4) }, -- 트럭이 대는 문 (셔터 부품이 없을 때)
+		-- 트럭이 대는 문 = 뒷벽 철판 전체 (2026-11-29 사용자 "철판 벽 크기에 맞춰서 키우고 철 재질": 10 × 10 → 36.2 × 27.4, 에셋 Delivery.Shutter도 같은 크기)
+		shutter = { pos = Vector3.new(0, 13.72, 90.2), size = Vector3.new(36.2, 27.45, 0.4) },
 		roller = { from = Vector3.new(0, 0.5, 78), to = Vector3.new(0, 0.5, 90), width = 4 }, -- 공장 안 상자 더미 → 셔터
 		boxPile = Vector3.new(-6, 0.5, 80), -- 출고장 상자 더미 (25개마다 하나, 화면에는 최대 8개)
-		board = { pos = Vector3.new(-12, 6, 90.8), size = Vector3.new(7, 4.5, 0.2) }, -- 출고장 칠판 (공장동 뒷벽 바깥, 셔터 문 왼쪽, 뒷길 쪽을 봄)
+		-- 출고장 칠판: 2026-11-29 사용자 → 공장 안 앞벽(가게 쪽 벽, 안쪽 면 z 18.4) 가운데 위, 공장 안을 봄 (예전: 뒷벽 바깥 셔터 왼쪽 (-12, 6, 90.8))
+		board = { pos = Vector3.new(0, 11, 18.55), size = Vector3.new(7, 4.5, 0.2) },
 		truckStop = Vector3.new(0, 0.3, 100.5), -- 트럭 짐칸 뒤가 셔터를 보고 섬 (짐칸 끝 ≈ z 93)
 		truckLength = 15,
 	},

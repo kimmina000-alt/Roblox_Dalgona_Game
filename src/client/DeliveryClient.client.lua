@@ -337,6 +337,15 @@ local function buildShutter(rec)
 		end
 		m.Name = "DeliveryShutter"
 		sh.model = m
+		-- 셔터가 뒷벽 철판 전체 크기라 (2026-11-29) 철판 벽 그림(Role "공장 뒤 셔터")은 내 화면에서 숨김: 셔터가 올라가면 뚫린 문으로 보이게
+		local plotM = f.Parent
+		if plotM then
+			for _, d in ipairs(plotM:GetDescendants()) do
+				if d:IsA("BasePart") and d:GetAttribute("Role") == "공장 뒤 셔터" then
+					d.LocalTransparencyModifier = 1
+				end
+			end
+		end
 		local maxTop = -math.huge
 		for _, e in ipairs(sh.parts) do
 			maxTop = math.max(maxTop, e.cf.Position.Y + e.p.Size.Y / 2)
