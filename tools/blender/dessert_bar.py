@@ -1,7 +1,7 @@
 # 디저트 바 (묶음 1204, 사용자 확정: 가구 상점 "디저트 바" Lv8, 첫 메뉴 달고나 라테)
 #   모양 = 지금 가구 카운터(Furniture.counter = store 1128.glb의 Cube.058, 13.1 × 3.7 × 높이 2.37) 위에 소품만 얹음:
 #     우유 통(레트로 우유 깡통) · 커피 통(구리 뚜껑 통 + 숟가락) · 달고나 라테 유리컵 3잔(나무 쟁반) · 달고나 조각 사탕병 · 작은 "디저트" 세움 간판
-#   + 1209: 카운터에 아이스크림 통·콘 꽂이·토스터, 미니게임 메시 IceTub·IceScoop·IceCone·IceBall·Toast_Crumb·Toast_Crust·Butter·Toaster (x +20~34)
+#   + 1209: 카운터에 아이스크림 통·콘 꽂이·토스터, 미니게임 메시 IceTub·IceScoop·IceCone·IceBall·ToastBread(_Crumb·_Crust)·ButterPat·Toaster (x +20~34)
 #   + 라테 미니게임 화면용 메시 (제작 화면 세션 Making/Latte.lua, Studio ReplicatedStorage.Assets.Dessert): 빈 유리컵 Latte_Glass, 층 Latte_Coffee / Latte_Milk / Latte_Foam, 우유 주전자 MilkJug(주둥이 Roblox +X)
 # 그림체 = cozy_kit (팔레트 한 장). 카운터 메시는 사용자 것 그대로 (Studio에서 Material Wood (165,104,62)로, 텍스처 지움).
 # 좌표: 카운터 바닥 가운데 = 원점, 판자 장식 앞면 = Blender -Y (Roblox -Z). 미니게임 메시는 x +12부터 따로 (각자 바닥 가운데 원점 기준 위치는 parts.txt).
@@ -195,11 +195,11 @@ t_ = part("IceTub", "미니게임 아이스크림 통 (지름 2.4, 높이 1.4, �
 lathe(t_, [(0, 0), (1.1, 0), (1.2, 0.1), (1.2, 1.4), (1.12, 1.4), (1.12, 1.3), (0, 1.3)], WHITE, seg=28, c=(IX, 0, 0))
 lathe(t_, [(1.205, 0.5), (1.22, 0.5), (1.22, 0.8), (1.205, 0.8)], MINT, seg=28, c=(IX, 0, 0))
 lathe(t_, [(0, 1.24), (1.1, 1.24), (0.9, 1.3), (0.5, 1.34), (0, 1.36)], VANILLA, seg=24, c=(IX, 0, 0))   # 통 속 아이스크림 (퍼 간 자국 없는 기본)
-sc = part("IceScoop", "미니게임 스쿱 (손잡이 +X 쪽, 머리 = 원점 근처 반구 지름 0.6). 원점 = 머리 가운데 (Blender x 23). 푸기 = 머리를 통에 넣고 X축으로 기울임")
+sc = part("IceScoop", "미니게임 스쿱 (머리 반구 지름 0.6, 손잡이 = Roblox +Z 쪽, 제작 화면 Latte·Dessert 코드). Studio에서 PivotOffset으로 피벗 = 머리 가운데 (MeshPart 가운데에서 Roblox -Z 약 0.75)")
 SX = 23.0
 lathe(sc, [(0, -0.3), (0.28, -0.22), (0.3, 0), (0.27, 0.02), (0.25, -0.18), (0, -0.25)], STEEL, seg=18, c=(SX, 0, 0.3))
-cyl(sc, (SX - 0.3, 0, 0.32), (SX - 1.5, 0, 0.5), 0.07, 0.07, STEEL, seg=10)
-cyl(sc, (SX - 1.0, 0, 0.43), (SX - 1.7, 0, 0.53), 0.11, 0.12, PINK, seg=12)
+cyl(sc, (SX, 0.3, 0.32), (SX, 1.5, 0.5), 0.07, 0.07, STEEL, seg=10)          # 손잡이: Blender +Y = Roblox +Z
+cyl(sc, (SX, 1.0, 0.43), (SX, 1.7, 0.53), 0.11, 0.12, PINK, seg=12)
 cn = part("IceCone", "미니게임 와플 콘 (높이 1.6, 위 반지름 0.4). 원점 = 콘 뾰족한 아래 끝 (Blender x 25)")
 cone(cn, (25.0, 0, 0), 1.6, 0.38)
 bl = part("IceBall", "미니게임 아이스크림 한 덩이 (지름 0.85). 흰 칸 → 코드가 TextureID 지우고 Color로 맛 색. 원점 = 가운데 (Blender x 26.5)")
@@ -209,13 +209,13 @@ for k in range(8):   # 아래 테두리 울퉁불퉁 (퍼 낸 모양)
     ball(bl, (26.5 + math.cos(a) * 0.36, math.sin(a) * 0.36, 0.2), 0.12, WHITE, seg=(8, 6))
 # 식빵: 속(Toast_Crumb, 색 바꿈) + 테두리(Toast_Crust)
 BX = 29.0
-tc = part("Toast_Crumb", "미니게임 식빵 속 (앞뒤 넓은 면, 1.7 × 1.8 × 0.22). 흰 칸 → 코드가 Color로 굽기 단계 색. 원점 = 빵 가운데 (Blender x 29)")
+tc = part("ToastBread_Crumb", "미니게임 식빵 속 (Studio Model ToastBread 안, 피벗 = 아래 가운데) (앞뒤 넓은 면, 1.7 × 1.8 × 0.22). 흰 칸 → 코드가 Color로 굽기 단계 색. 원점 = 빵 가운데 (Blender x 29)")
 crumb_pts = [(-0.8, -0.85), (0.8, -0.85), (0.8, 0.45), (0.65, 0.75), (0.3, 0.9), (-0.3, 0.9), (-0.65, 0.75), (-0.8, 0.45)]
 flat_shape(tc, (BX, 0.11, 0.9), crumb_pts, 0.22, WHITE, m=rot(x=90))
-tr = part("Toast_Crust", "미니게임 식빵 테두리 (갈색). Toast_Crumb와 같은 자리")
+tr = part("ToastBread_Crust", "미니게임 식빵 테두리 (갈색, 이름에 Crust → 코드가 색 그대로 둠). ToastBread_Crumb와 같은 자리")
 outer = [(x * 1.08, y * 1.06 + (0.02 if y > 0 else -0.03)) for x, y in crumb_pts]
 flat_shape(tr, (BX, 0.1, 0.9), outer, 0.2, CRUST, m=rot(x=90))
-bt = part("Butter", "미니게임 버터 한 조각 (0.6 × 0.25 × 0.4). 원점 = 가운데 (Blender x 31)")
+bt = part("ButterPat", "미니게임 버터 한 조각 (0.6 × 0.25 × 0.4). 원점 = 가운데 (Blender x 31)")
 box(bt, (31.0, 0, 0.13), (0.6, 0.4, 0.25), BUTTER_C, bev=0.06, seg=2)
 ts = part("Toaster", "미니게임 토스터 (크림 몸 2.6 × 1.8 × 1.6, 위 빵 구멍 둘(앞뒤 줄), 오른쪽 레버). 구멍 가운데 x = ±0, y = ∓0.3, 윗면 높이 1.8. 원점 = 바닥 가운데 (Blender x 34)")
 OX = 34.0
