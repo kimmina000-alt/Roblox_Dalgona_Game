@@ -774,9 +774,13 @@ local function fillShop()
 	for _, it in ipairs(res.items or {}) do
 		order += 1
 		local full = it.owned >= (it.max or 99)
-		local sub = string.format("%d / %d개%s", it.owned, it.max or 99, it.display and " · 진열" or (it.wall and " · 벽" or (it.small and " · 장식" or "")))
-		local can = res.canBuild and not full and (res.coins or 0) >= it.price
-		shopCard(order, it.name, res.canBuild and sub or "가게를 임대하면 살 수 있어요", full and "다 샀어요" or string.format("%d코인", it.price), can, function()
+		-- D59 (2026-12-02 서버): price = 다음에 살 값, level·locked = 해금 레벨, slots = 진열 칸 수
+		local kind = it.display and (it.slots and string.format(" · 진열 %d칸", it.slots) or " · 진열") or (it.wall and " · 벽" or (it.small and " · 장식" or ""))
+		local sub = string.format("%d / %d개%s", it.owned, it.max or 99, kind)
+		local locked = it.locked == true
+		local can = res.canBuild and not full and not locked and (res.coins or 0) >= it.price
+		local priceText = full and "다 샀어요" or (locked and string.format("🔒 Lv%d부터", it.level or 1)) or string.format("%d코인", it.price)
+		shopCard(order, it.name, res.canBuild and sub or "가게를 임대하면 살 수 있어요", priceText, can, function()
 			local r = buildAction("buy", it.key)
 			if type(r) == "table" and r.ok then
 				toast(tostring(r.name) .. "을(를) 샀어요! 끌어서 자리를 옮겨요")
