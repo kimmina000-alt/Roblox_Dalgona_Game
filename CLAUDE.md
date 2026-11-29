@@ -4,6 +4,7 @@
 - 원본은 GitHub(`kimmina000-alt/Roblox_Dalgona_Game`). 기능마다 브랜치, 사용자가 승인하면 `main`에 머지한다.
 - `레퍼런스/`는 커밋하지 않는다.
 - 계획: `docs/DEVELOPMENT_PLAN.md` (4장 미니게임, 6장 개발 순서), 움직임 기준값: `docs/MOTION_REFERENCE_ANALYSIS.md`.
+- 최근 인수인계: `docs/HANDOFF_1130.md` (2026-11-28~30: 손님 3D, 편집 화면 = 게임 화면, 가구 상점, 머지 안 된 브랜치·Studio 상태).
 - 여러 AI가 같이 일하는 규칙·Studio 동기화 도구·시험 방법·지금 상태: `docs/AI_COLLAB_GUIDE.md` (다른 AI는 `AGENTS.md`부터).
 
 ## 코드 구조 (Rojo, `default.project.json`)
@@ -49,6 +50,9 @@
 - 기계 여러 대 (D32, 2026-11-23 일반 타이쿤 방식): 단계마다 고정 자리 `Plot<i>.MachineSlot2·3·4`(PlotLayout 틀, 바닥 판은 안 보임, 4단계는 벽 따라 90°). 사면 나타나고 앞 단계도 남아 모두 같이 돎. 저장은 그대로 `machineStage` = 가장 높은 단계, 기계마다 `machine.ts[id]`·`shapes[id]`. 슬롯 속성 Stage(샀으면 n, 아니면 1)·Owned·Running…, 도안 `GrowthAction("machineShape", id, 단계)`, 상태 `growth.machine.machines`. 옛 `MachineSlot` 하나에는 바뀌는 동안 가장 높은 단계를 계속 보냄(MachineDisplay·MachineClient가 새 슬롯으로 옮기면 없앰).
 - 기계 틀 = 편집 모드 `Workspace.MachineLayout` 안 `Stage2`(철제 판매기)·`Stage3`(분홍 자판기)·`Stage4`(연속 생산 설비), 2026-11-22. 각 모델 안 분홍 판 `SlotAnchor` = 기계 자리 기준이라 모델째 옮겨도 그대로, 부품만 옮기면 바뀜. 가게 안 기계 위치는 PlotLayout의 `MachineSlot`을 옮긴다. `MachineDisplay`가 시작 때 ServerStorage로 옮김.
 - 세 틀 모두 공통 모듈 `Services/LayoutTemplate`(LayoutKey = 경로#번째로 맞춤). 틀 부품 이름을 바꾸면 새 부품으로 취급된다.
+
+- `ServerStorage.Assets.Furniture.<이름>`: 가구 상점 가구 15개 (사용자 `레퍼런스/store 1128.glb`, 색·재질은 Studio에서 입힘). 기준점 = 바닥 가운데, 앞 = -Z, `PrimaryPart` 없음 (정하면 기준점이 바뀜). 유리병(`bottle`)은 `레퍼런스/bottle/dalgona_bottle.glb`를 가져와야 함.
+- `Workspace.Alley` 속성 `Baked = true`: 굳힌 골목. 편집 화면에서 고친 그대로 게임에 씀 (`AlleyBuilder.build`). 틀 자리 맞춤은 `tools/studio/edit_preview.lua`.
 
 ## Studio 동기화
 - Studio 장소: "Vantablack_Dev의 장소: 11172026_1" (placeId 122010099115917).

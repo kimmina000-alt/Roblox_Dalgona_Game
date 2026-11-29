@@ -18,6 +18,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local G = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
 
@@ -148,6 +149,8 @@ local function rectOf(rec, e)
 	local pad = B.pad
 	return { cx - hx + pad, cx + hx - pad, cz - hz + pad, cz + hz - pad }
 end
+
+local supportTop -- 아래 (작은 장식 높이)
 
 local function overlap(a, b)
 	return a[1] < b[2] and b[1] < a[2] and a[3] < b[4] and b[3] < a[4]
@@ -317,7 +320,7 @@ local function validate(i, layout)
 			if r[1] < A.x0 or r[2] > A.x1 or r[3] < A.z0 or r[4] > A.z1 then
 				return false, itemName(key) .. ": 가게 밖으로 나가요"
 			end
-			for _, f in ipairs(rec.def.wall and {} or fixed) do -- 벽에 거는 물건은 바닥 고정물과 높이가 달라 안 겹침
+			for _, f in ipairs((rec.def.wall or rec.def.small) and {} or fixed) do -- 벽에 거는 물건은 바닥 고정물과 높이가 달라 안 겹침 (작은 장식도 안 봄)
 				if overlap(r, f) then
 					return false, itemName(key) .. (f.name == "Workstation" and ": 손 작업대와 겹쳐요" or f.name == "FactoryDoor" and ": 공장 문 앞을 막아요" or ": 고정된 물건과 겹쳐요")
 				end
@@ -325,7 +328,8 @@ local function validate(i, layout)
 		end
 		for k2, r2 in pairs(rects) do
 			local sameLevel = (rec.def.wall == true) == (info.items[k2].def.wall == true) -- 벽 물건끼리·바닥 물건끼리만 겹침 검사
-			if sameLevel and overlap(r, r2) and (e or layout[k2]) then
+			local small = rec.def.small or info.items[k2].def.small -- 작은 장식(유리병)은 다른 가구 위에 올려 놓음
+			if sameLevel and not small and overlap(r, r2) and (e or layout[k2]) then
 				return false, string.format("%s %s 겹쳐요", josa(itemName(key), "과", "와"), josa(itemName(k2), "이", "가"))
 			end
 		end
@@ -352,6 +356,211 @@ local function validate(i, layout)
 	return true
 end
 
+-- 작은 장식이 놓일 높이 (부지 로컬 Y): 그 자리 아래에 있는 가장 높은 바닥 가구 윗면, 없으면 바닥
+local FLOOR_Y = 0.45
+supportTop = function(info, layout, selfKey, px, pz)
+	local top = FLOOR_Y
+	for k, rec in pairs(info.items) do
+		if k ~= selfKey and not rec.def.small and not rec.def.wall and not rec.def.machine then
+			local r = rectOf(rec, layout[k])
+			if px > r[1] and px < r[2] and pz > r[3] and pz < r[4] then
+				top = math.max(top, rec.c0.Y + rec.half.Y)
+			end
+		end
+	end
+	return top
+end
+
+---------------------------------------------------------------- 가구 상점에서 산 가구 (2026-11-30, G.FurnitureShop)
+-- 산 가구 = 부지 모델 안 "Furn_<id>" (ServerStorage.Assets.Furniture.<asset> 복제, 기준점 = 바닥 가운데, 앞 = -Z).
+-- 꾸미기 물건 key = "f<id>" 로 info.items에 같이 넣어 옮기기·돌리기·겹침 검사를 그대로 씀. 처음 자리(home)는 부지 가운데 바닥,
+-- 벽 물건은 뒷벽(메뉴판·포스터가 붙은 벽) 높이 wallY. 실제 자리는 layout["f<id>"]
+local FS = G.FurnitureShop
+
+local function furnAsset(name)
+	local a = ServerStorage:FindFirstChild("Assets")
+	local f = a and a:FindFirstChild("Furniture")
+	return f and f:FindFirstChild(name)
+end
+
+-- 유리병 3D(Assets.Furniture.bottle)를 아직 안 가져왔을 때: 유리 원통 + 뚜껑
+local function partBottle()
+	local m = Instance.new("Model")
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	body.Shape = Enum.PartType.Cylinder
+	body.Size = Vector3.new(1.1, 0.9, 0.9)
+	body.CFrame = CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.rad(90))
+	body.Material = Enum.Material.Glass
+	body.Transparency = 0.35
+	body.Color = Color3.fromRGB(150, 200, 170)
+	body.Parent = m
+	local lid = Instance.new("Part")
+	lid.Name = "Lid"
+	lid.Shape = Enum.PartType.Cylinder
+	lid.Size = Vector3.new(0.25, 0.7, 0.7)
+	lid.CFrame = CFrame.new(0, 1.22, 0) * CFrame.Angles(0, 0, math.rad(90))
+	lid.Material = Enum.Material.Wood
+	lid.Color = Color3.fromRGB(170, 110, 70)
+	lid.Parent = m
+	m.WorldPivot = CFrame.new() -- 기준점 = 바닥 가운데 (PrimaryPart를 정하면 기준점이 몸통 가운데로 바뀌어 병이 눕고 떴음)
+	return m
+end
+
+local function backWallZ(info)
+	local rec = info.items.menu or info.items.poster or info.items.shelf
+	if rec then
+		return rec.c0.Z + rec.half.Z
+	end
+	return B.area.z1 + 2
+end
+
+local function bump(i)
+	local plot = Plots.plotAt(i)
+	if plot and plot.model then
+		plot.model:SetAttribute("FurnitureVersion", (plot.model:GetAttribute("FurnitureVersion") or 0) + 1)
+	end
+end
+
+local function spawnFurn(i, info, f)
+	local cat = G.furnitureItem(f.k)
+	local plot = Plots.plotAt(i)
+	if not (cat and plot) then
+		return nil
+	end
+	local key = "f" .. tostring(f.id)
+	if info.items[key] then
+		return info.items[key]
+	end
+	local src = furnAsset(cat.asset)
+	local m = src and src:Clone() or (cat.key == "bottle" and partBottle()) or nil
+	if not m then
+		warn("[Build] 가구 3D가 없어요: Assets.Furniture." .. tostring(cat.asset))
+		return nil
+	end
+	m.Name = "Furn_" .. tostring(f.id)
+	m:SetAttribute("FurnitureId", f.id)
+	m:SetAttribute("FurnitureKey", f.k)
+	local _, size = m:GetBoundingBox()
+	local home
+	if cat.wall then
+		home = CFrame.new(0, cat.wallY or 6, backWallZ(info) - size.Z / 2 - 0.03)
+	else
+		home = CFrame.new(0, FLOOR_Y, 0)
+	end
+	m:PivotTo(info.cf * home)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanTouch = false
+			d.CanCollide = not cat.small and not cat.wall
+		end
+	end
+	m.Parent = plot.model
+	local c0, half = boxOf(info.cf, { m })
+	local rec = {
+		def = { key = key, name = cat.name, wall = cat.wall, small = cat.small, names = { m.Name }, furn = f.k, display = cat.display },
+		nodes = { { inst = m, rel = info.cf:ToObjectSpace(m:GetPivot()) } },
+		c0 = c0,
+		half = half,
+	}
+	info.items[key] = rec
+	return rec
+end
+
+local function despawnFurn(i, info, onlyKey)
+	for key, rec in pairs(info.items) do
+		if rec.def.furn and (not onlyKey or key == onlyKey) then
+			for _, n in ipairs(rec.nodes) do
+				if n.inst.Parent then
+					n.inst:Destroy()
+				end
+			end
+			info.items[key] = nil
+		end
+	end
+	bump(i)
+end
+
+local function spawnOwned(i, d)
+	local info = capture(i)
+	if not info then
+		return
+	end
+	for _, f in ipairs(d.furniture or {}) do
+		spawnFurn(i, info, f)
+	end
+	bump(i)
+end
+
+-- 노점 꾸미기 (파라솔·천막): 노점일 때만, 손 작업대 노점 자리(HandStationSpot) 위
+local function syncStall(i, d)
+	local plot = Plots.plotAt(i)
+	if not (plot and plot.model) then
+		return
+	end
+	local stage = (d and d.shop and d.shop.state == "stall") and (tonumber(d.stallDecor) or 1) or 0
+	if plot.model:GetAttribute("StallDecorStage") == stage and (stage < 2 or plot.model:FindFirstChild("StallDecor")) then
+		return
+	end
+	local old = plot.model:FindFirstChild("StallDecor")
+	if old then
+		old:Destroy()
+	end
+	plot.model:SetAttribute("StallDecorStage", stage)
+	local def
+	for _, s in ipairs(FS.stall) do
+		if s.stage == stage then
+			def = s
+		end
+	end
+	local spot = plot.model:FindFirstChild("HandStationSpot")
+	local src = def and furnAsset(def.asset)
+	if not (src and spot) then
+		return
+	end
+	local m = src:Clone()
+	m.Name = "StallDecor"
+	local base = CFrame.new(spot.Position - Vector3.new(0, spot.Size.Y / 2, 0)) * plot.cframe.Rotation
+	-- 파라솔 기둥은 작업대 뒤(가게 쪽, 부지 로컬 +Z), 천막은 작업대를 덮게 가운데
+	m:PivotTo(base * (def.key == "parasol" and CFrame.new(0, 0, 3.2) or CFrame.new(0, 0, 1)))
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanTouch = false
+			p.CanCollide = false
+			p.CanQuery = false
+		end
+	end
+	m.Parent = plot.model
+end
+BuildService.syncStall = syncStall
+
+-- 산 가구를 놓을 빈 자리 찾기 (가운데부터 바깥으로)
+local function freeSpot(i, layout, key)
+	local info = capture(i)
+	local A = B.area
+	local rec = info.items[key]
+	local cands = {}
+	for x = math.floor(A.x0 / CELL), math.ceil(A.x1 / CELL) do
+		for z = math.floor(A.z0 / CELL), math.ceil(A.z1 / CELL) do
+			table.insert(cands, { x = x, z = z })
+		end
+	end
+	local cz = rec.def.wall and rec.c0.Z / CELL or (A.z0 + A.z1) / 2 / CELL
+	table.sort(cands, function(a, b)
+		return (a.x ^ 2 + (a.z - cz) ^ 2) < (b.x ^ 2 + (b.z - cz) ^ 2)
+	end)
+	for _, c in ipairs(cands) do
+		local try = table.clone(layout)
+		try[key] = { x = c.x, z = c.z, r = 0 }
+		if validate(i, try) then
+			return try
+		end
+	end
+	return nil
+end
+
 -- 부지 i에 배치 적용 (layout 없으면 처음 자리)
 local function apply(i, layout)
 	local info = capture(i)
@@ -366,7 +575,11 @@ local function apply(i, layout)
 		local T = CFrame.new()
 		if e then
 			local px, pz, pr = placed(rec, e)
-			T = CFrame.new(px, 0, pz) * CFrame.Angles(0, math.rad(90 * pr), 0) * CFrame.new(-rec.c0.X, 0, -rec.c0.Z)
+			local dy = 0
+			if rec.def.small then
+				dy = supportTop(info, layout, key, px, pz) - (rec.c0.Y - rec.half.Y)
+			end
+			T = CFrame.new(px, dy, pz) * CFrame.Angles(0, math.rad(90 * pr), 0) * CFrame.new(-rec.c0.X, 0, -rec.c0.Z)
 		end
 		for _, n in ipairs(rec.nodes) do
 			if n.inst.Parent then
@@ -392,15 +605,22 @@ local function apply(i, layout)
 	plot.model:SetAttribute("LayoutVersion", (plot.model:GetAttribute("LayoutVersion") or 0) + 1)
 end
 
-local function cleanLayout(raw)
+local function cleanLayout(raw, d)
 	local out = {}
 	if type(raw) ~= "table" then
 		return out
 	end
+	local keys = {}
 	for _, def in ipairs(B.items) do
-		local e = raw[def.key]
+		table.insert(keys, def.key)
+	end
+	for _, f in ipairs(d and d.furniture or {}) do
+		table.insert(keys, "f" .. tostring(f.id))
+	end
+	for _, k in ipairs(keys) do
+		local e = raw[k]
 		if type(e) == "table" and tonumber(e.x) and tonumber(e.z) then
-			out[def.key] = { x = math.floor(tonumber(e.x)), z = math.floor(tonumber(e.z)), r = math.floor(tonumber(e.r) or 0) % 4 }
+			out[k] = { x = math.floor(tonumber(e.x)), z = math.floor(tonumber(e.z)), r = math.floor(tonumber(e.r) or 0) % 4 }
 		end
 	end
 	return out
@@ -417,7 +637,7 @@ local function action(player, what, key, x, z, r)
 	if not (d and i) then
 		return { ok = false, reason = "불러오는 중이에요" }
 	end
-	local layout = cleanLayout(d.layout)
+	local layout = cleanLayout(d.layout, d)
 	if what == "get" then
 		local info = capture(i)
 		local items = {}
@@ -432,18 +652,139 @@ local function action(player, what, key, x, z, r)
 				w = math.max(1, math.floor(rec.half.X * 2 / CELL + 0.5)),
 				d = math.max(1, math.floor(rec.half.Z * 2 / CELL + 0.5)),
 				default = def0,
+				names = rec.def.furn and rec.def.names or nil, -- 산 가구: 화면이 부지 안 이 이름으로 찾음
+				wall = rec.def.wall or nil,
+				furn = rec.def.furn,
 			}
 		end
 		return { ok = true, layout = layout, items = items, area = info and areaOf(info) or B.area, cell = CELL }
 	end
+	if what == "shop" then
+		local owned = {}
+		for _, f in ipairs(d.furniture or {}) do
+			owned[f.k] = (owned[f.k] or 0) + 1
+		end
+		local list = {}
+		for _, it in ipairs(FS.items) do
+			table.insert(list, { key = it.key, name = it.name, price = it.price, max = it.max, owned = owned[it.key] or 0, wall = it.wall, small = it.small, display = it.display ~= nil })
+		end
+		local stall = {}
+		for _, s2 in ipairs(FS.stall) do
+			table.insert(stall, { stage = s2.stage, key = s2.key, name = s2.name, price = s2.price })
+		end
+		return { ok = true, items = list, stall = stall, stallStage = tonumber(d.stallDecor) or 1, coins = d.coins, canBuild = canBuild(d), refund = FS.refund }
+	end
+	if what == "buyStall" then
+		if not (d.shop and d.shop.state == "stall") then
+			return { ok = false, reason = "노점일 때만 써요" }
+		end
+		local stage = (tonumber(d.stallDecor) or 1) + 1
+		local def
+		for _, s2 in ipairs(FS.stall) do
+			if s2.stage == stage then
+				def = s2
+			end
+		end
+		if not def then
+			return { ok = false, reason = "노점 꾸미기를 다 샀어요" }
+		end
+		if d.coins < def.price then
+			return { ok = false, reason = string.format("%d코인이 필요해요", def.price) }
+		end
+		Data.update(player, function(dd)
+			dd.coins -= def.price
+			dd.stallDecor = stage
+		end)
+		syncStall(i, d)
+		Economy.push(player)
+		return { ok = true, name = def.name }
+	end
 	if not canBuild(d) then
 		return { ok = false, reason = "가게를 임대하면 꾸밀 수 있어요" }
 	end
-	if what == "reset" then
+	if what == "buy" then
+		local cat = type(key) == "string" and G.furnitureItem(key)
+		if not cat then
+			return { ok = false, reason = "없는 가구예요" }
+		end
+		local n = 0
+		for _, f in ipairs(d.furniture or {}) do
+			if f.k == cat.key then
+				n += 1
+			end
+		end
+		if n >= (cat.max or 99) then
+			return { ok = false, reason = string.format("%s: %d개까지 살 수 있어요", cat.name, cat.max) }
+		end
+		if d.coins < cat.price then
+			return { ok = false, reason = string.format("%d코인이 필요해요", cat.price) }
+		end
+		local info = capture(i)
+		local f = { id = d.nextFurnId or 1, k = cat.key }
+		local rec = spawnFurn(i, info, f)
+		if not rec then
+			return { ok = false, reason = "가구 3D를 아직 못 불러왔어요" }
+		end
+		local try = freeSpot(i, layout, rec.def.key)
+		if not try then
+			despawnFurn(i, info, rec.def.key)
+			return { ok = false, reason = "가게에 놓을 빈자리가 없어요" }
+		end
 		Data.update(player, function(dd)
-			dd.layout = {}
+			dd.coins -= cat.price
+			dd.furniture = dd.furniture or {}
+			table.insert(dd.furniture, f)
+			dd.nextFurnId = f.id + 1
+			dd.layout = try
 		end)
-		apply(i, {})
+		apply(i, try)
+		Economy.push(player)
+		return { ok = true, key = rec.def.key, name = cat.name }
+	end
+	if what == "sell" then
+		local info = capture(i)
+		local rec = type(key) == "string" and info and info.items[key]
+		if not (rec and rec.def.furn) then
+			return { ok = false, reason = "산 가구만 팔 수 있어요" }
+		end
+		local cat = G.furnitureItem(rec.def.furn)
+		local back = math.floor((cat and cat.price or 0) * FS.refund)
+		local id = tonumber(key:sub(2))
+		local try = table.clone(layout)
+		try[key] = nil
+		local first, last = G.furnSlotRange(id)
+		Data.update(player, function(dd)
+			for j = #(dd.furniture or {}), 1, -1 do
+				if dd.furniture[j].id == id then
+					table.remove(dd.furniture, j)
+				end
+			end
+			for _, it in ipairs(dd.stock or {}) do -- 판 미니 카운터에 진열된 달고나는 보관함으로
+				if it.sl and it.sl >= first and it.sl <= last then
+					it.sl = nil
+				end
+			end
+			dd.coins += back
+			dd.layout = try
+		end)
+		despawnFurn(i, info, key)
+		apply(i, try)
+		Economy.push(player)
+		return { ok = true, coins = back }
+	end
+	if what == "reset" then
+		-- 원래 가구는 처음 자리로, 산 가구는 빈자리를 다시 찾아 줌
+		local fresh = {}
+		local info = capture(i)
+		for k, rec in pairs(info and info.items or {}) do
+			if rec.def.furn then
+				fresh = freeSpot(i, fresh, k) or fresh
+			end
+		end
+		Data.update(player, function(dd)
+			dd.layout = fresh
+		end)
+		apply(i, fresh)
 		Economy.push(player)
 		return { ok = true }
 	end
@@ -483,7 +824,7 @@ function BuildService.init(dataService, economyService, plotService)
 	end
 	local last = {}
 	fn.OnServerInvoke = function(player, what, key, x, z, r)
-		if what ~= "check" and last[player] and os.clock() - last[player] < 0.25 then
+		if what ~= "check" and what ~= "shop" and last[player] and os.clock() - last[player] < 0.25 then
 			return { ok = false, reason = "천천히!" }
 		end
 		last[player] = os.clock()
@@ -502,14 +843,18 @@ function BuildService.init(dataService, economyService, plotService)
 	end)
 	-- 들어오면 저장된 배치를 그 부지에, 나가면 처음 자리로
 	Data.Changed:Connect(function(player)
-		if applied[player] then
-			return
-		end
 		local d = Data.get(player)
 		local _, i = Plots.get(player)
 		if d and i then
+			pcall(syncStall, i, d) -- 노점 꾸미기는 데이터가 바뀔 때마다 (가게를 임대하면 치움)
+		end
+		if applied[player] then
+			return
+		end
+		if d and i then
 			applied[player] = i
-			local layout = cleanLayout(d.layout)
+			pcall(spawnOwned, i, d)
+			local layout = cleanLayout(d.layout, d)
 			if next(layout) then
 				-- 저장 뒤 틀이 바뀌었을 수 있어서 다시 검사, 안 맞으면 처음 자리
 				if not validate(i, layout) then
@@ -524,7 +869,19 @@ function BuildService.init(dataService, economyService, plotService)
 		applied[p] = nil
 		last[p] = nil
 		if i then
+			local info = plotsInfo[i]
+			if info then
+				pcall(despawnFurn, i, info)
+			end
 			pcall(apply, i, {})
+			local plot = Plots.plotAt(i)
+			local sd = plot and plot.model and plot.model:FindFirstChild("StallDecor")
+			if sd then
+				sd:Destroy()
+			end
+			if plot and plot.model then
+				plot.model:SetAttribute("StallDecorStage", nil)
+			end
 		end
 	end)
 end

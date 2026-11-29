@@ -39,11 +39,28 @@ local function myPlot()
 end
 
 -- 내 가게의 진열 가구 부품 목록. 노점(가게 열기 전, 서버가 부지 속성 ShopOpen = false)이면 가게 앞 작은 탁자만 (쟁반 5칸, 2026-11-24)
+-- 가구 상점에서 산 진열 가구(미니 카운터, 부지 안 Furn_<번호>)의 부품 → 서버 area "f<번호>"
+local G = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
+local function furnArea(p)
+	local m = p:FindFirstAncestorWhichIsA("Model")
+	while m and not m:GetAttribute("FurnitureId") do
+		m = m.Parent and m.Parent:FindFirstAncestorWhichIsA("Model") or nil
+	end
+	local it = m and G.furnitureItem and G.furnitureItem(m:GetAttribute("FurnitureKey") or "")
+	if it and it.display then
+		return "f" .. tostring(m:GetAttribute("FurnitureId"))
+	end
+	return nil
+end
+local function areaOf(p)
+	return ROLE_AREA[p:GetAttribute("Role") or ""] or furnArea(p)
+end
+
 local function furniture(plot)
 	local stall = plot:GetAttribute("ShopOpen") == false
 	local list = {}
 	for _, d in ipairs(plot:GetDescendants()) do
-		local area = d:IsA("BasePart") and ROLE_AREA[d:GetAttribute("Role") or ""]
+		local area = d:IsA("BasePart") and areaOf(d)
 		if area and (not stall or area == "table1") then
 			table.insert(list, d)
 		end
@@ -119,7 +136,7 @@ local function tryPlace(screenPos)
 	if root and (root.Position - hit.Position).Magnitude > MAX_DISTANCE then
 		return
 	end
-	local area = ROLE_AREA[hit.Instance:GetAttribute("Role") or ""]
+	local area = areaOf(hit.Instance)
 	if not area then
 		return
 	end

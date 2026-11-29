@@ -259,10 +259,26 @@ function Scene.new(stage, cavities, shape)
 		local h = b.top * S
 		local depth = (b.zBack - b.zFront) * S
 		local zc = (b.zBack + b.zFront) / 2 * S
-		for _, sx in ipairs({ 1, -1 }) do
-			part(m, "BodySide", Vector3.new(0.08, h, depth), CF(sx * (b.x * S - 0.04), h / 2, zc), C.red, Enum.Material.Metal)
+		-- 바깥면에 기계 아틀라스의 옆면 그림 칸(빨간 철판 + 은색 테두리, 1-3: x 512 · y 392 · 256칸)을 잘라 붙임 (2026-11-30 사용자 "옆면·외곽선 수정")
+		local atlas = self.machine and self.machine:IsA("MeshPart") and self.machine.TextureID or ""
+		local function skin(p, face, w, hh)
+			if atlas == "" then
+				return
+			end
+			local t = Instance.new("Texture")
+			t.Name = "SideSkin"
+			t.Texture = atlas
+			t.Face = face
+			t.StudsPerTileU, t.StudsPerTileV = w * 4, hh * 4
+			t.OffsetStudsU, t.OffsetStudsV = 512 / 1024 * w * 4, 392 / 1024 * hh * 4
+			t.Parent = p
 		end
-		part(m, "BodyBack", Vector3.new(b.x * 2 * S, h, 0.08), CF(0, h / 2, b.zBack * S - 0.04), C.red, Enum.Material.Metal)
+		for _, sx in ipairs({ 1, -1 }) do
+			local sp = part(m, "BodySide", Vector3.new(0.08, h, depth), CF(sx * (b.x * S - 0.04), h / 2, zc), C.red, Enum.Material.Metal)
+			skin(sp, sx > 0 and Enum.NormalId.Right or Enum.NormalId.Left, depth, h)
+		end
+		local bp = part(m, "BodyBack", Vector3.new(b.x * 2 * S, h, 0.08), CF(0, h / 2, b.zBack * S - 0.04), C.red, Enum.Material.Metal)
+		skin(bp, b.zBack > 0 and Enum.NormalId.Back or Enum.NormalId.Front, b.x * 2 * S, h)
 	end
 
 	self.coinList = {}
@@ -557,6 +573,25 @@ function Scene:station()
 	-- 칸 반죽 3D 메시를 미리 만들어 둠 (붓기 첫 칸에서 메시를 만드느라 멈칫해 첫 칸이 덜 차던 것, 손 작업대 Pour와 같은 방법)
 	BatterMesh.prewarm(self.model, Color3.fromRGB(206, 152, 96))
 	self.S_ = S
+	-- 3단계는 위에서 내려다봐서 젓는 동안 세운 젓가락 윗끝이 카메라 바로 앞으로 와 화면을 큰 나무 덩어리처럼 가림 (2026-11-30 확인):
+	-- 카메라에서 2.5 이내로 오면 내 화면에서만 반투명하게
+	if self.stage == 3 and S.Chopsticks then
+		local parts = {}
+		for _, d in ipairs(S.Chopsticks:GetDescendants()) do
+			if d:IsA("BasePart") then
+				table.insert(parts, d)
+			end
+		end
+		self.nearCamConn = game:GetService("RunService").RenderStepped:Connect(function()
+			local cam = workspace.CurrentCamera.CFrame.Position
+			for _, d in ipairs(parts) do
+				if d.Parent and d.LocalTransparencyModifier < 1 then
+					local dist = (d.Position - cam).Magnitude - d.Size.Magnitude / 2
+					d.LocalTransparencyModifier = math.clamp((2.5 - dist) / 1.5, 0, 0.6)
+				end
+			end
+		end)
+	end
 	return S
 end
 
@@ -1174,6 +1209,10 @@ function Scene:shot(name)
 end
 
 function Scene:destroy()
+	if self.nearCamConn then
+		self.nearCamConn:Disconnect()
+		self.nearCamConn = nil
+	end
 	if self.bm then
 		pcall(function()
 			self.bm:destroy()
