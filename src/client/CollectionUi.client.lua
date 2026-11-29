@@ -9,7 +9,7 @@
 --   }
 --   보상 알림: Remotes.CollectionReward (OnClientEvent) { title = "도감 등록!", text = "별 · 처음 Perfect", reward = "+220 코인", icon = "⭐" }
 --   칭호 달기: Remotes.CollectionAction:InvokeServer("equipTitle", 이름) → { ok, reason }, 이름 "" = 떼기
---   간판 금테: collection.signGold = true (23종 모두 Perfect)
+--   간판 금테: collection.signGold = true (ShapeCatalog 도안 모두 Perfect, 1204부터 새 도안 포함)
 -- 서버 = feat/collection-server-1124 (2026-11-24, 이 형식 그대로)
 -- 서버 데이터가 없으면 Studio에서만 예시 데이터를 보여 줌 (게임에서는 빈 도감).
 -- 테스트: 이 스크립트 안 BindableEvent ShowReward:Fire({ ... }) 로 알림을 띄워 볼 수 있음.
@@ -60,7 +60,7 @@ local function titleList()
 	for _, g in ipairs(ShapeCatalog.Grades) do
 		table.insert(list, { name = g.label .. " 장인", cond = g.label .. " 도안을 모두 손으로 Perfect" })
 	end
-	table.insert(list, { name = "달고나 장인", cond = "도안 23종 모두 Perfect (가게 간판 금테)" })
+	table.insert(list, { name = "달고나 장인", cond = string.format("도안 %d종 모두 Perfect (가게 간판 금테)", #ShapeCatalog.list) }) -- 새 도안이 늘면 같이 (묶음 1204)
 	for _, id in ipairs(CUSTOMER_ORDER) do
 		local nm = customerName(id)
 		table.insert(list, { name = nm .. "네 단골집", cond = nm .. "에게 150개 팔기 (하트 3)" })
