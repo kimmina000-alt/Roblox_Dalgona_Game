@@ -17,10 +17,10 @@
 --   (서버는 Factory<i> 속성 DeliveryBoxes 등과 Remotes.DeliveryShipped도 보내지만, 두 번 재생되지 않게 여기서는 Plot<i>.Delivery만 씀)
 --   부지 속성 OwnerUserId = 주인
 -- 3D (3D 세션 tools/blender/delivery.py, 레퍼런스/delivery/dalgona_delivery_parts.txt): ReplicatedStorage.Assets.Delivery
---   Shutter (판 Shutter_Slat01 맨 아래 ~ 08 각 높이 1.25 + 감는 통 Shutter_Box, 원점 = 문 아래 가운데 벽면) → DockDoor(10 × 10) 자리에 세움
---   Truck (길이 15 × 폭 7, 원점 = 바닥 가운데, 앞 = -Z, 짐칸 문 한 장 CargoDoor 위 모서리 경첩 z +7.3 → 바깥으로 들어 올림,
---     바퀴 Truck_Wheel_* 축 = X, 짐칸 바닥 2.6) — 뒷문 두 짝 Truck_DoorL/R이어도 됨
---   Box (1.6 × 1.2 × 1.6, 에셋 피벗 = 가운데, 앞 = -Z 비움 → 코드가 앞면에 도안 그림. DeliveryBox_Sticker 판이 있으면 그 위)
+--   Shutter (판 Shutter_Slat01 맨 아래 ~ 12 폭 10 각 높이 0.83 + 감는 통 Shutter_Box, 원점 = 문 아래 가운데 벽면, 앞 -Z = 바깥) → DockDoor(10 × 10) 자리
+--   Truck (길이 15 × 폭 7, 원점 = 바닥 가운데, 앞 = -Z, 뒷문 Truck_DoorL/R 경첩 = 문 바깥 세로 끝 x ∓3.15 z +7.3 → 바깥으로 ∓100°,
+--     바퀴 Truck_Wheel_* 축 = X, 짐칸 바닥 2.6) — 한 장짜리 CargoDoor(위 경첩)여도 됨
+--   Box (DeliveryBox 1.6 × 1.2 × 1.6 + 앞 -Z 스티커 판 DeliveryBox_Sticker, 피벗 = 바닥 가운데 — 코드가 크기를 재서 바닥 기준으로 맞춤)
 --   Roller (Roller_Frame·Roller_Rollers, 길이 12, 윗면 2.6, 원점 = 바닥 가운데, 상자는 -Z 끝으로) — DockRoller 자리에 늘 세움 (공장이 있을 때)
 -- 에셋이 없으면 Part 임시 모양.
 
@@ -306,7 +306,7 @@ local function buildShutter(rec)
 	local back = ref and ref:IsA("ObjectValue") and ref.Value
 	local sh = { parts = {} }
 	if door then
-		-- 셔터 = DockDoor(트럭 문, 10 × 10) 자리. 원점 = 문 아래 가운데 벽면, 감는 통(-Z 쪽)이 공장 안쪽
+		-- 셔터 = DockDoor(트럭 문, 10 × 10) 자리. 원점 = 문 아래 가운데 벽면, 모델 앞 -Z = 바깥(뒷길 쪽) (3D 세션 최종)
 		local out = flat(door.CFrame.LookVector)
 		local bottom = door.Position - Vector3.new(0, halfHeight(door), 0)
 		local src = asset("Shutter")
@@ -314,7 +314,7 @@ local function buildShutter(rec)
 		local topY
 		if src then
 			m = cloneStatic(src, rec.folder)
-			m:PivotTo(CFrame.lookAt(bottom, bottom - out))
+			m:PivotTo(CFrame.lookAt(bottom, bottom + out))
 			for _, d in ipairs(m:GetDescendants()) do
 				if d:IsA("BasePart") and d.Name:match("^Shutter_Slat%d+") then
 					table.insert(sh.parts, { p = d, cf = d.CFrame })
