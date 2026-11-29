@@ -430,6 +430,26 @@ local function bump(i)
 	end
 end
 
+-- 테이블보 깅엄 색 (2026-12-03, G.ShopCloth.kinds): 가구 안 천 부품(table3_Cloth, 없으면 Cube.075)의 TextureID만 바꿈. 천이 없는 가구는 그냥 넘어감
+local function applyCloth(m, kindId)
+	local C = G.ShopCloth
+	local kind = G.clothKind(kindId or C.defaultKind) or G.clothKind(C.defaultKind)
+	if not (m and kind) then
+		return false
+	end
+	local done = false
+	for _, name in ipairs(C.clothParts) do
+		local p = m:FindFirstChild(name, true)
+		if p and p:IsA("MeshPart") then
+			done = pcall(function()
+				p.TextureID = kind.tex
+			end) or done
+			break -- 새 천(table3_Cloth)이 있으면 그것만
+		end
+	end
+	return done
+end
+
 local function spawnFurn(i, info, f)
 	local cat = G.furnitureItem(f.k)
 	local plot = Plots.plotAt(i)
@@ -449,6 +469,10 @@ local function spawnFurn(i, info, f)
 	m.Name = "Furn_" .. tostring(f.id)
 	m:SetAttribute("FurnitureId", f.id)
 	m:SetAttribute("FurnitureKey", f.k)
+	if cat.key == "table3" then
+		applyCloth(m, f.cloth)
+		m:SetAttribute("Cloth", f.cloth or G.ShopCloth.defaultKind)
+	end
 	local _, size = m:GetBoundingBox()
 	local home
 	if cat.wall then
@@ -634,6 +658,16 @@ local function cleanLayout(raw, d)
 	return out
 end
 
+-- 화면용 테이블보 색 목록: { { id, name, tex, price, owned } } (1203)
+local function clothList(d)
+	local out = {}
+	local owned = type(d.clothOwned) == "table" and d.clothOwned or {}
+	for _, k in ipairs(G.ShopCloth.kinds) do
+		table.insert(out, { id = k.id, name = k.name, tex = k.tex, price = k.price, owned = owned[k.id] == true or (k.price or 0) <= 0 })
+	end
+	return out
+end
+
 local function canBuild(d)
 	local shop = d.shop or {}
 	return shop.state == "rented" or shop.state == "owned"
@@ -663,9 +697,10 @@ local function action(player, what, key, x, z, r)
 				names = rec.def.furn and rec.def.names or nil, -- 산 가구: 화면이 부지 안 이 이름으로 찾음
 				wall = rec.def.wall or nil,
 				furn = rec.def.furn,
+				cloth = rec.def.furn == "table3" and (rec.nodes[1] and rec.nodes[1].inst:GetAttribute("Cloth")) or nil, -- 테이블보 색 (1203)
 			}
 		end
-		return { ok = true, layout = layout, items = items, area = info and areaOf(info) or B.area, cell = CELL }
+		return { ok = true, layout = layout, items = items, area = info and areaOf(info) or B.area, cell = CELL, cloth = clothList(d) }
 	end
 	if what == "shop" then
 		local owned = {}
@@ -686,7 +721,7 @@ local function action(player, what, key, x, z, r)
 		for _, s2 in ipairs(FS.stall) do
 			table.insert(stall, { stage = s2.stage, key = s2.key, name = s2.name, price = s2.price })
 		end
-		return { ok = true, items = list, stall = stall, stallStage = tonumber(d.stallDecor) or 1, coins = d.coins, canBuild = canBuild(d), refund = FS.refund }
+		return { ok = true, items = list, stall = stall, stallStage = tonumber(d.stallDecor) or 1, coins = d.coins, canBuild = canBuild(d), refund = FS.refund, cloth = clothList(d) }
 	end
 	if what == "buyStall" then
 		if not (d.shop and d.shop.state == "stall") then
@@ -715,6 +750,61 @@ local function action(player, what, key, x, z, r)
 	end
 	if not canBuild(d) then
 		return { ok = false, reason = "가게를 임대하면 꾸밀 수 있어요" }
+	end
+	-- 테이블보 색 사기 (1203): BuildAction("buyCloth", 색 id). 색마다 한 번
+	if what == "buyCloth" then
+		local kind = type(key) == "string" and G.clothKind(key)
+		if not kind then
+			return { ok = false, reason = "없는 색이에요" }
+		end
+		if (kind.price or 0) <= 0 or (type(d.clothOwned) == "table" and d.clothOwned[kind.id]) then
+			return { ok = false, reason = "이미 있는 색이에요" }
+		end
+		if d.coins < kind.price then
+			return { ok = false, reason = string.format("%d코인이 필요해요", kind.price) }
+		end
+		Data.update(player, function(dd)
+			dd.coins -= kind.price
+			dd.clothOwned = type(dd.clothOwned) == "table" and dd.clothOwned or {}
+			dd.clothOwned[kind.id] = true
+		end)
+		Economy.push(player)
+		return { ok = true, kind = kind.id, name = kind.name, cloth = clothList(Data.get(player)) }
+	end
+	-- 테이블보 색 바꾸기 (1203): BuildAction("cloth", "f<가구 번호>", 색 id). 산 색(분홍은 기본)만
+	if what == "cloth" then
+		local id = type(key) == "string" and tonumber(key:match("^f(%d+)$"))
+		local kind = type(x) == "string" and G.clothKind(x)
+		if not (id and kind) then
+			return { ok = false, reason = "잘못된 요청" }
+		end
+		local f = nil
+		for _, ff in ipairs(d.furniture or {}) do
+			if ff.id == id then
+				f = ff
+			end
+		end
+		if not (f and f.k == "table3") then
+			return { ok = false, reason = "테이블보 진열 테이블만 바꿀 수 있어요" }
+		end
+		local owned = (kind.price or 0) <= 0 or (type(d.clothOwned) == "table" and d.clothOwned[kind.id] == true)
+		if not owned then
+			return { ok = false, reason = string.format("%s 테이블보를 먼저 사요 (%d코인)", kind.name, kind.price) }
+		end
+		Data.update(player, function(dd)
+			for _, ff in ipairs(dd.furniture or {}) do
+				if ff.id == id then
+					ff.cloth = kind.id
+				end
+			end
+		end)
+		local plot = Plots.plotAt(i)
+		local m = plot and plot.model:FindFirstChild("Furn_" .. id)
+		if m then
+			applyCloth(m, kind.id)
+			m:SetAttribute("Cloth", kind.id)
+		end
+		return { ok = true, key = key, kind = kind.id }
 	end
 	if what == "buy" then
 		local cat = type(key) == "string" and G.furnitureItem(key)
