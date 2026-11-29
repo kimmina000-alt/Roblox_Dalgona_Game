@@ -439,11 +439,20 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	-- 1212: 3단계 도안 고르기 창이 떠 있으면 안내 판을 창 위 빈 곳으로 (모바일 가로에서 둘째 줄 카드를 가리던 것)
-	if makeStep and os.clock() - lastPickerCheck > 0.15 then
+	if os.clock() - lastPickerCheck > 0.15 then
 		lastPickerCheck = os.clock()
 		local ms = playerGui:FindFirstChild("MakingScreen")
-		local picker = ms and ms.Enabled and ms:FindFirstChild("CutterPicker", true)
-		placeMakePanel(picker and picker:IsA("GuiObject") and picker.Visible and picker or nil)
+		local on = ms and ms.Enabled
+		if makeStep then
+			local picker = on and ms:FindFirstChild("CutterPicker", true)
+			placeMakePanel(picker and picker:IsA("GuiObject") and picker.Visible and picker or nil)
+		end
+		-- 1212 사용자: 완성 창(등급·완성도·뽑기 도전/포장 묻기, 결과 창)이 뜨면 안내 판을 제작 화면 아래로 (버튼을 가리지 않게)
+		local function shown(name)
+			local f = on and ms:FindFirstChild(name, true)
+			return f ~= nil and f:IsA("GuiObject") and f.Visible
+		end
+		gui.DisplayOrder = (shown("Ask") or shown("Result")) and (ms.DisplayOrder - 1) or 50
 	end
 	if current > 0 and current <= 2 then
 		local ms = playerGui:FindFirstChild("MakingScreen")
