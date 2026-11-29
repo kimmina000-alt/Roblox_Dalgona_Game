@@ -270,7 +270,20 @@ local function furnitureSlot(shop, i, item)
 	local function at(pos, dir)
 		return pcf * CFrame.lookAt(pos, pos + dir)
 	end
-	-- 가구 상점 미니 카운터 칸 (2026-11-30): 부지 안 Furn_<가구 번호> 윗면에 cols × rows, 달고나 넓은 면은 카운터 앞(모델 -Z)
+	-- 작업대 앞 고정 진열 (D70, 81~86): 부지 안 WorkbenchDisplay 윗면에 한 줄, 달고나 넓은 면은 진열장 앞(모델 -Z = 골목 쪽)
+	if G.isWorkbenchSlot(i) then
+		local wm = shop.plotModel and shop.plotModel:FindFirstChild("WorkbenchDisplay")
+		if not wm then
+			return nil
+		end
+		local W = G.WorkbenchDisplay
+		local cf, size = wm:GetBoundingBox()
+		local k = i - W.first
+		-- 폭을 6등분 (달고나는 W.lookSize로 작게, 칸 간격 약 0.79라 안 겹침)
+		local pos = cf * Vector3.new(-size.X / 2 + (k + 0.5) * size.X / W.slots, size.Y / 2 + 0.02, 0)
+		return CFrame.lookAt(pos, pos + cf.LookVector)
+	end
+	-- 가구 상점 진열 가구 칸 (2026-11-30 미니 카운터, D70 테이블보 진열 테이블): 부지 안 Furn_<가구 번호> 윗면에 cols × rows, 달고나 넓은 면은 가구 앞(모델 -Z)
 	local FS = G.FurnitureShop
 	if i >= FS.slotBase then
 		local id = (i - FS.slotBase) // FS.slotsEach + 1
@@ -283,22 +296,19 @@ local function furnitureSlot(shop, i, item)
 		local disp = (cat and cat.display) or { cols = 4, rows = 2 }
 		local cf, size = fm:GetBoundingBox()
 		local col, row = k % disp.cols, k // disp.cols
-		local edge = SALES.lookSize * 0.5 + 0.05
+		local edge = (disp.lookSize or SALES.lookSize) * 0.5 + 0.05
 		local wR = math.max(0.2, size.X / 2 - edge)
 		local wD = math.max(0.2, size.Z / 2 - 0.3)
 		local lx = -wR + (col + 0.5) * (2 * wR / disp.cols)
+		if disp.stand then
+			lx = -size.X / 2 + (col + 0.5) * size.X / disp.cols -- 아크릴 받침: 폭을 똑같이 나눔 (달고나는 disp.lookSize로 작게)
+		end
 		local lz = -wD + (row + 0.5) * (2 * wD / disp.rows) -- 앞줄(-Z)부터
-		local pos = cf * Vector3.new(lx, size.Y / 2 + 0.02, lz)
+		local lift = disp.lift and disp.lift[row + 1] or 0 -- 아크릴 받침 높이 (진열 테이블 1·2·4: 뒷줄이 높음)
+		local pos = cf * Vector3.new(lx, size.Y / 2 + 0.02 + lift, lz)
 		return CFrame.lookAt(pos, pos + cf.LookVector)
 	end
-	-- 노점 (가게 임대 전·문 닫힘, 2026-11-24 사용자): 쟁반 5칸 = 가게 앞 작은 탁자 위, 골목(-Z)을 봄. 앞줄 3 + 뒷줄 2
-	if shop.stall and A.table1 then
-		local c, h = localBox(pcf, A.table1)
-		local row = i <= 3 and 0 or 1
-		local col = i <= 3 and (i - 2) or (i == 4 and -0.5 or 0.5)
-		local pos = Vector3.new(c.X + col * h.X * 0.6, c.Y + h.Y + 0.02 + CLOTH_LIFT, c.Z - h.Z * 0.35 + row * h.Z * 0.7) -- 테이블보 위
-		return at(pos, Vector3.new(0, 0, -1))
-	end
+	-- (노점 쟁반 5칸은 D70로 작업대 앞 진열 81~86이 대신함, v20)
 	local sa = SLOT_AREA[i]
 	local part0 = sa and A[sa.g.key]
 	if not part0 then
@@ -341,10 +351,27 @@ local function furnitureSlot(shop, i, item)
 	return at(pos, dir)
 end
 
+-- 칸 i에 세우는 달고나 지름: 작업대 앞 진열·아크릴 진열 테이블은 작게 (칸이 촘촘해서)
+local function slotLookSize(shop, i)
+	if G.isWorkbenchSlot(i) then
+		return G.WorkbenchDisplay.lookSize or SALES.lookSize
+	end
+	local FS = G.FurnitureShop
+	if i >= FS.slotBase then
+		local fm = shop.plotModel and shop.plotModel:FindFirstChild("Furn_" .. ((i - FS.slotBase) // FS.slotsEach + 1))
+		local cat = fm and G.furnitureItem(fm:GetAttribute("FurnitureKey") or "")
+		return cat and cat.display and cat.display.lookSize or SALES.lookSize
+	end
+	return SALES.lookSize
+end
+
 local function slotCFrame(shop, i, item)
 	local f = furnitureSlot(shop, i, item)
 	if f then
 		return f
+	end
+	if i > SALES.shelfSlots then
+		return nil -- 가구·작업대 앞 진열이 (아직) 없음
 	end
 	-- 편집 화면 틀(PlotLayout.DisplayShelf)로 칸을 옮겼으면 그 칸 자리 (원판에서 거꾸로 계산)
 	if shop.slotCF and shop.slotCF[i] then
@@ -535,14 +562,171 @@ local function setShopFurniture(shop, open, owned)
 	setGroupVisible(shop.stallOnly or {}, owned) -- 빈 가게에는 진열대가 안 보임 (2026-11-24 사용자)
 end
 
-local function refreshShelf(index)
+-- 진열 테이블 1·2·4 칸의 투명 아크릴 받침 (2026-12-02 사용자 사진): 칸 아래 윗면까지 세운 투명 블록 + 달고나 뒤 등판.
+-- 가구에 display.stand = "acrylic"일 때만. 빈 칸에도 보임 (가구의 일부). 가구를 옮기면 칸째 새로 만듦
+local ACRYLIC = Color3.fromRGB(225, 240, 250)
+local function acrylicStand(shop, k, scf)
+	local FS = G.FurnitureShop
+	if k < FS.slotBase or not scf then
+		return nil
+	end
+	local fm = shop.plotModel and shop.plotModel:FindFirstChild("Furn_" .. ((k - FS.slotBase) // FS.slotsEach + 1))
+	local cat = fm and G.furnitureItem(fm:GetAttribute("FurnitureKey") or "")
+	if not (cat and cat.display and cat.display.stand == "acrylic") then
+		return nil
+	end
+	local cf, size = fm:GetBoundingBox()
+	local topY = (cf * Vector3.new(0, size.Y / 2, 0)).Y
+	local h = math.max(0.06, scf.Y - topY)
+	local m = Instance.new("Model")
+	m.Name = "Acrylic" .. k
+	local base = CFrame.new(scf.Position.X, topY + h / 2, scf.Position.Z) * scf.Rotation
+	local props = { Transparency = 0.55, CanCollide = false, CanQuery = false, CastShadow = false, Reflectance = 0.1 }
+	local ls = cat.display.lookSize or SALES.lookSize
+	part(m, "Block", Vector3.new(ls * 0.9, h, 0.42), base, ACRYLIC, Enum.Material.Glass, props)
+	-- 등판: 달고나 뒤(가구 뒤쪽 = 칸 LookVector 반대)에 세운 얇은 판
+	part(m, "Back", Vector3.new(ls * 0.9, ls * 0.9, 0.05), scf * CFrame.new(0, ls * 0.45 + SALES.lookStick[1], 0.25), ACRYLIC, Enum.Material.Glass, props)
+	m.Parent = shop.shelf
+	return m
+end
+
+---------------------------------------------------------------- 작업대 앞 고정 진열 (D70, GDD 23장)
+-- 모양 = ServerStorage.Assets.Furniture.<G.WorkbenchDisplay.asset> (미니 카운터, 기준점 = 바닥 가운데, 앞 = -Z), 없으면 나무 상자.
+-- 자리: 부지 틀(PlotLayout)에 WorkbenchDisplaySpot(노점)·WorkbenchDisplayInside(가게 안) 부품이 있으면 그 바닥 가운데·방향,
+--   없으면 손 작업대 앞(부지 -Z = 골목 쪽) 가장자리에서 gap만큼. 가게 안 작업대는 화면에서 1/2 크기(ViewScale)라 그 크기로 잼.
+-- 작업대와 한 몸이라 꾸미기 모드에서 안 옮김 (BuildService 고정물 WorkbenchDisplay). 주인이 없으면 치움
+local wbSize = nil
+local function workbenchAsset()
+	local a = game:GetService("ServerStorage"):FindFirstChild("Assets")
+	local f = a and a:FindFirstChild("Furniture")
+	return f and f:FindFirstChild(G.WorkbenchDisplay.asset)
+end
+local function newWorkbenchModel()
+	local src = workbenchAsset()
+	local m
+	if src then
+		m = src:Clone()
+	else
+		m = Instance.new("Model")
+		local body = part(m, "Body", Vector3.new(4.7, 1.1, 1.4), CFrame.new(0, 0.55, 0), Color3.fromRGB(176, 124, 80), Enum.Material.WoodPlanks)
+		part(m, "Top", Vector3.new(4.8, 0.12, 1.5), CFrame.new(0, 1.16, 0), Color3.fromRGB(250, 240, 225))
+		m.PrimaryPart = body
+		m.WorldPivot = CFrame.new()
+	end
+	m.Name = "WorkbenchDisplay"
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanTouch = false
+			d.CanCollide = true
+			d.CanQuery = true -- 눌러서 진열 (ShelfClient)
+		end
+	end
+	m:SetAttribute("WorkbenchDisplay", true)
+	return m
+end
+
+-- 놓을 자리 (세계 CFrame, 바닥 가운데). 못 찾으면 nil
+local function workbenchCF(shop)
+	local plotM = shop.plotModel
+	local pcf = shop.plotCF
+	if not (plotM and pcf) then
+		return nil
+	end
+	local ws = plotM:FindFirstChild("Workstation")
+	local inside = ws ~= nil and ws:GetAttribute("AtInside") == true
+	local spot = plotM:FindFirstChild(inside and "WorkbenchDisplayInside" or "WorkbenchDisplaySpot")
+	if spot and spot:IsA("BasePart") then
+		spot.Transparency = 1
+		spot.CanCollide = false
+		spot.CanQuery = false
+		return CFrame.new(spot.Position - spot.CFrame.UpVector * (spot.Size.Y / 2)) * spot.CFrame.Rotation
+	end
+	if not ws then
+		return nil
+	end
+	local bcf, bsize = ws:GetBoundingBox()
+	local l = pcf:ToObjectSpace(bcf)
+	local r, u, k = l.RightVector, l.UpVector, l.LookVector
+	local half = Vector3.new(
+		math.abs(r.X) * bsize.X + math.abs(u.X) * bsize.Y + math.abs(k.X) * bsize.Z,
+		math.abs(r.Y) * bsize.X + math.abs(u.Y) * bsize.Y + math.abs(k.Y) * bsize.Z,
+		math.abs(r.Z) * bsize.X + math.abs(u.Z) * bsize.Y + math.abs(k.Z) * bsize.Z
+	) / 2
+	local c = l.Position
+	local floorY = c.Y - half.Y
+	local origin = ws:GetAttribute("ViewOrigin")
+	if inside and typeof(origin) == "Vector3" then
+		local scale = (G.Build.fixedScale and G.Build.fixedScale.Workstation) or 0.5
+		local o = pcf:PointToObjectSpace(origin)
+		c = o + (c - o) * scale
+		half = half * scale
+		floorY = o.Y
+	end
+	if not wbSize then
+		local src = workbenchAsset()
+		local sz = nil
+		if src and src:IsA("Model") then
+			local _, s2 = src:GetBoundingBox()
+			sz = s2
+		end
+		wbSize = sz or Vector3.new(4.8, 1.2, 1.5)
+	end
+	local z = c.Z - half.Z - G.WorkbenchDisplay.gap - wbSize.Z / 2
+	return pcf * CFrame.new(c.X, floorY, z)
+end
+
+-- 진열장 놓기·옮기기·치우기. 옮겼으면 true (칸 자리를 다시 놓아야 함)
+local function syncWorkbench(shop, index, owned, onMoved)
+	local plotM = shop.plotModel
+	local wm = plotM and plotM:FindFirstChild("WorkbenchDisplay")
+	if not owned then
+		if wm then
+			wm:Destroy()
+			return true
+		end
+		return false
+	end
+	local cf = workbenchCF(shop)
+	if not cf then
+		return false
+	end
+	-- 작업대가 옮겨지면(노점 ↔ 가게 안, PlotService가 ViewOrigin을 넣음) 다시 맞춤
+	local ws = plotM:FindFirstChild("Workstation")
+	if ws and shop.wbWatch ~= ws then
+		shop.wbWatch = ws
+		ws:GetAttributeChangedSignal("ViewOrigin"):Connect(function()
+			if shop.wbWatch == ws then
+				task.defer(onMoved, index)
+			end
+		end)
+	end
+	local moved = false
+	if not wm then
+		wm = newWorkbenchModel()
+		wm:PivotTo(cf)
+		wm.Parent = plotM
+		moved = true
+	elseif (wm:GetPivot().Position - cf.Position).Magnitude > 1e-3 or wm:GetPivot().LookVector:Dot(cf.LookVector) < 0.9999 then
+		wm:PivotTo(cf)
+		moved = true
+	end
+	-- 노점 손님은 진열장 앞에 섬
+	local l = shop.plotCF:ToObjectSpace(cf)
+	local front = l * Vector3.new(0, 0, -(wbSize and wbSize.Z or 1.5) / 2 - G.WorkbenchDisplay.standOut)
+	shop.stallStandLocal = Vector3.new(front.X, 0, front.Z)
+	return moved
+end
+
+local refreshShelf
+refreshShelf = function(index)
 	local shop = shops[index]
 	if not shop or not shop.shelf then
 		return
 	end
 	local data = shop.owner and Data.get(shop.owner)
 	local stock = data and data.stock or {}
-	local slots = data and G.shelfSlots(data) or G.Shop.stallSlots
+	local slots = data and G.shelfSlots(data) or G.WorkbenchDisplay.slots
 	-- 노점이면 쟁반 5칸을 가게 앞 작은 탁자에, 카운터·유리 진열장은 숨김 (2026-11-24)
 	local open = data ~= nil and G.shopOpen(data)
 	local plotM = Plots.plotAt(index)
@@ -550,6 +734,22 @@ local function refreshShelf(index)
 		plotM.model:SetAttribute("ShopOpen", open) -- 클라이언트 ShelfClient가 누를 가구를 고름
 	end
 	setShopFurniture(shop, open, data ~= nil)
+	-- 작업대 앞 고정 진열 (D70): 진열장이 옮겨지면 그 칸 자리 표시를 새로 (아래에서 다시 만듦)
+	if syncWorkbench(shop, index, data ~= nil, refreshShelf) then
+		for k, s in pairs(shop.slots) do
+			if G.isWorkbenchSlot(k) then
+				if s.look then
+					s.look:Destroy()
+				end
+				s.disc:Destroy()
+				s.rim:Destroy()
+				if s.stand then
+					s.stand:Destroy()
+				end
+				shop.slots[k] = nil
+			end
+		end
+	end
 	if shop.stall ~= (not open) then
 		shop.stall = not open
 		for _, s in pairs(shop.slots) do
@@ -575,29 +775,50 @@ local function refreshShelf(index)
 			n += 1
 		end
 	end
-	-- 미니 카운터 칸 (101~): 열린 칸은 자리 표시를 만들고, 판 가구의 칸은 치움
-	local FS = G.FurnitureShop
+	-- 가구 진열 칸 (101~)·작업대 앞 진열 (81~86): 열린 칸은 자리 표시를 만들고, 판 가구의 칸은 치움
+	local function dynamic(k)
+		return k > SALES.shelfSlots
+	end
 	for k in pairs(openSet) do
-		if k >= FS.slotBase and not shop.slots[k] then
+		if dynamic(k) and not shop.slots[k] and slotCFrame(shop, k) then
 			local scf = slotCFrame(shop, k)
 			local d = part(shop.shelf, "Slot" .. k, Vector3.new(0.18, 1.3, 1.3), scf * CFrame.new(0, 0.09, 0) * CFrame.Angles(0, 0, math.rad(90)), DALGONA, Enum.Material.SmoothPlastic, { Shape = Enum.PartType.Cylinder, Transparency = 1, CanCollide = false, CanQuery = false })
 			local rim = part(shop.shelf, "Rim" .. k, Vector3.new(0.1, 1.42, 1.42), d.CFrame * CFrame.new(-0.05, 0, 0), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, { Shape = Enum.PartType.Cylinder, Transparency = 1, CanCollide = false, CanQuery = false })
-			shop.slots[k] = { disc = d, rim = rim }
+			shop.slots[k] = { disc = d, rim = rim, stand = acrylicStand(shop, k, scf), at = scf }
+		end
+	end
+	-- 가구를 꾸미기로 옮기면 칸 자리 표시·아크릴 받침도 따라감
+	for k, s in pairs(shop.slots) do
+		if dynamic(k) and s.at then
+			local scf = slotCFrame(shop, k)
+			if scf and ((scf.Position - s.at.Position).Magnitude > 1e-3 or scf.LookVector:Dot(s.at.LookVector) < 0.9999) then
+				s.at = scf
+				s.disc.CFrame = scf * CFrame.new(0, 0.09, 0) * CFrame.Angles(0, 0, math.rad(90))
+				s.rim.CFrame = s.disc.CFrame * CFrame.new(-0.05, 0, 0)
+				if s.stand then
+					s.stand:Destroy()
+				end
+				s.stand = acrylicStand(shop, k, scf)
+			end
 		end
 	end
 	for k, s in pairs(shop.slots) do
-		if k >= FS.slotBase and not openSet[k] then
+		if dynamic(k) and not openSet[k] then
 			if s.look then
 				s.look:Destroy()
 			end
 			s.disc:Destroy()
 			s.rim:Destroy()
+			if s.stand then
+				s.stand:Destroy()
+			end
 			shop.slots[k] = nil
 		end
 	end
 	for i, s in pairs(shop.slots) do
 		local item = bySlot[i]
-		if item then
+		local here = item and slotCFrame(shop, i, item) -- 가구가 막 치워졌으면 nil → 안 보임
+		if item and here then
 			s.disc.Transparency = 0
 			s.rim.Transparency = 0
 			s.rim.Color = GRADE_RIM[item.g] or GRADE_RIM.Normal
@@ -606,19 +827,20 @@ local function refreshShelf(index)
 			s.disc:SetAttribute("Hand", item.hand == true or nil) -- 손 제작 "수제" 도장 (D58, UI 화면)
 			-- 완성품 모양으로 진열: 원판·테두리는 숨기고(칸 안내 자리로만 씀) 모양 모델을 눕혀 둠
 			local key = lookKey(item)
-			if i >= FS.slotBase then
-				local scf = slotCFrame(shop, i, item) -- 미니 카운터는 꾸미기로 옮겨지므로 자리도 key에 (옮기면 다시 놓음)
-				key = key .. string.format("|%.2f,%.2f,%.2f", scf.X, scf.Y, scf.Z)
+			if dynamic(i) then
+				-- 가구는 꾸미기로, 작업대 앞 진열은 작업대와 같이 옮겨지므로 자리도 key에 (옮기면 다시 놓음)
+				key = key .. string.format("|%.2f,%.2f,%.2f", here.X, here.Y, here.Z)
 			end
 			if s.lookKey ~= key then
 				if s.look then
 					s.look:Destroy()
 				end
-				local look = buildLook(item, SALES.lookSize)
+				local ls = slotLookSize(shop, i)
+				local look = buildLook(item, ls)
 				-- 세워서 진열 (사용자 2026-11-21): 막대를 진열대 윗면에 꽂고 넓은 면은 골목(-Z) 쪽, 막대는 아래.
 				-- 뒷줄은 막대를 더 길게 보여 앞줄 위로 보이게
 				local stick = shop.areas and next(shop.areas) and SALES.lookStick[1] or (SALES.lookStick[(i - 1) // 5 + 1] or SALES.lookStick[1])
-				look:PivotTo(slotCFrame(shop, i, item) * CFrame.new(0, SALES.lookSize * 0.5 + stick, 0) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(90), 0, 0))
+				look:PivotTo(here * CFrame.new(0, ls * 0.5 + stick, 0) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(90), 0, 0))
 				look.Name = "Look" .. i
 				look.Parent = shop.shelf
 				s.look, s.lookKey = look, key
@@ -1313,8 +1535,9 @@ end
 
 -- 가구를 눌러 진열 (2026-11-24 사용자: 진열대 버튼 없애기). area = "case" | "peg" | "table1" | "table2", hit = 누른 세계 좌표
 local function placeByTouch(player, area, hit)
-	local furnId = type(area) == "string" and tonumber(area:match("^f(%d+)$")) -- 가구 상점 미니 카운터 ("f<가구 번호>")
-	if type(area) ~= "string" or not (AREA_SLOTS[area] or furnId) then
+	local furnId = type(area) == "string" and tonumber(area:match("^f(%d+)$")) -- 가구 상점 진열 가구 ("f<가구 번호>")
+	local wb = area == "wb" -- 작업대 앞 고정 진열 (D70)
+	if type(area) ~= "string" or not (AREA_SLOTS[area] or furnId or wb) then
 		return { ok = false, reason = "잘못된 요청" }
 	end
 	local _, index = Plots.get(player)
@@ -1333,14 +1556,11 @@ local function placeByTouch(player, area, hit)
 			used[it.sl] = true
 		end
 	end
-	local list = furnId and G.furnSlots(data, furnId) or AREA_SLOTS[area]
+	local list = (wb and G.workbenchSlots()) or (furnId and G.furnSlots(data, furnId)) or AREA_SLOTS[area]
 	local stall = not G.shopOpen(data)
-	if stall then
-		-- 노점: 가게 앞 작은 탁자만 (쟁반 5칸)
-		if area ~= "table1" then
-			return { ok = false, reason = "가게를 열어야 쓸 수 있는 자리예요" }
-		end
-		list = G.openSlots(data)
+	if stall and not wb then
+		-- 노점: 작업대 앞 진열장만 (D70)
+		return { ok = false, reason = "가게를 열어야 쓸 수 있는 자리예요" }
 	end
 	local function freeIn(l)
 		local out = {}
@@ -1401,22 +1621,70 @@ function SalesService.slotPosition(player, i)
 	return ok and cf and cf.Position or nil
 end
 
--- 주문 손님(D55, OrderService)용: 손님 모델 하나 (7종 중 id, 없으면 nil)
-function SalesService.buildGuest(cf, id)
+-- 주문 손님(D55, OrderService)용: 손님 모델 하나 (7종 중 id, 없으면 nil).
+-- seated = true면 cf = 앉는 면(엉덩이가 닿는 곳): 몸을 엉덩이 관절만큼 내리고 다리를 앞으로 90° 들어 앉은 모습 (D70 손님 의자, 2026-12-02)
+function SalesService.buildGuest(cf, id, seated)
 	local ok, m = pcall(buildModelCustomer, cf, id)
-	return ok and m or nil
+	if not (ok and m) then
+		return nil
+	end
+	local rig = rigs[m]
+	local body = rig and rig.parts.Body
+	if seated and body then
+		local rootCF = cf * CFrame.new(0, -body.joint.Y, 0)
+		m.PrimaryPart.CFrame = rootCF
+		for name, r in pairs(rig.parts) do
+			local p = m:FindFirstChild(name)
+			if p and name ~= "LegL" and name ~= "LegR" then
+				p.CFrame = rootCF * CFrame.new(r.center)
+			end
+		end
+		poseLimb(m, "LegL", rootCF, CFrame.Angles(math.rad(90), 0, 0)) -- 다리 끝이 앞(-Z)으로
+		poseLimb(m, "LegR", rootCF, CFrame.Angles(math.rad(90), 0, 0))
+		m:SetAttribute("Seated", true)
+	end
+	return m
 end
 
--- 주문 대기 자리 (D55): 틀 부품 OrderSeat(3D 세션 의자)가 있으면 그 자리, 없으면 손님 주문 자리 옆 3.5칸. 카운터 쪽을 봄
+-- 손님 의자 (가구 상점 stool, Furn_<번호>) 중 주문 자리에 가장 가까운 것: 앉는 면 CFrame (계산대 쪽을 봄). 없으면 nil
+local function stoolSeat(shop, plot)
+	local cf = plot.cframe
+	local stand = shop.standLocal or Vector3.new(0, 0, -25)
+	local look = shop.shelfLocal or (stand + Vector3.new(0, 0, 4))
+	local best, bestD = nil, math.huge
+	for _, c in ipairs(plot.model:GetChildren()) do
+		if c:IsA("Model") and c:GetAttribute("FurnitureKey") == "stool" then
+			local bcf, size = c:GetBoundingBox()
+			local l = cf:PointToObjectSpace(bcf.Position)
+			local dd = (Vector3.new(l.X, 0, l.Z) - stand).Magnitude
+			if dd < bestD then
+				best, bestD = { pos = bcf.Position + Vector3.new(0, size.Y / 2, 0) }, dd
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	local wl = cf * Vector3.new(look.X, 0, look.Z)
+	local p = best.pos
+	return CFrame.lookAt(p, Vector3.new(wl.X, p.Y, wl.Z))
+end
+
+-- 주문 대기 자리 (D55): 산 손님 의자(stool)가 있으면 거기 앉음 (D70), 없으면 틀 부품 OrderSeat(3D 세션 의자)에 앉음,
+-- 둘 다 없으면 손님 주문 자리 옆 3.5칸에 섬. 카운터 쪽을 봄. 반환 cf, 앉나
 function SalesService.orderSeat(index)
 	local shop = shops[index]
 	local plot = Plots.plotAt(index)
 	if not (shop and plot) then
 		return nil
 	end
+	local st = stoolSeat(shop, plot)
+	if st then
+		return st, true
+	end
 	local seat = plot.model:FindFirstChild("OrderSeat", true)
 	if seat and seat:IsA("BasePart") then
-		return CFrame.new(seat.Position + Vector3.new(0, seat.Size.Y / 2, 0)) * (seat.CFrame - seat.CFrame.Position)
+		return CFrame.new(seat.Position + Vector3.new(0, seat.Size.Y / 2, 0)) * (seat.CFrame - seat.CFrame.Position), true
 	end
 	local cf = plot.cframe
 	local stand = shop.standLocal or Vector3.new(0, 0, -25)

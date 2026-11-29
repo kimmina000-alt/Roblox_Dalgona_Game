@@ -38,7 +38,7 @@ local function myPlot()
 	return nil
 end
 
--- 내 가게의 진열 가구 부품 목록. 노점(가게 열기 전, 서버가 부지 속성 ShopOpen = false)이면 가게 앞 작은 탁자만 (쟁반 5칸, 2026-11-24)
+-- 내 가게의 진열 가구 부품 목록. 노점(가게 열기 전, 서버가 부지 속성 ShopOpen = false)이면 작업대 앞 진열장만 (D70, 예전 쟁반 5칸 대신)
 -- 가구 상점에서 산 진열 가구(미니 카운터, 부지 안 Furn_<번호>)의 부품 → 서버 area "f<번호>"
 local G = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
 local function furnArea(p)
@@ -52,8 +52,19 @@ local function furnArea(p)
 	end
 	return nil
 end
+-- 작업대 앞 고정 진열 (D70, 부지 안 WorkbenchDisplay, 속성 WorkbenchDisplay) → 서버 area "wb"
+local function workbenchArea(p)
+	local m = p:FindFirstAncestorWhichIsA("Model")
+	while m do
+		if m:GetAttribute("WorkbenchDisplay") then
+			return "wb"
+		end
+		m = m.Parent and m.Parent:FindFirstAncestorWhichIsA("Model") or nil
+	end
+	return nil
+end
 local function areaOf(p)
-	return ROLE_AREA[p:GetAttribute("Role") or ""] or furnArea(p)
+	return ROLE_AREA[p:GetAttribute("Role") or ""] or furnArea(p) or workbenchArea(p)
 end
 
 local function furniture(plot)
@@ -61,7 +72,7 @@ local function furniture(plot)
 	local list = {}
 	for _, d in ipairs(plot:GetDescendants()) do
 		local area = d:IsA("BasePart") and areaOf(d)
-		if area and (not stall or area == "table1") then
+		if area and (not stall or area == "wb") then -- 노점이면 작업대 앞 진열장만 (D70)
 			table.insert(list, d)
 		end
 	end

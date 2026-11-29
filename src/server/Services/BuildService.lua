@@ -304,8 +304,10 @@ local function areaOf(info)
 end
 
 -- 배치 layout이 괜찮나 (부지 i 기준). 반환: ok, 이유
-local REQUIRE_PATH = false -- 손님·알바가 지나갈 폭 4 길을 검사할지
-local function validate(i, layout)
+local REQUIRE_PATH = false -- 손님·알바가 지나갈 폭 4 길을 검사할지 (전체, 2026-11-28 사용자: 끔)
+-- pathKey = 지금 놓는(사는) 물건 key. 그 물건이 길 검사 가구(G.FurnitureShop pathCheck, D70 테이블보 진열 테이블)면
+-- 입구에서 그 가구·계산대 앞까지 폭 4 길이 있어야 함. 들어올 때 저장 배치를 다시 볼 때는 안 봄 (예전 배치가 처음 자리로 돌아가지 않게)
+local function validate(i, layout, pathKey)
 	local info = capture(i)
 	if not info then
 		return false, "가게를 찾지 못했어요"
@@ -322,7 +324,7 @@ local function validate(i, layout)
 			end
 			for _, f in ipairs((rec.def.wall or rec.def.small) and {} or fixed) do -- 벽에 거는 물건은 바닥 고정물과 높이가 달라 안 겹침 (작은 장식도 안 봄)
 				if overlap(r, f) then
-					return false, itemName(key) .. (f.name == "Workstation" and ": 손 작업대와 겹쳐요" or f.name == "FactoryDoor" and ": 공장 문 앞을 막아요" or ": 고정된 물건과 겹쳐요")
+					return false, itemName(key) .. ((f.name == "Workstation" or f.name == "WorkbenchDisplay") and ": 손 작업대와 겹쳐요" or f.name == "FactoryDoor" and ": 공장 문 앞을 막아요" or ": 고정된 물건과 겹쳐요")
 				end
 			end
 		end
@@ -349,6 +351,12 @@ local function validate(i, layout)
 	local ok, bad = true, nil
 	if REQUIRE_PATH then
 		ok, bad = pathOk(all, targets)
+	elseif pathKey and info.items[pathKey] and info.items[pathKey].def.pathCheck and rects[pathKey] then
+		local t = { [pathKey] = rects[pathKey] }
+		if rects.counter then
+			t.counter = rects.counter
+		end
+		ok, bad = pathOk(all, t)
 	end
 	if not ok then
 		return false, bad == "entry" and "입구가 막혀요" or (itemName(bad) .. " 앞으로 가는 길(폭 4)이 막혀요")
@@ -459,7 +467,7 @@ local function spawnFurn(i, info, f)
 	m.Parent = plot.model
 	local c0, half = boxOf(info.cf, { m })
 	local rec = {
-		def = { key = key, name = cat.name, wall = cat.wall, small = cat.small, names = { m.Name }, furn = f.k, display = cat.display },
+		def = { key = key, name = cat.name, wall = cat.wall, small = cat.small, names = { m.Name }, furn = f.k, display = cat.display, pathCheck = cat.pathCheck },
 		nodes = { { inst = m, rel = info.cf:ToObjectSpace(m:GetPivot()) } },
 		c0 = c0,
 		half = half,
@@ -554,7 +562,7 @@ local function freeSpot(i, layout, key)
 	for _, c in ipairs(cands) do
 		local try = table.clone(layout)
 		try[key] = { x = c.x, z = c.z, r = 0 }
-		if validate(i, try) then
+		if validate(i, try, key) then
 			return try
 		end
 	end
@@ -666,7 +674,13 @@ local function action(player, what, key, x, z, r)
 		end
 		local list = {}
 		for _, it in ipairs(FS.items) do
-			table.insert(list, { key = it.key, name = it.name, price = it.price, max = it.max, owned = owned[it.key] or 0, wall = it.wall, small = it.small, display = it.display ~= nil })
+			-- price = 다음에 살 값 (D70 테이블보 진열 테이블은 몇 번째냐에 따라), level = 그 해금 레벨 (1이면 제한 없음), slots = 진열 칸 수
+			local price, level = G.furnitureNext(d, it)
+			table.insert(list, {
+				key = it.key, name = it.name, price = price or it.price, level = level or 1, max = it.max, owned = owned[it.key] or 0,
+				wall = it.wall, small = it.small, display = it.display ~= nil, slots = it.display and it.display.cols * it.display.rows or nil,
+				locked = level ~= nil and (d.level or 1) < level or nil,
+			})
 		end
 		local stall = {}
 		for _, s2 in ipairs(FS.stall) do
@@ -713,11 +727,15 @@ local function action(player, what, key, x, z, r)
 				n += 1
 			end
 		end
-		if n >= (cat.max or 99) then
+		local price, needLv = G.furnitureNext(d, cat)
+		if n >= (cat.max or 99) or not price then
 			return { ok = false, reason = string.format("%s: %d개까지 살 수 있어요", cat.name, cat.max) }
 		end
-		if d.coins < cat.price then
-			return { ok = false, reason = string.format("%d코인이 필요해요", cat.price) }
+		if (d.level or 1) < (needLv or 1) then
+			return { ok = false, reason = string.format("%s %d번째는 Lv%d부터 살 수 있어요", cat.name, n + 1, needLv) }
+		end
+		if d.coins < price then
+			return { ok = false, reason = string.format("%d코인이 필요해요", price) }
 		end
 		local info = capture(i)
 		local f = { id = d.nextFurnId or 1, k = cat.key }
@@ -728,10 +746,10 @@ local function action(player, what, key, x, z, r)
 		local try = freeSpot(i, layout, rec.def.key)
 		if not try then
 			despawnFurn(i, info, rec.def.key)
-			return { ok = false, reason = "가게에 놓을 빈자리가 없어요" }
+			return { ok = false, reason = cat.pathCheck and "손님 길을 막지 않고 놓을 빈자리가 없어요" or "가게에 놓을 빈자리가 없어요" }
 		end
 		Data.update(player, function(dd)
-			dd.coins -= cat.price
+			dd.coins -= price
 			dd.furniture = dd.furniture or {}
 			table.insert(dd.furniture, f)
 			dd.nextFurnId = f.id + 1
@@ -748,7 +766,7 @@ local function action(player, what, key, x, z, r)
 			return { ok = false, reason = "산 가구만 팔 수 있어요" }
 		end
 		local cat = G.furnitureItem(rec.def.furn)
-		local back = math.floor((cat and cat.price or 0) * FS.refund)
+		local back = cat and G.furnitureRefund(d, cat) or 0
 		local id = tonumber(key:sub(2))
 		local try = table.clone(layout)
 		try[key] = nil
@@ -759,7 +777,7 @@ local function action(player, what, key, x, z, r)
 					table.remove(dd.furniture, j)
 				end
 			end
-			for _, it in ipairs(dd.stock or {}) do -- 판 미니 카운터에 진열된 달고나는 보관함으로
+			for _, it in ipairs(dd.stock or {}) do -- 판 진열 가구(미니 카운터·테이블보 진열 테이블)에 진열된 달고나는 보관함으로
 				if it.sl and it.sl >= first and it.sl <= last then
 					it.sl = nil
 				end
@@ -801,7 +819,7 @@ local function action(player, what, key, x, z, r)
 	end
 	local try = table.clone(layout)
 	try[key] = { x = math.floor(x), z = math.floor(z), r = math.floor(r or 0) % 4 }
-	local ok, why = validate(i, try)
+	local ok, why = validate(i, try, key)
 	if not ok or what == "check" then
 		return { ok = ok, reason = why }
 	end

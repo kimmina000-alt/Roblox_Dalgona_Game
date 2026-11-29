@@ -135,15 +135,18 @@ function EconomyService.isReserved(d, slot)
 	return r ~= nil and r[slot] == true
 end
 
-function EconomyService.freeSlot(d)
+-- skipWorkbench = true면 작업대 앞 진열(D70 81~86)은 빼고 찾음 (알바·기계가 만든 것: 작업대 앞은 손 제작품·진열 알바 몫)
+-- onlyWorkbench = true면 작업대 앞 진열만
+function EconomyService.freeSlot(d, skipWorkbench, onlyWorkbench)
 	local used = {}
 	for _, item in ipairs(d.stock) do
 		if item.sl then
 			used[item.sl] = true
 		end
 	end
-	for _, i in ipairs(G.openSlots(d)) do -- 열리는 순서대로 (G.SlotOpenOrder)
-		if not used[i] and not EconomyService.isReserved(d, i) then
+	for _, i in ipairs(onlyWorkbench and G.workbenchSlots() or G.openSlots(d)) do -- 열리는 순서대로 (작업대 앞 → G.SlotOpenOrder)
+		local wb = G.isWorkbenchSlot(i)
+		if not used[i] and not EconomyService.isReserved(d, i) and not (skipWorkbench and wb) then
 			return i
 		end
 	end
@@ -152,7 +155,7 @@ end
 
 -- 빈 칸 하나를 예약 (들고 가는 동안 다른 데서 못 씀). 반환 칸 또는 nil
 function EconomyService.reserveSlot(d)
-	local i = EconomyService.freeSlot(d)
+	local i = EconomyService.freeSlot(d, true)
 	if i then
 		reservedByData[d] = reservedByData[d] or {}
 		reservedByData[d][i] = true
@@ -174,7 +177,7 @@ function EconomyService.stockProduced(d, item, by, keep)
 	item.id = item.id or EconomyService.newItemId(d)
 	item.by = by
 	if G.Shop.autoShelveHelpers and not keep then
-		item.sl = EconomyService.freeSlot(d)
+		item.sl = EconomyService.freeSlot(d, true)
 	end
 	table.insert(d.stock, item)
 	return item.sl
@@ -576,7 +579,7 @@ function EconomyService.onMade(player, shape, result)
 		for id, n in pairs(need) do
 			d.ingredients[id] = math.max(0, (d.ingredients[id] or 0) - n)
 		end
-		if G.storageRoom(d) > 0 then
+		if G.storageRoom(d) > 0 or EconomyService.freeSlot(d, false, true) then -- 보관함이 꽉 차도 작업대 앞 진열에 빈 칸이 있으면
 			local item = {
 				id = EconomyService.newItemId(d),
 				s = shape.id,
@@ -590,10 +593,15 @@ function EconomyService.onMade(player, shape, result)
 				hand = true, -- 손 제작 "수제" (D58: 판매가 ×G.HandMadeMult)
 			}
 			item.p = G.salePrice(item.b, item.m, G.GachaBonusDefault, false, true)
+			-- D70: 다 만든 손 제작품은 먼저 작업대 앞 진열(81~86) 빈 칸으로. 없으면 지금처럼 손에 들고 가서 놓음
+			item.sl = EconomyService.freeSlot(d, false, true)
 			table.insert(d.stock, item)
 			lastMade[player] = { item = item, t = os.clock() }
 			reward.stocked = true
-			reward.carryId = item.id
+			reward.shelved = item.sl
+			if not item.sl then
+				reward.carryId = item.id
+			end
 		end
 		d.stats.made = (d.stats.made or 0) + 1
 		reward.levelUps, reward.coins = EconomyService.addExp(d, reward.exp)
@@ -604,6 +612,9 @@ function EconomyService.onMade(player, shape, result)
 		setCarrying(player, reward.carryId)
 	end
 	fire("handMade", player, shape, result)
+	if reward.shelved then
+		fire("placed", player, reward.shelved) -- 작업대 앞 진열에 바로 놓임 (첫 60초 안내 "진열" 단계도 넘어감, 만들기 단계 뒤에)
+	end
 	print(string.format("[Economy] %s made %s %s +%dEXP stock=%d", player.Name, shape.id, result.grade, reward.exp, #(Data.get(player) or { stock = {} }).stock))
 	return reward
 end

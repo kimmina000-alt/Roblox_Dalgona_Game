@@ -190,11 +190,42 @@ function ViewScale.track(ws)
 end
 
 -- true = 원래 크기 (제작 중), false = 다시 줄임
+-- 작업대 앞 고정 진열 (D70, 부지 안 WorkbenchDisplay + 그 위 달고나 DisplayShelf.Look81~86)은 1/2 크기 작업대 앞에 놓여서,
+-- 원래 크기로 만드는 동안에는 작업대와 겹침 → 내 화면에서만 숨김 (가게 안 자리일 때만)
+local function hideWorkbenchDisplay(ws, hide)
+	local plot = ws.Parent
+	if not plot or (hide and ws:GetAttribute("AtInside") ~= true) then
+		return
+	end
+	local list = {}
+	local wm = plot:FindFirstChild("WorkbenchDisplay")
+	if wm then
+		table.insert(list, wm)
+	end
+	local shelf = plot:FindFirstChild("DisplayShelf")
+	if shelf then
+		for _, c in ipairs(shelf:GetChildren()) do
+			local i = tonumber(c.Name:match("^Look(%d+)$"))
+			if i and i >= 81 and i <= 86 then
+				table.insert(list, c)
+			end
+		end
+	end
+	for _, root in ipairs(list) do
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.LocalTransparencyModifier = hide and 1 or 0
+			end
+		end
+	end
+end
+
 function ViewScale.setFull(ws, on)
 	if not ws then
 		return
 	end
 	local st = states[ws] or ViewScale.track(ws)
+	pcall(hideWorkbenchDisplay, ws, on)
 	if on then
 		st.full = true
 		applyAll(ws, st) -- 기억한 원래 크기 값으로 (줄이지 않음)

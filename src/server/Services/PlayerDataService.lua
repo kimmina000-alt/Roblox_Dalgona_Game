@@ -296,6 +296,27 @@ PlayerDataService.MIGRATIONS = {
 			shipped = tonumber(old.shipped) or 0,
 		}
 	end,
+	[20] = function(data)
+		-- v19 → v20 (2026-12-02 D70): ① 노점(가게가 안 열림) 저장의 쟁반 1~5칸 달고나 → 작업대 앞 진열 81~85 (같은 순서)
+		-- ② 진열 가구 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸): 101 + (가구 번호 - 1) × 8 + k → 101 + (가구 번호 - 1) × 10 + k
+		if type(data.stock) ~= "table" then
+			return
+		end
+		local stall = not G.shopOpen(data)
+		local base = G.FurnitureShop.slotBase
+		for _, it in ipairs(data.stock) do
+			local sl = type(it) == "table" and tonumber(it.sl) or nil
+			if sl then
+				if sl >= base then
+					local id = (sl - base) // 8 + 1
+					local k = (sl - base) % 8
+					it.sl = base + (id - 1) * G.FurnitureShop.slotsEach + k
+				elseif stall and sl >= 1 and sl <= 5 then
+					it.sl = G.WorkbenchDisplay.first + sl - 1
+				end
+			end
+		end
+	end,
 }
 
 local JOB_ID = (game.JobId ~= "" and game.JobId) or ("studio-" .. HttpService:GenerateGUID(false))
