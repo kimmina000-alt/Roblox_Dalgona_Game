@@ -197,7 +197,12 @@ G.Collection = {
 	excellentMult = 5, -- 처음 Excellent: 코인 = 도안 가격 × 5
 	perfectMult = 10, -- 처음 Perfect: 코인 = 가격 × 10 + 금별
 	ppopgiExp = 30, -- 완벽 뽑기: EXP 30 + 도장
-	masterTitle = "달고나 장인", -- 23종 모두 Perfect (+ 간판 금테)
+	masterTitle = "달고나 장인", -- ShapeCatalog 전체 모두 Perfect (+ 간판 금테). D72 (2026-12-04): 도안이 늘면 조건도 늚, 이미 받은 금테·칭호는 안 뺏음
+	-- 새 도안 칭호 (D72): 금테와 따로. 목록의 도안이 모두 카탈로그에 있고 모두 Perfect일 때
+	setTitles = {
+		{ title = "골목 도안가", ids = { "Moon", "Drop", "Cloud", "Mushroom", "Cat", "Key", "Tree", "Snowman", "Kite", "Pouch", "Hanok", "Mugunghwa" } },
+		{ title = "사계절 달고나", ids = { "Tree", "Snowman", "Kite", "Pouch" } },
+	},
 	meetCoins = 30, -- 손님 처음 만남
 	hearts = { 10, 50, 150 }, -- 하트 1·2·3 (판 수)
 	heart1Exp = 50,

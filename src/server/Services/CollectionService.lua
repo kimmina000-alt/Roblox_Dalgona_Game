@@ -49,9 +49,9 @@ local function grantTitle(d, name)
 	return true
 end
 
--- 간판 금테 (2026-12-04 사용자 결정, 묶음 1204): 도안 카탈로그 전체(새 도안 포함)가 모두 Perfect여야 함.
--- 새 도안이 들어오면 예전 23종으로 받은 금테도 그 도안까지 Perfect를 모을 때까지 꺼짐 (칭호 "달고나 장인"은 남음).
--- 저장 signGold = true(받은 적 있음) · signGoldN = 받을 때 도안 수. 보이는 금테 = 지금 카탈로그 모두 Perfect
+-- 간판 금테 (D72 확정, 2026-12-04): 새로 받으려면 도안 카탈로그 전체(새 도안 포함)가 모두 Perfect.
+-- 이미 받은 금테는 안 뺏음: 저장 signGold = true가 받은 기록 (예전 23종으로 받은 사람도 그대로 켜져 있음), signGoldN = 받을 때 도안 수.
+-- 보이는 금테 = 받은 기록이 있거나 지금 전체 Perfect
 local function allShapesPerfect(d)
 	for _, e in ipairs(ShapeCatalog.list) do
 		local c = d.collection and d.collection[e.id]
@@ -85,10 +85,24 @@ local function checkShapeTitles(d)
 	if allPerfect and grantTitle(d, R.masterTitle) then
 		table.insert(new, R.masterTitle)
 	end
+	-- 새 도안 칭호 (D72): 목록 도안이 모두 카탈로그에 있고 모두 Perfect
+	for _, st in ipairs(R.setTitles or {}) do
+		local ok = #st.ids > 0
+		for _, id in ipairs(st.ids) do
+			local c = d.collection[id]
+			if not (ShapeCatalog.get(id) and c and c.pf) then
+				ok = false
+				break
+			end
+		end
+		if ok and grantTitle(d, st.title) then
+			table.insert(new, st.title)
+		end
+	end
 	if allPerfect and (tonumber(d.signGoldN) or 0) < #ShapeCatalog.list then
+		gold = d.signGold ~= true -- 이미 금테가 있던 사람은 알림 없이 기록만
 		d.signGold = true
 		d.signGoldN = #ShapeCatalog.list
-		gold = true
 	end
 	return new, gold
 end
@@ -111,7 +125,7 @@ end
 local function publishSign(player, d)
 	local _, i = Plots.get(player)
 	local plot = i and Plots.plotAt(i)
-	local on = d.signGold == true and allShapesPerfect(d)
+	local on = d.signGold == true or allShapesPerfect(d)
 	if plot and plot.model:GetAttribute("SignGold") ~= on then
 		plot.model:SetAttribute("SignGold", on) -- 간판 금테 (3D는 제작·3D 세션). 새 도안까지 모두 Perfect여야 (1204)
 	end
@@ -296,7 +310,7 @@ function CollectionService.snapshot(d)
 		shapes = shapes,
 		customers = customers,
 		titles = { owned = table.clone(titles.owned or {}), equipped = titles.equipped },
-		signGold = d.signGold == true and allShapesPerfect(d), -- 새 도안까지 모두 Perfect일 때만 (1204)
+		signGold = d.signGold == true or allShapesPerfect(d), -- 받은 기록이 있거나 지금 전체 Perfect (D72)
 	}
 end
 
