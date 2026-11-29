@@ -80,6 +80,41 @@ local STATIONS = {
 }
 local STAND_Z = -3.2
 
+-- 두 번째 라인 (2026-11-29 사용자 "반대쪽 벽에 기계 좌우 미러 반전 줘서 두 번째 기계 설치"): 공장 틀(FactoryLayout)의 S5_Line2
+-- = 1번 라인(S5_Line)을 방 가운데 기준 좌우 거울 반전한 것 (Fac_ 표시 부품은 이름 끝 _L2라 1번 라인 자리 찾기와 안 겹침).
+-- 공장 업그레이드 '병렬 생산 라인'을 사서 Factory<i> 속성 Lines >= 2일 때만 보임 (안 보일 땐 투명 + 안 부딪힘)
+local function setLine2(lot, fac)
+	local b = lot and lot:FindFirstChild("Building")
+	local m = b and b:FindFirstChild("S5_Line2", true)
+	if not m then
+		return
+	end
+	local show = fac ~= nil and (tonumber(fac:GetAttribute("Lines")) or 1) >= 2
+	if m:GetAttribute("Shown") == show then
+		return
+	end
+	m:SetAttribute("Shown", show)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if d:GetAttribute("L2Tr") == nil then
+				d:SetAttribute("L2Tr", d.Transparency)
+				d:SetAttribute("L2Col", d.CanCollide)
+			end
+			d.Transparency = show and d:GetAttribute("L2Tr") or 1
+			d.CanCollide = show and d:GetAttribute("L2Col") or false
+		elseif d:IsA("Decal") or d:IsA("SurfaceGui") then
+			if d:GetAttribute("L2On") == nil then
+				d:SetAttribute("L2On", (d:IsA("Decal") and d.Transparency < 1) or (d:IsA("SurfaceGui") and d.Enabled))
+			end
+			if d:IsA("SurfaceGui") then
+				d.Enabled = show and d:GetAttribute("L2On")
+			elseif d:GetAttribute("L2On") then
+				d.Transparency = show and 0 or 1
+			end
+		end
+	end
+end
+
 local function part(parent, name, size, cf, color, material, props)
 	local p = Instance.new("Part")
 	p.Name = name
@@ -654,6 +689,7 @@ local function sync(plot, fac)
 	if lot then
 		if unlocked then
 			buildBuilding(lot)
+			setLine2(lot, fac)
 		else
 			clearBuilding(lot)
 		end
@@ -708,6 +744,13 @@ function Display.init()
 				local p = i and plots:FindFirstChild("Plot" .. i)
 				if p then
 					sync(p, fac)
+				end
+			end)
+			-- 병렬 생산 라인을 사면 두 번째 라인이 보임
+			fac:GetAttributeChangedSignal("Lines"):Connect(function()
+				local p = i and plots:FindFirstChild("Plot" .. i)
+				if p then
+					setLine2(p:FindFirstChild("FactoryLot"), fac)
 				end
 			end)
 			-- 공정 알바생 고용·해고, 주인이 바뀜 → 알바생만 다시 맞춤
