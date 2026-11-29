@@ -58,7 +58,8 @@ def load_new_shapes(ids):
     out = {}
     for sid, _, grade, _ in shapes.SHAPES:
         if sid in ids:
-            out[sid] = (grade, [shapes.outline(sid)])
+            holes, _ = shapes.details(sid)  # 같이 뚫는 구멍도 긁을 선 (PpopgiRules.path와 같게)
+            out[sid] = (grade, [shapes.outline(sid)] + [list(h) for h in holes])
     return out
 
 
@@ -252,7 +253,7 @@ def min_gap(path, sep=1.0):
 def main():
     want = sys.argv[1:]
     shapes_lua = load_lua_shapes()
-    new = load_new_shapes(set(want) if want else {"Moon", "Drop", "Cloud", "Mushroom", "Cat", "Tree"})
+    new = load_new_shapes(set(want) if want else {"Key", "Snowman", "Kite", "Pouch", "Hanok", "Mugunghwa"})
     allshapes = dict(shapes_lua)
     allshapes.update(new)
     ids = want or list(allshapes.keys())

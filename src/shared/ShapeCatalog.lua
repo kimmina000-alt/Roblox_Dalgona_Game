@@ -28,10 +28,16 @@ local PRICE = {
 	Moon = 12, Drop = 14,
 	Cloud = 20, Mushroom = 26,
 	Cat = 38, Tree = 44,
+	-- 둘째 묶음 (묶음 1207, D72): 열쇠 Rare · 눈사람·방패연 Epic · 복주머니·한옥 Legendary · 무궁화 Mythic(손으로만 — 자동 생산은 Legendary까지 D13이라 저절로 빠짐)
+	Key = 42, Snowman = 52, Kite = 62,
+	Pouch = 85, Hanok = 105,
+	Mugunghwa = 200,
 }
 -- 계절 도안 (D72): 늘 열려 있고, 그 계절에 일일 목표·주문 손님이 더 자주 고름 (서버가 Catalog.inSeason으로 봄)
-local SEASON = { Tree = "winter" }
-local SEASON_MONTHS = { winter = { [12] = true, [1] = true, [2] = true } }
+local SEASON = { Tree = "winter", Snowman = "winter", Kite = "newyear", Pouch = "newyear" }
+-- 설날 = 음력 1월 1일 (양력 1월 말~2월 중순) → 1·2월
+local SEASON_MONTHS = { winter = { [12] = true, [1] = true, [2] = true }, newyear = { [1] = true, [2] = true } }
+Catalog.SeasonNames = { winter = "겨울", newyear = "설날" }
 local GRADE_OVERRIDE = { Bone = "Common", Octopus = "Mythic" } -- 뼈다귀 = 사용자 추가 도안, 문어 = Legendary → Mythic (D51)
 -- 같은 등급 안 순서: CutterShapes 순서 대신 이 도안 바로 뒤 (D51: 문어는 공룡 다음)
 local ORDER_AFTER = { Octopus = "Dinosaur" }
