@@ -285,6 +285,17 @@ PlayerDataService.MIGRATIONS = {
 			end
 		end
 	end,
+	[19] = function(data)
+		-- v18 → v19 (2026-12-01 D47): 대량 납품 칸. 빈 주문 3칸, 공장이 있으면 바로 주문이 옴 (nextAt 0 = 지금)
+		local old = type(data.delivery) == "table" and data.delivery or {}
+		data.delivery = {
+			orders = type(old.orders) == "table" and old.orders or {},
+			nextAt = type(old.nextAt) == "table" and old.nextAt or {},
+			active = tonumber(old.active) or 0,
+			nextId = tonumber(old.nextId) or 1,
+			shipped = tonumber(old.shipped) or 0,
+		}
+	end,
 }
 
 local JOB_ID = (game.JobId ~= "" and game.JobId) or ("studio-" .. HttpService:GenerateGUID(false))

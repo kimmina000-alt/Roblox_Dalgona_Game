@@ -17,7 +17,7 @@ G.Save = {
 }
 
 -- 스키마 버전. 데이터 모양을 바꾸면 올리고 PlayerDataService.MIGRATIONS[새 버전]에 옮기는 함수를 넣는다.
-G.SchemaVersion = 18 -- v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
+G.SchemaVersion = 19 -- v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
 
 -- 새 플레이어 기본 데이터 (빠진 칸은 불러올 때 여기서 채움)
 G.DefaultData = {
@@ -53,6 +53,10 @@ G.DefaultData = {
 	-- 공정 알바생(D30)은 D43부터 partTimers의 역할 f_<공정 key>
 	factory = { unlocked = false, on = false, shape = "", qty = 20, mode = "normal", lines = {}, ups = {} },
 	factorySkill = { sugar = 0, boil = 0, press = 0, inspect = 0, pack = 0 }, -- 공장 손재주 (D49): 공정마다 0~3
+	-- 대량 납품 (D47, G.Delivery): orders[k] = 주문 { id, c = 주문처 id, s = { 도안 id… }, q = 최소 품질, n = 수량, pk = 포장 필수,
+	--   got = 담은 수, coins = 담은 것 도매가 합, t = 만든 때(os.time) } 또는 false(빈 칸). nextAt[k] = 빈 칸에 새 주문이 오는 때(os.time).
+	--   active = 지금 공장이 채우는 칸 (0 = 없음). boxes = 칸마다 상자 수(= floor(got / 25)), 화면·연출용
+	delivery = { orders = {}, nextAt = {}, active = 0, nextId = 1, shipped = 0 },
 	-- 가게 (D21): state = "stall"(야외 노점) | "rented"(월세) | "owned"(매입). rentTimer = 지난 월세 뒤 접속한 초, closed = 월세 못 내 문 닫힘
 	shop = { state = "stall", rentTimer = 0, closed = false },
 	stats = { made = 0, sold = 0, coinsEarned = 0, helperMade = 0, wagesPaid = 0 },
@@ -1152,5 +1156,43 @@ G.Perf = {
 
 ---------------------------------------------------------------- 상점·요청 제한
 G.ShopCooldown = 0.25 -- 초당 4번까지 구매
+
+---------------------------------------------------------------- 공장 대량 납품 (D47, GDD 14장, 2026-11-24 확정, 구현 2026-12-01)
+-- 공장(Lv25)을 산 뒤 열림. 주문 3칸, 출고하면 그 칸은 30분 뒤 새 주문, 손 안 댄 주문은 24시간 지나면 바뀜 (기한 없음).
+-- [이 주문 만들기] → 공장 도안이 주문 도안으로, 조건 맞는 공장 생산물은 보관함 대신 납품 상자로 (상자 1개 = 25개).
+-- [보관함에서 넣기] → 보관함(진열 안 된 것)의 맞는 달고나 (손 제작도 됨, Perfect는 Excellent로 셈).
+-- 값 = 도안 기본가 × 품질 배율 × 0.7 (포장했으면 ×1.1) + 다 채우면 합계 +20%. EXP = 생산 때 1개당 1(기계와 같음, 이미 받음) + 출고 100.
+-- 자리 비운 동안 공장 오프라인 생산(절반 속도)도 상자를 채움. 출고는 접속해서 [출고!] (트럭 연출).
+G.Delivery = {
+	level = 25, -- 공장 레벨과 같음 (공장을 산 뒤)
+	slots = 3,
+	refillSeconds = 30 * 60, -- 출고한 칸에 새 주문까지
+	expireSeconds = 24 * 3600, -- 손 안 댄(0개) 주문은 이만큼 지나면 바뀜
+	boxSize = 25,
+	priceMult = 0.7, -- 손님가 대비
+	packMult = 1.1, -- 포장한 것 (D28)
+	completeBonus = 0.2, -- 다 채우면 합계 +20%
+	completeExp = 100,
+	maxGrade = "Legendary", -- 자동 생산 한계 (D13), 문어는 Mythic이라 자연히 빠짐
+	-- 주문처: grades = 도안 등급 후보, minQ = 최소 품질, n = 수량, pack = 포장 필수, shapes = 도안 몇 종(섞어서 아무거나), weight = 뽑힐 비율
+	clients = {
+		{ id = "school", name = "학교 앞 문방구", grades = { "Common", "Uncommon" }, minQ = "Normal", n = 100, shapes = 1, weight = 4 },
+		{ id = "festival", name = "동네 축제", grades = { "Rare", "Epic" }, minQ = "Good", n = 250, shapes = 1, weight = 3 },
+		{ id = "dept", name = "백화점 과자 코너", grades = { "Epic", "Legendary" }, minQ = "Excellent", n = 250, pack = true, shapes = 1, weight = 2 },
+		{ id = "park", name = "놀이공원", grades = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }, minQ = "Good", n = 500, shapes = 2, weight = 1 },
+	},
+	-- 출고장·뒷길 배치 (부지 로컬, -Z = 골목 쪽). 가게 3D Shell1127의 "공장 뒤 셔터"(Role) = 공장동 뒷벽 (z 90.4, 폭 36),
+	-- 지붕 끝 z 91.7. 뒷길은 두 줄(D31) 바깥, 그 뒤 폭 16. 3D 세션 셔터·트럭·상자·롤러는 아래 표시 부품 자리에 맞춤
+	dock = {
+		shutterRole = "공장 뒤 셔터", -- 있으면 그 부품 자리가 셔터
+		shutter = { pos = Vector3.new(0, 5, 90.2), size = Vector3.new(10, 10, 0.4) }, -- 트럭이 대는 문 (셔터 부품이 없을 때)
+		roller = { from = Vector3.new(0, 0.5, 78), to = Vector3.new(0, 0.5, 90), width = 4 }, -- 공장 안 상자 더미 → 셔터
+		boxPile = Vector3.new(-6, 0.5, 80), -- 출고장 상자 더미 (25개마다 하나, 화면에는 최대 8개)
+		truckStop = Vector3.new(0, 0.3, 100.5), -- 트럭 짐칸 뒤가 셔터를 보고 섬 (짐칸 끝 ≈ z 93)
+		truckLength = 15,
+	},
+	road = { z = 100, width = 16, halfLength = 140, y = 0.25 }, -- 줄마다 하나 (x = ±halfLength, 부지 x 기준 -66~66 + 여유)
+	shipSeconds = 10, -- 출고 연출 길이 (화면, 건너뛰기 가능)
+}
 
 return G

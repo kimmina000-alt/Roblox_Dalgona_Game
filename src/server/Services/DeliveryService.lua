@@ -1,0 +1,638 @@
+-- 공장 대량 납품 (D47, GDD 14장, 2026-11-24 확정, 구현 2026-12-01 저장·부지 세션). 수치는 GrowthConfig.Delivery
+-- 공장(Lv25)을 산 뒤: 주문 3칸. [이 주문 만들기] → 공장 도안을 주문 도안으로 + 조건 맞는 공장 생산물은 보관함 대신 납품 상자로
+-- (FactoryService.deliveryTake 훅, 자리 비운 동안 오프라인 생산도 같은 길). [보관함에서 넣기]. 다 차면 [출고!] → 코인·EXP,
+-- 그 칸은 30분 뒤 새 주문. 손 안 댄 주문은 24시간 지나면 바뀜 (기한 없음).
+--
+-- 화면 쪽 약속 (UI 세션: 제어대 [납품] 탭·칠판 / 제작 화면 세션: 출고 연출):
+--   Remotes.DeliveryAction:InvokeServer(what, a)
+--     "get"              → { ok, unlocked, reason?, active, boxSize, orders = { [k] = 주문 표 } }  (아래 orderView)
+--     "pick", k          → { ok, reason?, msg? }  k번 주문을 공장이 채움 (공장 도안이 주문 도안으로). k = 0이면 그만 채움
+--     "fromStorage", k?  → { ok, reason?, moved }  보관함(진열 안 된 것)의 맞는 달고나를 상자로 (k 없으면 지금 채우는 주문)
+--     "ship", k          → { ok, reason?, coins, exp, boxes }  다 찬 주문 출고
+--   주문 표: { slot, empty = true, nextAt(서버 시각) } 또는
+--     { slot, id, client(id), clientName, shapes = { { id, name } … }, minQ, pack, n, got, boxes, boxesNeed, coins(지금까지 도매가 합),
+--       total(다 채우면 받을 코인, +20% 포함), ready(다 참), active(공장이 채우는 중), expiresAt(서버 시각, 0개일 때만 바뀜) }
+--   부지 모델 Plot<i>.Delivery (Folder, 모두가 봄): 속성
+--     Active(칸 0~3), Shape(지금 채우는 도안 id), Got, Need, Boxes(= Got // 25), Ready(bool, 다 찬 주문이 있나)
+--     ShipAt(출고 시작 서버 시각), ShipBoxes(실은 상자 수), ShipCoins, ShipShape  ← 출고 연출 신호 (바뀔 때마다 한 번)
+--   그 안 표시 부품 (안 보임, 충돌 없음): DockDoor(트럭이 대는 셔터 문), DockRoller(공장 안 상자 → 셔터, 길이 방향 = 부품 Z),
+--     DockBoxPile(상자 더미 바닥 가운데), TruckStop(트럭 멈추는 자리, LookVector = 트럭 앞), TruckSpawn·TruckExit(뒷길 양 끝, LookVector = 가는 쪽),
+--     ObjectValue BackShutter = 가게 3D의 "공장 뒤 셔터"(Role) 부품 (있으면)
+--   뒷길: Workspace.DeliveryRoads.Road_<줄> (줄마다 하나, 폭 16, 부지 두 줄 바깥)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local G = require(Shared:WaitForChild("GrowthConfig"))
+local ShapeCatalog = require(Shared:WaitForChild("ShapeCatalog"))
+
+local DeliveryService = {}
+
+local D = G.Delivery
+local Data, Economy, Plots, Factory
+
+local GRADE_INDEX = {}
+for i, g in ipairs(ShapeCatalog.Grades) do
+	GRADE_INDEX[g.id] = i
+end
+local MAX_GRADE = GRADE_INDEX[D.maxGrade] or 5
+local CLIENT = {}
+for _, c in ipairs(D.clients) do
+	CLIENT[c.id] = c
+end
+
+---------------------------------------------------------------- 데이터 (dd만 바꿈, 오프라인 정산에서도 씀)
+
+local function unlocked(d)
+	return d.factory ~= nil and d.factory.unlocked == true and (d.level or 1) >= D.level
+end
+
+local function ensure(d)
+	local v = d.delivery
+	if type(v) ~= "table" then
+		v = {}
+		d.delivery = v
+	end
+	v.orders = type(v.orders) == "table" and v.orders or {}
+	v.nextAt = type(v.nextAt) == "table" and v.nextAt or {}
+	v.active = tonumber(v.active) or 0
+	v.nextId = tonumber(v.nextId) or 1
+	v.shipped = tonumber(v.shipped) or 0
+	return v
+end
+
+-- 주문처에 맞는 도안 후보 (해금한 것, Legendary까지)
+local function candidates(d, client)
+	local out = {}
+	for _, id in ipairs(d.unlockedShapes or {}) do
+		local e = ShapeCatalog.get(id)
+		if e and e.gradeIndex <= MAX_GRADE and table.find(client.grades, e.grade) then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+local function rollClient(d)
+	local pool, total = {}, 0
+	for _, c in ipairs(D.clients) do
+		if #candidates(d, c) > 0 then
+			table.insert(pool, c)
+			total += c.weight
+		end
+	end
+	if total <= 0 then
+		return nil
+	end
+	local r = math.random() * total
+	for _, c in ipairs(pool) do
+		r -= c.weight
+		if r <= 0 then
+			return c
+		end
+	end
+	return pool[#pool]
+end
+
+local function newOrder(d, v)
+	local c = rollClient(d)
+	if not c then
+		return nil
+	end
+	local cands = candidates(d, c)
+	local shapes = {}
+	for _ = 1, math.min(c.shapes or 1, #cands) do
+		local i = math.random(#cands)
+		table.insert(shapes, cands[i])
+		table.remove(cands, i)
+	end
+	local o = { id = v.nextId, c = c.id, s = shapes, q = c.minQ, n = c.n, pk = c.pack == true, got = 0, coins = 0, t = os.time() }
+	v.nextId += 1
+	return o
+end
+
+-- 빈 칸 채우기·오래된 주문 바꾸기. 반환 = 바뀐 것이 있나
+local function refill(d)
+	if not unlocked(d) then
+		return false
+	end
+	local v = ensure(d)
+	local now = os.time()
+	local changed = false
+	for k = 1, D.slots do
+		local o = v.orders[k]
+		if type(o) ~= "table" then
+			if (tonumber(v.nextAt[k]) or 0) <= now then
+				local n = newOrder(d, v)
+				if n then
+					v.orders[k] = n
+					changed = true
+				end
+			end
+		elseif (o.got or 0) == 0 and v.active ~= k and now - (o.t or now) >= D.expireSeconds then
+			local n = newOrder(d, v)
+			if n then
+				v.orders[k] = n
+				changed = true
+			end
+		end
+	end
+	return changed
+end
+
+local function matches(o, it)
+	if type(it) ~= "table" or not table.find(o.s, it.s) then
+		return false
+	end
+	if (G.GradeRank[it.g] or 0) < (G.GradeRank[o.q] or 0) then
+		return false -- Perfect(5)는 Excellent(4) 이상으로 셈
+	end
+	if o.pk and not it.pk then
+		return false
+	end
+	return true
+end
+
+-- 1개 도매가 = 도안 기본가 × 품질 배율 × 0.7 (포장 ×1.1). 손 제작 ×1.5(D58)는 안 셈
+local function wholesale(it)
+	local e = ShapeCatalog.get(it.s)
+	local base = tonumber(it.b) or (e and e.price) or 0
+	return base * (tonumber(it.m) or 1) * D.priceMult * (it.pk and D.packMult or 1)
+end
+
+local function put(o, it)
+	o.got = (o.got or 0) + 1
+	o.coins = (o.coins or 0) + wholesale(it)
+end
+
+-- 공장 생산물 1개를 지금 채우는 주문에 담기 (FactoryService 훅). 담았으면 true (보관함에 안 넣음)
+function DeliveryService.take(d, item)
+	local v = d.delivery
+	if type(v) ~= "table" or not v.active or v.active < 1 then
+		return false
+	end
+	local o = v.orders[v.active]
+	if type(o) ~= "table" or (o.got or 0) >= o.n or not matches(o, item) then
+		return false
+	end
+	put(o, item)
+	return true
+end
+
+-- 이 도안 판이 상자로 갈 수 있는 남은 수 (공장이 "보관함 가득"으로 멈추지 않게, FactoryService 훅)
+function DeliveryService.room(d, shapeId)
+	local v = d.delivery
+	local o = type(v) == "table" and v.active and v.active > 0 and v.orders[v.active] or nil
+	if type(o) ~= "table" or not table.find(o.s, shapeId) then
+		return 0
+	end
+	return math.max(0, o.n - (o.got or 0))
+end
+
+---------------------------------------------------------------- 화면용
+
+local function serverAt(osTime)
+	return workspace:GetServerTimeNow() + ((tonumber(osTime) or 0) - os.time())
+end
+
+local function orderView(v, k)
+	local o = v.orders[k]
+	if type(o) ~= "table" then
+		return { slot = k, empty = true, nextAt = serverAt(v.nextAt[k] or 0) }
+	end
+	local c = CLIENT[o.c]
+	local shapes = {}
+	for _, id in ipairs(o.s) do
+		local e = ShapeCatalog.get(id)
+		table.insert(shapes, { id = id, name = e and e.name or id })
+	end
+	local got = math.min(o.got or 0, o.n)
+	local avg = got > 0 and (o.coins / got) or 0
+	return {
+		slot = k,
+		id = o.id,
+		client = o.c,
+		clientName = c and c.name or o.c,
+		shapes = shapes,
+		minQ = o.q,
+		pack = o.pk == true,
+		n = o.n,
+		got = got,
+		boxes = got // D.boxSize,
+		boxesNeed = math.ceil(o.n / D.boxSize),
+		coins = math.floor(o.coins + 0.5),
+		total = math.floor(avg * o.n * (1 + D.completeBonus) + 0.5), -- 지금까지 평균 값으로 어림 (0개면 0)
+		ready = got >= o.n,
+		active = v.active == k,
+		expiresAt = got == 0 and serverAt((o.t or os.time()) + D.expireSeconds) or nil,
+	}
+end
+
+local function view(d)
+	if not unlocked(d) then
+		return { ok = true, unlocked = false, reason = string.format("공장(Lv%d)을 사면 대량 납품이 열려요", D.level), orders = {}, active = 0, boxSize = D.boxSize }
+	end
+	local v = ensure(d)
+	local list = {}
+	for k = 1, D.slots do
+		list[k] = orderView(v, k)
+	end
+	return { ok = true, unlocked = true, active = v.active, boxSize = D.boxSize, orders = list }
+end
+
+---------------------------------------------------------------- 부지 표시 (속성·표시 부품)
+
+-- 주문 도안 중 공장이 만들 것 (공장이 이미 그 중 하나면 그대로, 아니면 첫 도안)
+local function factoryShapeFor(d, o)
+	local cur = d.factory and d.factory.shape
+	if cur and table.find(o.s, cur) then
+		return cur
+	end
+	return o.s[1]
+end
+
+local folders = {} -- [plot index] = Plot<i>.Delivery
+
+local function folderOf(i)
+	return folders[i]
+end
+
+local function publish(player)
+	local _, i = Plots.get(player)
+	local f = i and folderOf(i)
+	local d = Data.get(player)
+	if not (f and d) then
+		return
+	end
+	local v = ensure(d)
+	local o = v.active > 0 and v.orders[v.active] or nil
+	local ready = false
+	for k = 1, D.slots do
+		local x = v.orders[k]
+		if type(x) == "table" and (x.got or 0) >= x.n then
+			ready = true
+		end
+	end
+	local got = type(o) == "table" and math.min(o.got or 0, o.n) or 0
+	f:SetAttribute("Active", type(o) == "table" and v.active or 0)
+	f:SetAttribute("Shape", type(o) == "table" and factoryShapeFor(d, o) or "")
+	f:SetAttribute("Got", got)
+	f:SetAttribute("Need", type(o) == "table" and o.n or 0)
+	f:SetAttribute("Boxes", got // D.boxSize)
+	f:SetAttribute("Ready", ready)
+end
+
+local function clearFolder(i)
+	local f = folderOf(i)
+	if f then
+		for _, a in ipairs({ "Active", "Got", "Need", "Boxes" }) do
+			f:SetAttribute(a, 0)
+		end
+		f:SetAttribute("Shape", "")
+		f:SetAttribute("Ready", false)
+	end
+end
+
+local function marker(parent, name, cf, size)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Transparency = 1
+	p.Size = size
+	p.CFrame = cf
+	p.Parent = parent
+	return p
+end
+
+local function findRole(model, role)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d:GetAttribute("Role") == role then
+			return d
+		end
+	end
+	return nil
+end
+
+-- 부지마다 출고장 표시 부품 (부지 로컬 → 세계). 3D·연출 세션이 이 자리에 맞춤
+local function buildDock(i)
+	local plot = Plots.plotAt(i)
+	if not (plot and plot.model and plot.cframe) then
+		return
+	end
+	local cf = plot.cframe
+	local K = D.dock
+	local f = plot.model:FindFirstChild("Delivery")
+	if f then
+		f:Destroy()
+	end
+	f = Instance.new("Folder")
+	f.Name = "Delivery"
+	local back = findRole(plot.model, K.shutterRole)
+	local ref = Instance.new("ObjectValue")
+	ref.Name = "BackShutter"
+	ref.Value = back
+	ref.Parent = f
+	-- 셔터 문: 공장동 뒷벽 가운데 (뒷벽 셔터 부품이 있으면 그 면에 붙임), 앞(LookVector) = 뒷길 쪽(로컬 +Z)
+	local doorPos = K.shutter.pos
+	if back then
+		local lp = cf:PointToObjectSpace(back.Position)
+		doorPos = Vector3.new(doorPos.X, doorPos.Y, lp.Z - 0.2)
+	end
+	marker(f, "DockDoor", cf * CFrame.lookAt(doorPos, doorPos + Vector3.new(0, 0, 1)), K.shutter.size)
+	local a, b = K.roller.from, K.roller.to
+	local mid = (a + b) / 2
+	marker(f, "DockRoller", cf * CFrame.lookAt(mid, mid + (b - a).Unit), Vector3.new(K.roller.width, 0.3, (b - a).Magnitude))
+	marker(f, "DockBoxPile", cf * CFrame.new(K.boxPile), Vector3.new(4, 0.2, 4))
+	local ts = K.truckStop
+	marker(f, "TruckStop", cf * CFrame.lookAt(ts, ts + Vector3.new(0, 0, 1)), Vector3.new(7, 0.2, K.truckLength))
+	local R = D.road
+	local sp = Vector3.new(-R.halfLength * 0.45, R.y, R.z)
+	local ex = Vector3.new(R.halfLength * 0.45, R.y, R.z)
+	marker(f, "TruckSpawn", cf * CFrame.lookAt(sp, sp + Vector3.new(1, 0, 0)), Vector3.new(4, 0.2, 4))
+	marker(f, "TruckExit", cf * CFrame.lookAt(ex, ex + Vector3.new(1, 0, 0)), Vector3.new(4, 0.2, 4))
+	f:SetAttribute("Active", 0)
+	f:SetAttribute("Shape", "")
+	f:SetAttribute("Got", 0)
+	f:SetAttribute("Need", 0)
+	f:SetAttribute("Boxes", 0)
+	f:SetAttribute("Ready", false)
+	f.Parent = plot.model
+	folders[i] = f
+end
+
+-- 뒷길: 부지 줄마다 하나 (부지 로컬 z = road.z 를 세계로 옮긴 줄, 세계 X 방향으로 길게)
+local function buildRoads()
+	local root = workspace:FindFirstChild("DeliveryRoads")
+	if root then
+		root:Destroy()
+	end
+	root = Instance.new("Folder")
+	root.Name = "DeliveryRoads"
+	local R = D.road
+	local rows = {}
+	for i = 1, G.Plots.count do
+		local plot = Plots.plotAt(i)
+		if plot and plot.cframe then
+			local w = plot.cframe * Vector3.new(0, R.y, R.z)
+			local key = math.floor(w.Z + 0.5)
+			local row = rows[key]
+			if not row then
+				row = { z = w.Z, y = w.Y, minX = w.X, maxX = w.X, north = plot.cframe.LookVector.Z > 0 }
+				rows[key] = row
+			end
+			row.minX = math.min(row.minX, w.X)
+			row.maxX = math.max(row.maxX, w.X)
+		end
+	end
+	for key, row in pairs(rows) do
+		local cx = (row.minX + row.maxX) / 2
+		local len = math.max(2 * R.halfLength, (row.maxX - row.minX) + 60) -- 부지 x 범위 + 양 끝 여유
+		local road = Instance.new("Part")
+		road.Name = "Road_" .. key
+		road.Anchored = true
+		road.Material = Enum.Material.Asphalt
+		road.Color = Color3.fromRGB(88, 86, 92)
+		road.Size = Vector3.new(len, 0.4, R.width)
+		road.CFrame = CFrame.new(cx, row.y - 0.2, row.z)
+		road.TopSurface = Enum.SurfaceType.Smooth
+		road.Parent = root
+		-- 가운데 점선
+		local dashes = math.floor(len / 8)
+		for k = 0, dashes - 1 do
+			local line = Instance.new("Part")
+			line.Name = "Dash"
+			line.Anchored = true
+			line.CanCollide = false
+			line.CanQuery = false
+			line.Material = Enum.Material.SmoothPlastic
+			line.Color = Color3.fromRGB(250, 236, 180)
+			line.Size = Vector3.new(4, 0.05, 0.35)
+			line.CFrame = CFrame.new(cx - len / 2 + 4 + k * 8, row.y + 0.02, row.z)
+			line.Parent = road
+		end
+	end
+	root.Parent = workspace
+end
+
+---------------------------------------------------------------- 동작
+
+local function actionPick(player, d, k)
+	if not unlocked(d) then
+		return { ok = false, reason = string.format("공장(Lv%d)을 사면 대량 납품이 열려요", D.level) }
+	end
+	local v = ensure(d)
+	k = math.floor(tonumber(k) or -1)
+	if k == 0 then
+		v.active = 0
+		return { ok = true, msg = "납품 주문 채우기를 멈췄어요 (공장 것은 다시 보관함으로)" }
+	end
+	local o = v.orders[k]
+	if type(o) ~= "table" then
+		return { ok = false, reason = "빈 주문 칸이에요" }
+	end
+	if (o.got or 0) >= o.n then
+		return { ok = false, reason = "다 찬 주문이에요 · [출고!]를 눌러요" }
+	end
+	v.active = k
+	local msg = "공장이 이 주문을 채워요"
+	if Factory then
+		local okS, why = Factory.set(d, { shape = factoryShapeFor(d, o) })
+		if okS then
+			local e = ShapeCatalog.get(d.factory.shape)
+			msg = string.format("공장 도안 → %s · %s 이상%s", e and e.name or d.factory.shape, o.q, o.pk and " · 포장(⑤ 포장 알바나 내가 직접)" or "")
+		else
+			msg = msg .. " (" .. tostring(why) .. ")"
+		end
+	end
+	return { ok = true, msg = msg }
+end
+
+local function actionFromStorage(player, d, k)
+	if not unlocked(d) then
+		return { ok = false, reason = "대량 납품이 아직 안 열렸어요" }
+	end
+	local v = ensure(d)
+	k = math.floor(tonumber(k) or v.active)
+	local o = v.orders[k]
+	if type(o) ~= "table" then
+		return { ok = false, reason = "채울 주문을 먼저 골라요" }
+	end
+	local carrying = player:GetAttribute("Carrying")
+	local moved = 0
+	local i = 1
+	while i <= #d.stock and (o.got or 0) < o.n do
+		local it = d.stock[i]
+		if type(it) == "table" and it.sl == nil and it.id ~= carrying and matches(o, it) then
+			table.remove(d.stock, i)
+			put(o, it)
+			moved += 1
+		else
+			i += 1
+		end
+	end
+	if moved == 0 then
+		return { ok = false, reason = "보관함에 맞는 달고나가 없어요 (진열대 것은 안 넣어요)" }
+	end
+	return { ok = true, moved = moved, msg = string.format("보관함에서 %d개 넣었어요 (%d/%d)", moved, math.min(o.got, o.n), o.n) }
+end
+
+local function actionShip(player, d, k)
+	if not unlocked(d) then
+		return { ok = false, reason = "대량 납품이 아직 안 열렸어요" }
+	end
+	local v = ensure(d)
+	k = math.floor(tonumber(k) or v.active)
+	local o = v.orders[k]
+	if type(o) ~= "table" then
+		return { ok = false, reason = "빈 주문 칸이에요" }
+	end
+	if (o.got or 0) < o.n then
+		return { ok = false, reason = string.format("아직 %d개 더 필요해요", o.n - (o.got or 0)) }
+	end
+	local coins = math.floor(o.coins * (1 + D.completeBonus) + 0.5)
+	d.coins += coins
+	d.stats.coinsEarned = (d.stats.coinsEarned or 0) + coins
+	d.stats.delivered = (d.stats.delivered or 0) + o.n
+	local ups = Economy.addExp(d, D.completeExp)
+	v.orders[k] = false
+	v.nextAt[k] = os.time() + D.refillSeconds
+	if v.active == k then
+		v.active = 0
+	end
+	v.shipped += 1
+	return { ok = true, coins = coins, exp = D.completeExp, boxes = math.ceil(o.n / D.boxSize), shape = o.s[1], ups = ups }
+end
+
+local function signalShip(player, res)
+	local _, i = Plots.get(player)
+	local f = i and folderOf(i)
+	if f then
+		f:SetAttribute("ShipBoxes", res.boxes)
+		f:SetAttribute("ShipCoins", res.coins)
+		f:SetAttribute("ShipShape", res.shape or "")
+		f:SetAttribute("ShipAt", workspace:GetServerTimeNow()) -- 마지막에 (연출은 이 값이 바뀌면 시작)
+	end
+end
+
+function DeliveryService.action(player, what, a)
+	if type(what) ~= "string" then
+		return { ok = false, reason = "잘못된 요청" }
+	end
+	local d = Data.get(player)
+	if not d then
+		return { ok = false, reason = "불러오는 중이에요" }
+	end
+	if what == "get" then
+		local changed = false
+		Data.update(player, function(dd)
+			changed = refill(dd)
+			if not changed then
+				return false
+			end
+		end)
+		local res = view(Data.get(player))
+		if changed then
+			publish(player)
+		end
+		return res
+	end
+	local res = nil
+	Data.update(player, function(dd)
+		refill(dd)
+		if what == "pick" then
+			res = actionPick(player, dd, a)
+		elseif what == "fromStorage" then
+			res = actionFromStorage(player, dd, a)
+		elseif what == "ship" then
+			res = actionShip(player, dd, a)
+		else
+			res = { ok = false, reason = "잘못된 요청" }
+		end
+		if not res.ok then
+			return false
+		end
+	end)
+	res = res or { ok = false, reason = "잘못된 요청" }
+	if res.ok then
+		if what == "ship" then
+			Economy.announceLevels(player, res.ups or {})
+			res.ups = nil
+			signalShip(player, res)
+			Economy.notify(player, string.format("납품 완료! 상자 %d개 출고 +%d코인 · EXP +%d", res.boxes, res.coins, res.exp))
+		elseif what == "pick" and Factory then
+			Factory.changed(player)
+		end
+		publish(player)
+	end
+	return res
+end
+
+---------------------------------------------------------------- 시작
+
+function DeliveryService.init(dataService, economyService, plotService)
+	Data, Economy, Plots = dataService, economyService, plotService
+	Factory = require(script.Parent:WaitForChild("FactoryService"))
+	-- 공장 생산물 → 납품 상자 (온라인·오프라인 모두 FactoryService.endJob에서 부름)
+	Factory.deliveryTake = DeliveryService.take
+	Factory.deliveryRoom = DeliveryService.room
+
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local fn = remotes:FindFirstChild("DeliveryAction")
+	if not fn then
+		fn = Instance.new("RemoteFunction")
+		fn.Name = "DeliveryAction"
+		fn.Parent = remotes
+	end
+	local last = {}
+	fn.OnServerInvoke = function(player, what, a)
+		if what ~= "get" and last[player] and os.clock() - last[player] < 0.4 then
+			return { ok = false, reason = "천천히!" }
+		end
+		last[player] = os.clock()
+		local ok, res = pcall(DeliveryService.action, player, what, a)
+		if not ok then
+			warn("[Delivery]", res)
+			return { ok = false, reason = "오류가 났어요" }
+		end
+		return res
+	end
+
+	for i = 1, G.Plots.count do
+		pcall(buildDock, i)
+	end
+	pcall(buildRoads)
+
+	-- 주문 채우기 (들어올 때·30초마다), 부지 속성은 데이터가 바뀔 때
+	Data.Changed:Connect(function(player)
+		pcall(publish, player)
+	end)
+	Players.PlayerRemoving:Connect(function(p)
+		last[p] = nil
+		local _, i = Plots.get(p)
+		if i then
+			clearFolder(i)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(30)
+			for _, p in ipairs(Players:GetPlayers()) do
+				local d = Data.get(p)
+				if d and unlocked(d) then
+					Data.update(p, function(dd)
+						if not refill(dd) then
+							return false
+						end
+					end)
+				end
+			end
+		end
+	end)
+end
+
+return DeliveryService

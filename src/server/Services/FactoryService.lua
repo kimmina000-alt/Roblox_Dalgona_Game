@@ -673,7 +673,9 @@ local function beginJob(dd, k)
 			pending += job.n
 		end
 	end
-	if pending + f.qty > G.storageRoom(dd) then -- 공장 것은 보관함으로 (포장 알바가 들고 가서 진열, 2026-11-24)
+	-- 납품 상자로 갈 수 있는 수만큼은 보관함 자리가 없어도 됨 (D47, DeliveryService.room)
+	local boxRoom = FactoryService.deliveryRoom and FactoryService.deliveryRoom(dd, shape.id) or 0
+	if pending + f.qty > G.storageRoom(dd) + boxRoom then -- 공장 것은 보관함으로 (포장 알바가 들고 가서 진열, 2026-11-24)
 		return "보관함 가득"
 	end
 	local _, baseCoins = jobCost(dd, shape, f.qty, {})
@@ -727,9 +729,13 @@ local function endJob(dd, k, job)
 		if boost == "pack" and packed then
 			item.p = math.floor(item.p * (1 + F.selfWork.packTip * bh) + 0.5) -- ⑤ 그 판 +5% (절반이면 +2.5%)
 		end
-		local sl = Economy.stockProduced(dd, item, "factory", true)
-		if sl then
-			table.insert(slots, sl)
+		-- 대량 납품 (D47): 지금 채우는 주문에 맞으면 보관함 대신 납품 상자로 (DeliveryService, 오프라인 정산도 같은 길)
+		local toBox = FactoryService.deliveryTake and FactoryService.deliveryTake(dd, item)
+		if not toBox then
+			local sl = Economy.stockProduced(dd, item, "factory", true)
+			if sl then
+				table.insert(slots, sl)
+			end
 		end
 	end
 	dd.stats.factoryMade = (dd.stats.factoryMade or 0) + n
