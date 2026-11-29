@@ -1,7 +1,7 @@
 -- 주문 제작 손님 (D55, 2026-11-25 확정, GDD 15장, 판매 세션). 수치는 GrowthConfig.OrderCustomer
 -- 손님 7종(D37)이 가끔 주문서를 들고 와 주문 대기 자리에 앉음. 가게마다 동시에 1명, 접속 중에만 (저장 안 함).
 --   주문: 도안 1종 · 최소 품질 · 포장 여부 · 개수(1~2). 손님 종류별 표(OrderCustomer.orders)를 따름
---   기다리기 3분 (Epic 이상·포장 주문 +1분). 끝나면(채우거나 떠나면) 약 3분(±30%) 뒤 다음 손님
+--   기다리기: 2026-12-04(묶음 1204) 시간 제한 없음 (O.wait = 0, 예전 4분). 가게마다 동시 1명(O.maxActive). 끝나면(채우거나 가게가 닫혀 떠나면) 약 3분(±30%) 뒤 다음 손님
 --   건네기: 맞는 달고나(보관함·진열대 어디든) → 판매가 × 1.5(주문 뒤 새로 만든 것) / × 1.3(그 전에 만든 것), Perfect면 ×2 / ×1.7,
 --           + 손님 종류 팁. 다 채우면 EXP 20 + 그 손님 하트 판매 수 +3. 계산 알바(D43)가 있으면 맞는 게 생기는 순간 자동으로 건넴
 --   D59 (2026-11-26 사용자 확정): 계산 알바가 없으면 자동으로 안 팔리고, 내가 손님 가까이(sellRange)에서 [팔기]를 눌러야 팔림.
@@ -155,8 +155,8 @@ local function newOrder(player, d)
 	local T = O.orders[t.kind]
 	local pack = T.pack == true or (T.pack == "sometimes" and math.random() < (T.packChance or 0.3))
 	local e = ShapeCatalog.get(shape)
-	local wait = O.wait
-	if pack or (GRADE_INDEX[e.grade] or 1) >= (GRADE_INDEX.Epic or 4) then
+	local wait = O.wait or 0
+	if wait > 0 and (pack or (GRADE_INDEX[e.grade] or 1) >= (GRADE_INDEX.Epic or 4)) then
 		wait += O.waitBonus
 	end
 	return {
@@ -167,7 +167,7 @@ local function newOrder(player, d)
 		pack = pack,
 		n = math.random(T.n[1], T.n[2]),
 		done = 0,
-		untilT = workspace:GetServerTimeNow() + wait,
+		untilT = wait > 0 and workspace:GetServerTimeNow() + wait or nil, -- nil = 시간 제한 없음 (1204, 부지 속성 OrderUntil도 없음)
 		firstId = d.nextItemId or 0, -- 이 번호부터는 주문 뒤 새로 만든 것
 		coins = 0,
 	}
@@ -313,10 +313,10 @@ local function step(player)
 	if o then
 		local now = workspace:GetServerTimeNow()
 		-- 내가 만드는 중이면 기다림이 절반 속도 (D59, D56 계산과 같음): 1초마다 도는 step이라 그만큼 뒤로 미룸
-		if player:GetAttribute("Making") then
+		if o.untilT and player:GetAttribute("Making") then
 			o.untilT += 1 - (O.makingSlow or 0.5)
 		end
-		if not plot or now > o.untilT or not G.shopOpen(d) then
+		if not plot or (o.untilT and now > o.untilT) or not G.shopOpen(d) then
 			local t = G.customerType(o.cust)
 			finish(player, (t and t.name or "손님") .. ": 아쉽다… (주문 손님이 떠났어요)")
 			return
@@ -335,13 +335,13 @@ local function step(player)
 		-- 알바 없음: 내가 [팔기]를 눌러야 팔림. 맞는 게 처음 생기면 남은 시간을 readyGrace 이상으로 (한 번)
 		if ready > 0 and not o.graced then
 			o.graced = true
-			if o.untilT - now < (O.readyGrace or 60) then
+			if o.untilT and o.untilT - now < (O.readyGrace or 60) then
 				o.untilT = now + (O.readyGrace or 60)
 			end
 			local t = G.customerType(o.cust)
 			Economy.notify(player, string.format("%s 주문 달고나 준비됐어요! 손님에게 가서 [팔기]", t and t.name or "손님"))
 		end
-		if o.untilT - now <= (O.leaveWarn or 30) and not o.warned then
+		if o.untilT and o.untilT - now <= (O.leaveWarn or 30) and not o.warned then
 			o.warned = true
 			Economy.notify(player, "주문 손님이 곧 떠나요")
 		end

@@ -1457,8 +1457,19 @@ local function spawnCustomer(index)
 	shop.reserved += n
 	local stand = (shop.stall and shop.stallStandLocal) or shop.standLocal or Vector3.new(SALES.shelf.pos.X, 0, SALES.standZ)
 	local shelfL = shop.shelfLocal or Vector3.new(SALES.shelf.pos.X, 0, SALES.shelf.pos.Z)
-	-- 고르는 자리: 카운터 앞 자리(= 계산 줄 맨 앞, D56)에서 옆으로 비켜서
+	-- 고르는 자리: 카운터 앞 자리(= 계산 줄 맨 앞, D56)에서 옆으로 비켜서.
+	-- 2026-12-04 사용자 요청(묶음 1204) "줄 나누기": 주문 손님 자리(의자·OrderSeat) 쪽은 비워 둠 → 일반 손님은 그 반대쪽 옆에서 고르고 카운터 앞에 줄
 	local sideSign = math.random() < 0.5 and -1 or 1
+	if not shop.stall and shop.standSide then
+		local ok, seatCF = pcall(SalesService.orderSeat, index)
+		if ok and seatCF then
+			local sl = plot.cframe:PointToObjectSpace(seatCF.Position)
+			local along = (Vector3.new(sl.X, 0, sl.Z) - stand):Dot(shop.standSide.Unit)
+			if math.abs(along) < 8 then
+				sideSign = along > 0 and -1 or 1
+			end
+		end
+	end
 	local standL = stand + (shop.standSide or Vector3.xAxis) * sideSign * (2.6 + math.random() * 1.6)
 	local sx = stand.X
 	local side = math.random() < 0.5 and -1 or 1
