@@ -79,10 +79,10 @@ G.Ingredients = {
 	-- 디저트 바 재료 (D73 안 A 첫 묶음, 2026-12-04 사용자 확정, GDD 24장): 1개 값 약 2~3
 	{ id = "milk", name = "우유", icon = "🥛", pack = 10, price = 25 },
 	{ id = "coffee", name = "커피", icon = "☕", pack = 10, price = 30 },
-	-- 아이스크림·토스트 재료 (D73 둘째 묶음 1209, 사용자 결정): 값은 임시 (기획 세션이 확정해 오는 중, 우유·커피와 같은 결)
-	{ id = "iceCream", name = "아이스크림", icon = "🍨", pack = 10, price = 30 },
+	-- 아이스크림·토스트 재료 (D73 둘째 묶음 1209, 값 D75 확정): 아이스크림·버터 = 냉장고, 콘·식빵 = 서랍장
+	{ id = "iceCream", name = "아이스크림", icon = "🍨", pack = 10, price = 35 },
 	{ id = "cone", name = "콘", icon = "🍦", pack = 10, price = 20 },
-	{ id = "toastBread", name = "식빵", icon = "🍞", pack = 10, price = 25 },
+	{ id = "toastBread", name = "식빵", icon = "🍞", pack = 10, price = 20 },
 	{ id = "butter", name = "버터", icon = "🧈", pack = 10, price = 25 },
 }
 G.IngredientMax = 3000 -- 재료마다 최대 보관량 (D57부터 맨 위 단계 값. 실제 한도는 G.ingredientMax(d, id) = 냉장고·서랍장 단계)
@@ -577,17 +577,19 @@ G.Desserts = {
 	goodTol = 0.05,
 	minSeconds = 1.5, -- 이보다 빨리 끝내면 거절 (꾹 눌렀다 떼는 데 걸리는 최소 시간)
 	makeTimeout = 60, -- 만들기 시작하고 이 초 안에 안 끝내면 취소
-	-- 메뉴마다 game = 미니게임 형식 (제작 화면 세션), weight = 디저트 손님이 고르는 비율 (해금된 것끼리, 임시 값 — 기획 확정 전)
-	--   pour  = 라테 "우유 붓기 멈추기": start → target(0~1), finish { level, t } → |level − target| ≤ goodTol
-	--   scoop = 아이스크림 "국자로 둥글게 퍼 올리기 (원 1바퀴)": start → turns, finish { score(0~1, 원 완성도), t } → score ≥ goodScore
-	--   toast = 토스트 "알맞게 구워진 순간 탭": start → toast = { gold = { 시작, 끝 }, burn = 초 }(start부터 초), finish { t = 탭한 초 } → gold 안이면 잘함
+	-- 메뉴마다 미니게임 (제작 화면 세션 feat/dessert2-1209 형식, 라테와 같은 틀): start 때 서버가 target을 메뉴 target 범위에서 정하고,
+	-- finish { level, t, round? }에서 |level − target| ≤ goodTol(메뉴 값, 없으면 공용)이면 잘함. minSeconds도 메뉴 값이 있으면 그것.
+	--   latte    = 우유 붓기 멈추기: level = 컵 높이 비율
+	--   icecream = 국자로 원 그려 퍼 올리기: level = 그린 원 크기(통 반지름 대비), round(0~1) ≥ roundMin도 있어야 잘함
+	--   toast    = 구워진 순간 탭: level = 토스터에 넣은 뒤 탭한 시각(초). 서버 시계로 걸린 시간보다 크게 앞서면 못함
+	-- weight = 디저트 손님이 고르는 비율 (D75: 열린 메뉴끼리 같은 확률 → 모두 1. Lv8~11 라테만, Lv12~14 라테·아이스크림, Lv15~ 셋)
 	menu = {
-		latte = { name = "달고나 라테", icon = "☕", level = 8, price = 35, goodMult = 1.2, use = { milk = 1, coffee = 1 }, game = "pour", weight = 1 },
+		latte = { name = "달고나 라테", icon = "☕", level = 8, price = 35, goodMult = 1.2, use = { milk = 1, coffee = 1 }, weight = 1 },
 		-- D73 둘째 묶음 (1209, 사용자 결정): 아이스크림 Lv12 · 토스트 Lv15, 잘하면 ×1.2, 달고나 1개(아무 품질)는 라테와 같음
-		iceCream = { name = "달고나 아이스크림", icon = "🍦", level = 12, price = 45, goodMult = 1.2, use = { iceCream = 1, cone = 1 }, game = "scoop", weight = 1, turns = 1 },
-		toast = { name = "달고나 토스트", icon = "🍞", level = 15, price = 40, goodMult = 1.2, use = { toastBread = 1, butter = 1 }, game = "toast", weight = 1, gold = { 3.0, 4.6 }, goldWidth = 0.9, burn = 6.5 },
+		icecream = { name = "달고나 아이스크림", icon = "🍦", level = 12, price = 45, goodMult = 1.2, use = { iceCream = 1, cone = 1 }, weight = 1, target = { 0.55, 0.75 }, goodTol = 0.08, roundMin = 0.75, minSeconds = 1.0 },
+		toast = { name = "달고나 토스트", icon = "🍞", level = 15, price = 40, goodMult = 1.2, use = { toastBread = 1, butter = 1 }, weight = 1, target = { 2.6, 4.4 }, goodTol = 0.35, minSeconds = 1.0, timed = true },
 	},
-	order = { "latte", "iceCream", "toast" }, -- 손님이 고르는 메뉴 (해금된 것 중, weight 비율)
+	order = { "latte", "icecream", "toast" }, -- 손님이 고르는 메뉴 (해금된 것 중, weight 비율)
 }
 
 -- 계산 (D56, GDD 16장, 2026-11-25 확정 안 A): 손님은 진열대에서 고른 것을 찜하고 카운터 앞(CustomerSpot)에 줄,

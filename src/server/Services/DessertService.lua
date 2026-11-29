@@ -4,21 +4,18 @@
 --   재료: 달고나 1개(보관함, 값이 낮은 것부터 · 아무 품질) + 메뉴 use(우유 1 · 커피 1). 판매가 price, 잘하면 × goodMult. 수제 ×1.5 없음.
 --   계산 알바는 디저트를 못 만듦 (SalesService 계산 알바가 디저트 손님을 건너뜀). 만드는 동안 그 손님 인내는 멈춤
 --
--- 1209 (D73 둘째 묶음, 사용자 결정): 메뉴 셋 — 라테(Lv8) · 아이스크림(Lv12, 아이스크림 1 + 콘 1) · 토스트(Lv15, 식빵 1 + 버터 1).
---   메뉴는 줄의 디저트 손님이 정함 (start 인자가 그 손님 메뉴와 다르면 무시하고 손님 메뉴로). 미니게임 형식 = 메뉴 game (G.Desserts 주석)
+-- 1209 (D73 둘째 묶음, 사용자 결정, 값 D75): 메뉴 셋 — 라테(Lv8) · 아이스크림 icecream(Lv12, 아이스크림 1 + 콘 1) · 토스트 toast(Lv15, 식빵 1 + 버터 1).
+--   메뉴는 줄의 디저트 손님이 정함 (start 인자는 무시). 미니게임은 라테와 같은 틀 (제작 화면 세션 feat/dessert2-1209 형식, G.Desserts.menu 주석)
 --
 -- 원격 (화면·제작 화면 세션): Remotes.DessertAction:InvokeServer(what, ...)
---   ("get") → { ok, menu = { { id, name, icon, price, goodMult, use, game, level, unlocked } }, waiting = 디저트 손님 수, waitingMenu = 그 손님 메뉴 id | nil,
+--   ("get") → { ok, menu = { { id, name, icon, price, goodMult, use, level, unlocked } }, waiting = 디저트 손님 수, waitingMenu = 그 손님 메뉴 id | nil,
 --               hasBar, level, ingredients = { [재료 id] = 개수 (메뉴에 쓰는 재료 전부) }, dalgona = 쓸 수 있는 보관함 달고나 수, reason = 지금 못 만드는 이유 | nil }
---   ("start", 메뉴 id | nil) → { ok, id(= token), token, menu, game, customer = 손님 종류 id, reason, + 미니게임 값 }
---       game "pour"  → target (0~1, 우유 목표선)
---       game "scoop" → turns (원 몇 바퀴, 1)
---       game "toast" → toast = { gold = { 시작 초, 끝 초 }, burn = 초 } (start 응답을 받은 때부터 잼)
---   ("finish", id, 결과) → { ok, coins, good, menu, reason }  (good·×goodMult는 서버가 다시 판정, t < minSeconds면 "너무 빨라요" — 다시 finish 가능)
---       pour  결과 = { level = 0~1.2, t = 걸린 초 }       → |level − target| ≤ goodTol
---       scoop 결과 = { score = 0~1 (원 완성도), t }         → score ≥ goodScore
---       toast 결과 = { t = 탭한 초 (start부터) }            → gold 안이면 잘함 (burn 넘기면 못함, 그래도 팔림)
---       (어느 메뉴든 { good = bool } / { score = 0~1 }도 받음.) 재료(달고나 1 + 메뉴 use)는 finish 때 확인·차감 (취소하면 안 씀)
+--   ("start", 무시) → { ok, id(= token), token, menu, target, goodTol, customer = 손님 종류 id, reason }
+--       target = 메뉴 target 범위에서 (라테 컵 높이 0.70~0.88 · 아이스크림 원 크기 0.55~0.75 · 토스트 알맞은 시각 2.6~4.4초)
+--   ("finish", id, { level, t, round? }) → { ok, coins, good, menu, reason }  (good·×goodMult는 서버가 다시 판정)
+--       |level − target| ≤ goodTol(메뉴 값) → 잘함. 아이스크림은 round ≥ roundMin(0.75)도. 토스트는 level ≤ 서버에서 지난 시간 + 1초.
+--       t < minSeconds(메뉴 값, 라테 1.5 · 아이스크림·토스트 1.0)면 "너무 빨라요" (다시 finish 가능). { good } / { score }도 받음.
+--       재료(달고나 1 + 메뉴 use)는 finish 때 확인·차감 (취소하면 안 씀)
 --   디저트 바 = 부지 안 Furn_<번호>(FurnitureKey "dessertBar") 안에 서버가 ProximityPrompt "DessertPrompt"를 만듦 → 화면이 눌림을 받아 start(nil)
 --   ("cancel", token) → { ok }
 --   손님 모델 속성 Dessert = 메뉴 id (말풍선), 플레이어 속성 DessertMaking = 메뉴 id (만드는 중, 끝나면 nil)
@@ -139,7 +136,7 @@ function DessertService.action(player, what, a, b)
 		for _, id in ipairs(D.order) do
 			local m = D.menu[id]
 			if m then
-				table.insert(menu, { id = id, name = m.name, icon = m.icon, price = m.price, goodMult = m.goodMult, use = m.use, game = m.game, level = m.level, unlocked = (d.level or 1) >= (m.level or 1) })
+				table.insert(menu, { id = id, name = m.name, icon = m.icon, price = m.price, goodMult = m.goodMult, use = m.use, level = m.level, unlocked = (d.level or 1) >= (m.level or 1) })
 			end
 		end
 		local waiting = 0
@@ -184,18 +181,10 @@ function DessertService.action(player, what, a, b)
 			return { ok = false, reason = why }
 		end
 		nextToken += 1
-		local game = m.game or "pour"
-		local target, toast = nil, nil
-		if game == "pour" then
-			local T = D.target or { 0.7, 0.88 }
-			target = T[1] + math.random() * (T[2] - T[1])
-		elseif game == "toast" then
-			-- 알맞게 구워진 구간: gold 범위 안에서 goldWidth 길이를 무작위로
-			local g, w = m.gold or { 3.0, 4.6 }, m.goldWidth or 0.9
-			local from = g[1] + math.random() * math.max(0, g[2] - w - g[1])
-			toast = { gold = { from, from + w }, burn = m.burn or 6.5 }
-		end
-		making[player] = { token = nextToken, menu = menuId, game = game, c = c, index = index, at = os.clock(), target = target, toast = toast }
+		-- 목표값: 메뉴 target 범위(없으면 공용 D.target)에서 무작위 (라테 = 컵 높이, 아이스크림 = 원 크기, 토스트 = 알맞은 시각 초)
+		local T = m.target or D.target or { 0.7, 0.88 }
+		local target = T[1] + math.random() * (T[2] - T[1])
+		making[player] = { token = nextToken, menu = menuId, c = c, index = index, at = os.clock(), target = target }
 		Sales.dessertHold(c, true)
 		player:SetAttribute("DessertMaking", menuId)
 		local token = nextToken
@@ -206,7 +195,7 @@ function DessertService.action(player, what, a, b)
 				Economy.notify(player, "디저트 만들기를 그만뒀어요")
 			end
 		end)
-		return { ok = true, id = token, token = token, menu = menuId, game = game, target = target, turns = game == "scoop" and (m.turns or 1) or nil, toast = toast, customer = c.ctype and c.ctype.id or nil }
+		return { ok = true, id = token, token = token, menu = menuId, target = target, goodTol = m.goodTol or D.goodTol, customer = c.ctype and c.ctype.id or nil }
 	end
 	if what == "cancel" then
 		local mk = making[player]
@@ -232,15 +221,20 @@ function DessertService.action(player, what, a, b)
 		end
 		local res = type(b) == "table" and b or {}
 		local t = tonumber(res.t)
-		if (t and t < (D.minSeconds or 1.5)) or os.clock() - mk.at < (D.minSeconds or 1.5) - 0.5 then
+		local minS = m.minSeconds or D.minSeconds or 1.5
+		if (t and t < minS) or os.clock() - mk.at < minS - 0.5 then
 			return { ok = false, reason = "너무 빨라요" } -- 만들기는 그대로 (다시 finish 가능)
 		end
 		local good
-		if mk.game == "pour" and tonumber(res.level) then
-			good = math.abs(tonumber(res.level) - (mk.target or 0.8)) <= (D.goodTol or 0.05)
-		elseif mk.game == "toast" and t and mk.toast then
-			-- 화면 t가 서버에서 지난 시간보다 크게 앞서면 못함으로
-			good = t >= mk.toast.gold[1] and t <= mk.toast.gold[2] and t <= (os.clock() - mk.at) + 1.0
+		local level = tonumber(res.level)
+		if level then
+			good = math.abs(level - (mk.target or 0.8)) <= (m.goodTol or D.goodTol or 0.05)
+			if good and m.roundMin then -- 아이스크림: 원에 가까워야
+				good = (tonumber(res.round) or 0) >= m.roundMin
+			end
+			if good and m.timed then -- 토스트: 탭한 시각이 서버에서 지난 시간보다 크게 앞서면 못함
+				good = level <= (os.clock() - mk.at) + 1.0
+			end
 		else
 			good = res.good == true or (tonumber(res.score) or 0) >= (D.goodScore or 0.7)
 		end
