@@ -46,7 +46,9 @@
 
 **묶음 1206 끝남** (main 22db3ca, Studio 121개 = main, 장소 v272): 손님 7마리 모두 사용자 새 3D + CustomerRig 다시 잼, 골목 정리 2차(작업대 앞 진열 = 진열 테이블 1, 트럭 셔터 36×27·칠판 공장 안 앞벽, 납품 롤러 셔터 쪽 스테인리스, 공장 두 번째 라인 S5_Line2), 편집 화면 = 플레이 화면(edit_preview), 🍪 보관함 창(StockClient + stockList), 남의 출고장 셔터·롤러 스트리밍 고침(6349a4c). 1·2인 시험 통과.
 
-**다음 묶음 (1207) 후보**: Import(사용자) — 새 도안 틀 6개(레퍼런스/cutters_1204/dalgona_cutters.glb → ReplicatedStorage.Assets.Cutters, SteelShine), 디저트 바(레퍼런스/dessert_bar/dalgona_dessert_bar.glb → Furniture.dessertBar, 컵·주전자 → ReplicatedStorage.Assets.Dessert), 테이블보 천, 유리병 · 라테 미니게임·새 도안 화면 확인 · 새 도안 나머지 6종(열쇠·눈사람·방패연·복주머니·한옥·무궁화) · 아이스크림·토스트(D73 다음) · 우유·커피 값 기획 확정 · 첫 안내 새 계정 확인 · 공장 안쪽 칠판 · 문어·연꽃 완주(14b) · 로고·썸네일·아이콘(21). 임시 기본 NPC 보류.
+**다음 묶음 (1207)** (2026-11-29 사용자 결정, main 22db3ca에서): ① 남은 새 도안 6종(열쇠·눈사람·방패연·복주머니·한옥·무궁화, 제작 화면 세션) ② 도안 고르는 카드의 틀 모양 약 80%로 줄여 여백(UI) ③ 도감 손님 사진 = 사용자 새 캐릭터 그림 얼굴 확대(UI, 이미지 업로드는 사용자 몫일 수 있음) ④ 출고장 납품 칠판 눌러도 납품 주문 창(DeliveryUi) 열기(UI).
+
+**그다음 후보**: Import(사용자) — 새 도안 틀 6개(레퍼런스/cutters_1204/dalgona_cutters.glb → ReplicatedStorage.Assets.Cutters, SteelShine), 디저트 바(레퍼런스/dessert_bar/dalgona_dessert_bar.glb → Furniture.dessertBar, 컵·주전자 → ReplicatedStorage.Assets.Dessert), 테이블보 천, 유리병 · 라테 미니게임·새 도안 화면 확인 · 새 도안 나머지 6종(열쇠·눈사람·방패연·복주머니·한옥·무궁화) · 아이스크림·토스트(D73 다음) · 우유·커피 값 기획 확정 · 첫 안내 새 계정 확인 · 공장 안쪽 칠판 · 문어·연꽃 완주(14b) · 로고·썸네일·아이콘(21). 임시 기본 NPC 보류.
 
 ---
 
