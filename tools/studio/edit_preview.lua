@@ -50,14 +50,14 @@ table.insert(out, "plots " .. tostring(ok1) .. " " .. tostring(e1 or ""))
 local ok2, e2 = pcall(Alley.build)
 table.insert(out, "alley " .. tostring(ok2) .. " " .. tostring(e2 or ""))
 
--- 3) 옮겨진 틀 되돌리기 + 스폰 자리
+-- 3) 옮겨진 틀 되돌리기. 스폰은 게임처럼 골목 코드가 옮긴 자리 그대로 둠 (2026-11-29 편집 = 게임 화면, 예전엔 원래 자리로 되돌림)
 for inst in pairs(before) do
 	if inst.Parent ~= workspace and inst.Parent ~= nil then
 		inst.Parent = workspace
 	end
 end
 if spawn and spawnCF then
-	spawn.CFrame = spawnCF
+	table.insert(out, "spawn " .. tostring(spawnCF.Position) .. " -> " .. tostring(spawn.Position))
 end
 
 local function hideModel(m)
@@ -159,6 +159,9 @@ if wsLayout and p1 then
 	p1.model:SetAttribute("ShopState", oldState)
 	if ok and ws then
 		moveTemplate(wsLayout, ws:GetPivot())
+		-- 작업대 앞 진열 테이블 (게임: SalesService가 가게 주인 부지에 놓음). 보기용 작업대 자리로 계산한 뒤 작업대만 지움
+		local okW, wb = pcall(require(Services.SalesService).previewWorkbench, p1.model, p1.cframe)
+		table.insert(out, "workbench display " .. tostring(okW and wb ~= nil) .. (okW and "" or (" " .. tostring(wb))))
 		ws:Destroy()
 		table.insert(out, "workstation -> plot1")
 	else
@@ -196,6 +199,99 @@ if fl and p1 and typeof(fl:GetAttribute("LotCFrame")) == "CFrame" then
 		moveTemplate(fl, lotCF * old:ToObjectSpace(fl:GetPivot()))
 		fl:SetAttribute("LotCFrame", lotCF)
 		table.insert(out, "factory -> plot1")
+	end
+end
+
+-- 10) 2~6번 가게 공장 부지 (게임: FactoryDisplay가 잠긴 가게마다 바닥·"공장 부지" 표지판). 1번은 위 공장 틀이 그 자리
+if fl and plots then
+	local FD = require(Services.FactoryDisplay)
+	local n = 0
+	for i = 2, 6 do
+		local p = PlotService.plotAt(i)
+		if p and FD.previewLot and FD.previewLot(p.model, fl) then
+			n += 1
+		end
+	end
+	table.insert(out, "factory lots " .. n)
+end
+
+-- 11) 출고장·뒷길 (게임: DeliveryService가 부지마다 표시 부품 + 줄마다 뒷길 Workspace.DeliveryRoads)
+local DS = require(Services.DeliveryService)
+if DS.preview then
+	local okD, eD = pcall(DS.preview, PlotService)
+	table.insert(out, "delivery " .. tostring(okD) .. " " .. tostring(eD or ""))
+end
+-- 1번 가게 = 공장을 연 내 가게: 내 화면(DeliveryClient)처럼 셔터·롤러 3D를 세우고 뒷벽 셔터 그림은 숨김
+local dAssets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+dAssets = dAssets and dAssets:FindFirstChild("Delivery")
+local dock = p1 and p1.model:FindFirstChild("Delivery")
+if dock and dAssets then
+	local old = p1.model:FindFirstChild("EditPreviewDelivery")
+	if old then
+		old:Destroy()
+	end
+	local holder = Instance.new("Folder")
+	holder.Name = "EditPreviewDelivery"
+	holder.Parent = p1.model
+	local function put(name, cf)
+		local src = dAssets:FindFirstChild(name)
+		if not src then
+			return
+		end
+		local c = src:Clone()
+		local m = c
+		if c:IsA("BasePart") then
+			m = Instance.new("Model")
+			c.Parent = m
+			m.PrimaryPart = c
+		end
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+			end
+		end
+		m.Parent = holder
+		m:PivotTo(cf)
+		table.insert(out, "dock " .. name)
+	end
+	local door = dock:FindFirstChild("DockDoor")
+	if door then
+		local lv = door.CFrame.LookVector
+		local outv = Vector3.new(lv.X, 0, lv.Z).Unit
+		local bottom = door.Position - Vector3.new(0, door.Size.Y / 2, 0)
+		put("Shutter", CFrame.lookAt(bottom, bottom + outv))
+	end
+	local r = dock:FindFirstChild("DockRoller")
+	if r then
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Exclude
+		rp.FilterDescendantsInstances = { dock, holder }
+		local hit = workspace:Raycast(r.Position + Vector3.new(0, 3, 0), Vector3.new(0, -10, 0), rp)
+		local y = hit and hit.Position.Y or (r.Position.Y - r.Size.Y / 2)
+		put("Roller", CFrame.new(r.Position.X, y, r.Position.Z) * (r.CFrame - r.Position))
+	end
+	-- 셔터 그림: 내 화면에서만 숨김 (LocalTransparencyModifier, 틀 자체 투명도는 그대로)
+	for _, root in ipairs({ layout, p1.model }) do
+		if root then
+			for _, d in ipairs(root:GetDescendants()) do
+				if d:IsA("BasePart") and d:GetAttribute("Role") == "공장 뒤 셔터" then
+					d.LocalTransparencyModifier = 1
+				end
+			end
+		end
+	end
+end
+
+-- 12) 새로 세운 보기용도 잠금
+for _, root in ipairs({ plots, workspace:FindFirstChild("DeliveryRoads") }) do
+	if root then
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Locked = true
+			end
+		end
 	end
 end
 return table.concat(out, "\n")
