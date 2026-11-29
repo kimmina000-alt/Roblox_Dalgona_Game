@@ -1188,7 +1188,7 @@ G.Delivery = {
 		shutter = { pos = Vector3.new(0, 5, 90.2), size = Vector3.new(10, 10, 0.4) }, -- 트럭이 대는 문 (셔터 부품이 없을 때)
 		roller = { from = Vector3.new(0, 0.5, 78), to = Vector3.new(0, 0.5, 90), width = 4 }, -- 공장 안 상자 더미 → 셔터
 		boxPile = Vector3.new(-6, 0.5, 80), -- 출고장 상자 더미 (25개마다 하나, 화면에는 최대 8개)
-		board = { pos = Vector3.new(-12, 6, 89.6), size = Vector3.new(7, 4.5, 0.2) }, -- 출고장 칠판 (공장동 뒷벽 안쪽, 공장 안을 봄)
+		board = { pos = Vector3.new(-12, 6, 90.8), size = Vector3.new(7, 4.5, 0.2) }, -- 출고장 칠판 (공장동 뒷벽 바깥, 셔터 문 왼쪽, 뒷길 쪽을 봄)
 		truckStop = Vector3.new(0, 0.3, 100.5), -- 트럭 짐칸 뒤가 셔터를 보고 섬 (짐칸 끝 ≈ z 93)
 		truckLength = 15,
 	},
