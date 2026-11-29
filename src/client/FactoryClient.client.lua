@@ -951,7 +951,7 @@ local function preview(parent, entry)
 		mesh.Parent = vpf
 	end
 	local cam = new("Camera", { FieldOfView = 22, Parent = vpf })
-	cam.CFrame = CFrame.lookAt(Vector3.new(0, 4.6, 0), Vector3.zero, Vector3.new(0, 0, -1))
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, 5.75, 0), Vector3.zero, Vector3.new(0, 0, -1)) -- 1207: 모양 약 80% (4.6 → 5.75), 칸 여백
 	vpf.CurrentCamera = cam
 end
 
