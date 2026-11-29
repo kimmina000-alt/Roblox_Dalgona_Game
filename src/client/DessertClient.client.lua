@@ -1,10 +1,12 @@
 -- 디저트 바 → 디저트 미니게임 잇기 (묶음 1204 라테, 1209 아이스크림·토스트, GDD 24장 D73). 서버(재료·판매·주문 손님)는 저장·부지 세션.
 -- 약속 (서버와 이름이 다르면 아래 R·GAMES 표만 고침):
 --   디저트 바 ProximityPrompt 이름 "DessertPrompt"를 누르면
---   Remotes.DessertAction:InvokeServer("start") → 서버가 줄의 디저트 손님 메뉴를 고름 → { ok, id, target, menu, reason }
---   menu에 맞는 미니게임 (5~8초): latte = Making/Latte(우유 붓기 멈추기), icecream = Making/IceCream(원 그려 퍼 올리기),
---     toast = Making/Toast(구워진 순간 탭). target 뜻은 메뉴마다 (우유 목표선 / 원 크기 / 알맞게 구워지는 초)
---   Remotes.DessertAction:InvokeServer("finish", id, { level, t, round? }) → { ok, good, coins, reason }   (good·×1.2는 서버가 다시 판정)
+--   Remotes.DessertAction:InvokeServer("start") → 서버가 줄의 디저트 손님 메뉴를 고름 → { ok, id, menu, game, reason, … }
+--   game에 맞는 미니게임 (5~8초, 서버 feat/dessert-menu-1209 3249c04 DessertService):
+--     "pour"  = Making/Latte (우유 붓기 멈추기): start의 target → finish { level, t }
+--     "scoop" = Making/IceCream (원 그려 퍼 올리기, turns = 1): finish { score = 0~1, t }  (0.7 이상이면 잘함)
+--     "toast" = Making/Toast (구워진 순간 탭): start의 toast = { gold = {시작초, 끝초}, burn } → finish { t = 탭한 초 (start 응답부터) }
+--   Remotes.DessertAction:InvokeServer("finish", id, 결과) → { ok, good, coins, reason }   (good·×1.2는 서버가 다시 판정)
 --   못 끝내면 ("cancel", id) — 재료는 finish 때 차감이라 안 사라짐 (서버 feat/order-1204 6f6d253, DessertService)
 -- 미니게임 동안은 걷기를 멈춤. Studio에서만 _G.LatteTest(target) · _G.IceCreamTest(target) · _G.ToastTest(target)으로 서버 없이 한 판.
 
@@ -16,11 +18,40 @@ local RunService = game:GetService("RunService")
 local Making = script.Parent:WaitForChild("Making")
 local Latte = require(Making:WaitForChild("Latte"))
 local NAMES = { latte = "달고나 라테", icecream = "달고나 아이스크림", toast = "달고나 토스트" }
+local IceCream = require(Making:WaitForChild("IceCream"))
+local Toast = require(Making:WaitForChild("Toast"))
+-- 서버 game 값 → 미니게임 + 시작 옵션 + finish에 보낼 결과
 local GAMES = {
-	latte = Latte,
-	icecream = require(Making:WaitForChild("IceCream")),
-	toast = require(Making:WaitForChild("Toast")),
+	pour = {
+		mod = Latte,
+		opts = function(s)
+			return { target = s.target }
+		end,
+		result = function(r)
+			return { level = r.level, t = r.t }
+		end,
+	},
+	scoop = {
+		mod = IceCream,
+		opts = function(s)
+			return { target = s.target } -- 서버가 크기를 안 주면 기본 0.65
+		end,
+		result = function(r)
+			return { score = (r.score or 0) / 100, t = r.t }
+		end,
+	},
+	toast = {
+		mod = Toast,
+		opts = function(s)
+			local tt = type(s.toast) == "table" and s.toast or {}
+			return { gold = tt.gold, burn = tt.burn }
+		end,
+		result = function(r)
+			return { t = r.level } -- 탭한 초 (start 응답부터)
+		end,
+	},
 }
+local MENU_GAME = { latte = "pour", icecream = "scoop", toast = "toast" } -- 서버가 game을 안 줄 때
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -78,7 +109,7 @@ local function make(menu)
 		return
 	end
 	local menuId = s.menu or menu or "latte"
-	local mini = GAMES[menuId]
+	local mini = GAMES[s.game or MENU_GAME[menuId] or ""]
 	local id = s.id or s.token
 	if not mini then
 		-- 화면에 아직 없는 메뉴: 만들기를 바로 취소 (손님·재료가 묶이지 않게)
@@ -90,12 +121,12 @@ local function make(menu)
 		return
 	end
 	hold(true)
-	local r = mini.play({ target = s.target })
+	local r = mini.mod.play(mini.opts(s))
 	hold(false)
 	local ok2, f = false, nil
 	if not r.quit then
 		ok2, f = pcall(function()
-			return rf:InvokeServer("finish", id, { level = r.level, t = r.t, round = r.round })
+			return rf:InvokeServer("finish", id, mini.result(r))
 		end)
 	end
 	if not (ok2 and type(f) == "table" and f.ok) then
@@ -131,14 +162,15 @@ if RunService:IsStudio() then
 	end
 	_G.IceCreamTest = function(target)
 		hold(true)
-		local r = GAMES.icecream.play({ target = target })
+		local r = IceCream.play({ target = target })
 		hold(false)
-		print(string.format("[IceCream] test level %.3f round %.3f target %.3f good %s score %d t %.1f", r.level, r.round, r.target, tostring(r.good), r.score, r.t))
+		print(string.format("[IceCream] test level %.3f round %.3f target %.3f good %s score %d t %.1f", r.level, r.round, r.target or 0, tostring(r.good), r.score, r.t))
 		return r
 	end
 	_G.ToastTest = function(target)
 		hold(true)
-		local r = GAMES.toast.play({ target = target })
+		local tg = target or 3.6
+		local r = Toast.play({ gold = { tg - 0.45, tg + 0.45 }, burn = 6.5 })
 		hold(false)
 		print(string.format("[Toast] test tap %.2fs target %.2fs diff %.2f good %s score %d", r.level, r.target, r.diff, tostring(r.good), r.score))
 		return r

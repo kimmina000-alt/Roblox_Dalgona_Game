@@ -1,10 +1,12 @@
 -- 달고나 아이스크림 미니게임 "원 그려 퍼 올리기" (묶음 1209, GDD 24장 D73: 아이스크림 1 + 콘 1, 45, Lv12, 잘하면 ×1.2 · 못해도 그대로 팔림)
 -- 위에서 내려다본 아이스크림 통. 점선 고리(목표 크기)를 따라 꾹 누른 채 한 바퀴 원을 그리면 주걱이 따라가며 아이스크림이 동글게 말려 올라옴.
 -- 한 바퀴를 다 돌거나 손을 떼면 끝 → 공이 콘 위로 올라가고 달고나 조각을 뿌림.
---   local r = IceCream.play({ target = 0.65 })   -- target = 목표 원 크기 (통 반지름 대비, 서버가 줌)
---   r = { level = 그린 원 평균 크기(통 반지름 대비), round = 0~1 원에 가까운 정도(한 바퀴 못 채우면 그만큼 깎음), target, good, score, t, quit }
---   good = |level − target| ≤ GOOD_TOL and round ≥ ROUND_MIN (서버 DessertService가 같은 식으로 다시 판정 — 여기 값은 화면용)
--- 3D: ReplicatedStorage.Assets.Dessert의 IceTub(통) · IceScoop(주걱, 원점 = 퍼는 머리 가운데) · IceCone(콘, 원점 = 바닥) · IceBall(공) (3D 세션). 없으면 Part.
+--   local r = IceCream.play({ target = 0.65 })   -- target = 점선 고리 크기 (통 반지름 대비). 서버(game "scoop")는 크기를 안 줘서 기본 0.65
+--   r = { level = 그린 원 평균 크기, round = 0~1 원에 가까운 정도(한 바퀴 못 채우면 그만큼 깎음), score = 0~100 (크기 반 + 동그란 정도 반), good, t, quit }
+--   서버 DessertService (feat/dessert-menu-1209): finish { score = score / 100, t } → 0.7 이상이면 잘함 (×1.2)
+-- 3D: ReplicatedStorage.Assets.Dessert (3D 세션 레퍼런스/dessert_bar/dalgona_dessert_bar.glb, MeshPart):
+--   IceTub 2.44 × 1.40 (원점 바닥, 아이스크림 윗면 ≈ 1.3) · IceScoop 2.0 × 0.65 × 0.6 (머리 = 가운데에서 +X 0.7, 손잡이 -X)
+--   · IceCone 0.8 × 1.63 (뾰족한 끝 아래, 원점 바닥) · IceBall 약 0.96 × 0.84 (흰 칸 → 텍스처 지우고 색으로 맛). 없으면 Part.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,21 +17,19 @@ local DessertUi = require(script.Parent:WaitForChild("DessertUi"))
 
 local IceCream = {}
 
-IceCream.GOOD_TOL = 0.08 -- 목표 크기와 이만큼 안
-IceCream.ROUND_MIN = 0.75 -- 동그란 정도 이상
+IceCream.GOOD_SCORE = 70 -- 점수가 이 이상이면 잘함 (서버 G.Desserts.goodScore 0.7 × 100)
 do
 	local ok, G = pcall(function()
 		return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
 	end)
-	local m = ok and type(G) == "table" and type(G.Desserts) == "table" and type(G.Desserts.menu) == "table" and G.Desserts.menu.icecream
-	if type(m) == "table" then
-		IceCream.GOOD_TOL = tonumber(m.goodTol) or IceCream.GOOD_TOL
-		IceCream.ROUND_MIN = tonumber(m.roundMin) or IceCream.ROUND_MIN
+	if ok and type(G) == "table" and type(G.Desserts) == "table" and tonumber(G.Desserts.goodScore) then
+		IceCream.GOOD_SCORE = math.floor(tonumber(G.Desserts.goodScore) * 100 + 0.5)
 	end
 end
 
-local R = 1.6 -- 통 안 반지름 (stud)
-local CAM_H = 8 -- 카메라 높이 (아이스크림 윗면에서)
+local TUB_R = 1.6 -- 임시 통 안 반지름 (stud). 3D 통이 있으면 그 크기로
+local SCOOP_HEAD = 0.7 -- 3D 주걱: 머리 가운데 = 부품 가운데에서 +X (속성 HeadOffset이 있으면 그 값)
+local FLAVORS = { Color3.fromRGB(250, 240, 210), Color3.fromRGB(246, 178, 196), Color3.fromRGB(150, 100, 70), Color3.fromRGB(186, 226, 204) } -- 바닐라·딸기·초코·민트
 local WAIT_MAX, DRAW_MAX = 6, 6
 local C = {
 	tub = Color3.fromRGB(150, 196, 222),
@@ -40,28 +40,35 @@ local C = {
 	crumb = Color3.fromRGB(218, 156, 78),
 }
 
--- 점수: 크기·동그란 정도를 반씩 (화면 표시용)
+-- 점수 0~100: 점선 크기와 가까운 정도 반 + 동그란 정도 반 (서버에 score / 100으로 보냄)
 function IceCream.score(level, round, target)
 	local diff = math.abs(level - target)
 	local sizeS = math.clamp(1 - diff / 0.3, 0, 1)
 	local s = math.floor((sizeS * 0.5 + math.clamp(round, 0, 1) * 0.5) * 100 + 0.5)
-	return s, diff, diff <= IceCream.GOOD_TOL and round >= IceCream.ROUND_MIN
+	return s, diff, s >= IceCream.GOOD_SCORE
 end
 
 function IceCream.play(opts)
 	opts = opts or {}
-	local target = math.clamp(tonumber(opts.target) or (0.55 + math.random() * 0.2), 0.35, 0.85)
+	local target = math.clamp(tonumber(opts.target) or 0.65, 0.35, 0.85)
 	local ui = DessertUi.new({ name = "IceCreamGame", title = "달고나 아이스크림", sub = "꾹 누른 채 초록 점선을 따라 한 바퀴 그려요", parent = opts.parent })
 	local world, cam = ui.world, ui.cam
-	-- 위에서 내려다봄: 화면 위 = -Z, 화면 오른쪽 = +X
-	cam.CFrame = CFrame.new(0, CAM_H, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+	-- 위에서 내려다봄: 화면 위 = -Z, 화면 오른쪽 = +X (높이는 통 크기를 잰 뒤 정함)
 	local P, cyl = DessertUi.part, DessertUi.cyl
 
-	-- 통 + 아이스크림 윗면 (y 0)
-	if not DessertUi.clone("IceTub", world, CFrame.new(0, -1.2, 0)) then
+	-- 통 + 아이스크림 윗면 (y 0). 3D 통은 원점 바닥, 아이스크림 윗면 ≈ 1.3 → 1.3 내려 놓음
+	local tub = DessertUi.clone("IceTub", world, CFrame.new(0, -1.3, 0))
+	local R = TUB_R
+	if tub then
+		local size = tub:IsA("Model") and tub:GetExtentsSize() or tub.Size
+		R = size.X / 2 * 0.86 -- 통 테두리 안쪽
+	else
 		cyl(world, "IceTub", 1.2, R + 0.18, CFrame.new(0, -0.62, 0), C.tub)
+		cyl(world, "Cream", 0.1, R, CFrame.new(0, -0.05, 0), C.cream, { Material = Enum.Material.Sand })
 	end
-	cyl(world, "Cream", 0.1, R, CFrame.new(0, -0.05, 0), C.cream, { Material = Enum.Material.Sand })
+	-- 3D 통이 작으면(지름 2.4) 카메라를 더 가까이: 통이 판의 약 70%를 채우게
+	local CAM_H = math.max(3.5, R * 2 / 0.7 / (2 * math.tan(math.rad(cam.FieldOfView) / 2)))
+	cam.CFrame = CFrame.new(0, CAM_H, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
 	-- 목표 점선 고리
 	local dashes = 28
 	for k = 0, dashes - 1 do
@@ -70,8 +77,8 @@ function IceCream.play(opts)
 		P(world, "Guide", Vector3.new(0.05, 0.04, 2 * math.pi * rr / dashes * 0.55), CFrame.new(math.cos(a) * rr, 0.03, math.sin(a) * rr) * CFrame.Angles(0, -a, 0), C.guide, { Material = Enum.Material.Neon })
 	end
 	-- 콘 (오른쪽 아래, 통 밖)
-	local coneAt = Vector3.new(R + 1.0, 0, R * 0.6)
-	if not DessertUi.clone("IceCone", world, CFrame.new(coneAt - Vector3.new(0, 1.6, 0))) then
+	local coneAt = Vector3.new(R + 0.75, 0, R * 0.6)
+	if not DessertUi.clone("IceCone", world, CFrame.new(coneAt - Vector3.new(0, 1.63, 0))) then
 		local cone = P(world, "IceCone", Vector3.new(0.9, 0.9, 0.9), CFrame.new(coneAt + Vector3.new(0, -0.2, 0)), C.cone, { Shape = Enum.PartType.Ball })
 		cone.Material = Enum.Material.Wood
 	end
@@ -89,20 +96,26 @@ function IceCream.play(opts)
 		scoop = m
 	end
 	local ball = DessertUi.clone("IceBall", world, CFrame.new(0, -5, 0))
+	local flavor = FLAVORS[math.random(#FLAVORS)]
 	if not ball then
-		ball = P(world, "IceBall", Vector3.new(0.1, 0.1, 0.1), CFrame.new(0, -5, 0), C.cream, { Shape = Enum.PartType.Ball, Material = Enum.Material.Sand })
+		ball = P(world, "IceBall", Vector3.new(0.9, 0.84, 0.9), CFrame.new(0, -5, 0), flavor, { Shape = Enum.PartType.Ball, Material = Enum.Material.Sand })
+	elseif ball:IsA("MeshPart") then
+		ball.TextureID = "" -- 흰 칸 텍스처를 지우고 색으로 맛
+		ball.Color = flavor
 	end
+	local ballBase = ball:IsA("BasePart") and ball.Size or Vector3.one
+	local headOff = scoop:IsA("BasePart") and (tonumber(scoop:GetAttribute("HeadOffset")) or SCOOP_HEAD) or 0
 	local function setScoop(pos, k)
-		local cf = CFrame.new(pos.X, 0.2, pos.Z)
+		-- 3D 주걱(부품 하나)은 머리가 가운데에서 +X로 떨어져 있음 → 머리가 손가락 자리에 오게
 		if scoop:IsA("Model") then
-			scoop:PivotTo(cf)
+			scoop:PivotTo(CFrame.new(pos.X, 0.2, pos.Z))
 		else
-			scoop.CFrame = cf
+			scoop.CFrame = CFrame.new(pos.X - headOff, 0.3, pos.Z)
 		end
-		-- 공: 한 바퀴 비율 k만큼 자람 (주걱 위)
+		-- 공: 한 바퀴 비율 k만큼 자람 (주걱 머리 위)
 		local s = 0.25 + 0.75 * math.clamp(k, 0, 1)
 		if ball:IsA("BasePart") then
-			ball.Size = Vector3.new(0.9, 0.9, 0.9) * s
+			ball.Size = ballBase * s
 			ball.CFrame = CFrame.new(pos.X, 0.35 + 0.3 * s, pos.Z)
 		else
 			ball:ScaleTo(math.max(0.05, s))
@@ -230,7 +243,7 @@ function IceCream.play(opts)
 		local why
 		if cover < 0.95 then
 			why = "한 바퀴를 다 못 그렸어요"
-		elseif round < IceCream.ROUND_MIN then
+		elseif round < 0.75 then
 			why = "조금 찌그러졌어요"
 		elseif mean < target then
 			why = "조금 작아요"
