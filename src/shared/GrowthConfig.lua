@@ -567,6 +567,10 @@ G.Desserts = {
 	bar = "dessertBar", -- 가구 상점 key
 	barRange = 12, -- 만들기는 디저트 바 이 거리 안에서
 	goodScore = 0.7, -- 미니게임 점수(0~1)가 이 이상이면 잘함 (또는 good = true)
+	-- 라테 "우유 붓기 멈추기" (제작 화면 세션 Making/Latte): 시작 때 목표선 target(컵 높이 비율)을 서버가 정하고, 끝 level이 target ± goodTol이면 잘함
+	target = { 0.70, 0.88 },
+	goodTol = 0.05,
+	minSeconds = 1.5, -- 이보다 빨리 끝내면 거절 (꾹 눌렀다 떼는 데 걸리는 최소 시간)
 	makeTimeout = 60, -- 만들기 시작하고 이 초 안에 안 끝내면 취소
 	menu = {
 		latte = { name = "달고나 라테", icon = "☕", level = 8, price = 35, goodMult = 1.2, use = { milk = 1, coffee = 1 } },

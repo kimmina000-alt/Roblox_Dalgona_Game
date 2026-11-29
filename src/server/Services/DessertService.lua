@@ -7,8 +7,10 @@
 -- 원격 (화면·제작 화면 세션): Remotes.DessertAction:InvokeServer(what, ...)
 --   ("get") → { ok, menu = { { id, name, icon, price, goodMult, use = { milk = 1, coffee = 1 }, unlocked } }, waiting = 디저트 손님 수,
 --               hasBar, level, ingredients = { milk, coffee }, dalgona = 쓸 수 있는 보관함 달고나 수, reason = 지금 못 만드는 이유 | nil }
---   ("start", 메뉴 id | nil) → { ok, token, menu = id, customer = 손님 종류 id, reason } (가장 앞 디저트 손님을 그 메뉴로. id가 없으면 그 손님 메뉴)
---   ("finish", token, 결과) → { ok, coins, good, reason } 결과 = { good = bool } 또는 { score = 0~1 } (score ≥ goodScore면 잘함)
+--   ("start", 메뉴 id | nil) → { ok, id(= token), token, target(0~1, 우유 목표선), menu, customer = 손님 종류 id, reason }
+--   ("finish", id, 결과) → { ok, coins, good, reason } 결과 = { level = 0~1.2, t = 걸린 초 } (|level − target| ≤ goodTol면 잘함, t < minSeconds면 거절)
+--       또는 { good = bool } / { score = 0~1 }. 재료(달고나 1·우유 1·커피 1)는 finish 때 확인·차감 (취소하면 안 씀)
+--   디저트 바 = 부지 안 Furn_<번호>(FurnitureKey "dessertBar") 안에 서버가 ProximityPrompt "DessertPrompt"(속성 Menu = "latte")를 만듦 → 화면이 눌림을 받아 start
 --   ("cancel", token) → { ok }
 --   손님 모델 속성 Dessert = 메뉴 id (말풍선), 플레이어 속성 DessertMaking = 메뉴 id (만드는 중, 끝나면 nil)
 
@@ -165,7 +167,9 @@ function DessertService.action(player, what, a, b)
 			return { ok = false, reason = why }
 		end
 		nextToken += 1
-		making[player] = { token = nextToken, menu = menuId, c = c, index = index, at = os.clock() }
+		local T = D.target or { 0.7, 0.88 }
+		local target = T[1] + math.random() * (T[2] - T[1])
+		making[player] = { token = nextToken, menu = menuId, c = c, index = index, at = os.clock(), target = target }
 		Sales.dessertHold(c, true)
 		player:SetAttribute("DessertMaking", menuId)
 		local token = nextToken
@@ -176,7 +180,7 @@ function DessertService.action(player, what, a, b)
 				Economy.notify(player, "디저트 만들기를 그만뒀어요")
 			end
 		end)
-		return { ok = true, token = token, menu = menuId, customer = c.ctype and c.ctype.id or nil }
+		return { ok = true, id = token, token = token, target = target, menu = menuId, customer = c.ctype and c.ctype.id or nil }
 	end
 	if what == "cancel" then
 		local mk = making[player]
@@ -201,7 +205,15 @@ function DessertService.action(player, what, a, b)
 			return { ok = false, reason = why }
 		end
 		local res = type(b) == "table" and b or {}
-		local good = res.good == true or (tonumber(res.score) or 0) >= (D.goodScore or 0.7)
+		local good
+		if tonumber(res.level) then
+			if tonumber(res.t) and tonumber(res.t) < (D.minSeconds or 1.5) then
+				return { ok = false, reason = "너무 빨라요" } -- 만들기는 그대로 (다시 finish 가능)
+			end
+			good = math.abs(tonumber(res.level) - (mk.target or 0.8)) <= (D.goodTol or 0.05)
+		else
+			good = res.good == true or (tonumber(res.score) or 0) >= (D.goodScore or 0.7)
+		end
 		local coins = math.floor(m.price * (good and (m.goodMult or 1) or 1) + 0.5)
 		local used = nil
 		Data.update(player, function(dd)
@@ -233,8 +245,41 @@ function DessertService.action(player, what, a, b)
 	return { ok = false, reason = "잘못된 요청" }
 end
 
+-- 디저트 바 가구에 만들기 버튼 (ProximityPrompt "DessertPrompt"). 화면(제작 화면 세션)이 Triggered를 받아 start
+local function addPrompt(m)
+	if not (m:IsA("Model") and m:GetAttribute("FurnitureKey") == D.bar) or m:FindFirstChild("DessertPrompt", true) then
+		return
+	end
+	local host = m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)
+	if not host then
+		return
+	end
+	local pp = Instance.new("ProximityPrompt")
+	pp.Name = "DessertPrompt"
+	pp.ActionText = "라테 만들기"
+	pp.ObjectText = "디저트 바"
+	pp.HoldDuration = 0
+	pp.RequiresLineOfSight = false
+	pp.MaxActivationDistance = G.PromptDistance or 6
+	pp:SetAttribute("Menu", D.order[1] or "latte")
+	pp.Parent = host
+end
+
 function DessertService.init(dataService, economyService, plotService)
 	Data, Economy, Plots = dataService, economyService, plotService
+	task.spawn(function()
+		local plots = workspace:WaitForChild("ShopPlots")
+		for _, d in ipairs(plots:GetDescendants()) do
+			pcall(addPrompt, d)
+		end
+		plots.DescendantAdded:Connect(function(d)
+			if d:IsA("Model") then
+				task.defer(function()
+					pcall(addPrompt, d)
+				end)
+			end
+		end)
+	end)
 	Sales = require(script.Parent:WaitForChild("SalesService"))
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local fn = remotes:FindFirstChild("DessertAction")
