@@ -35,6 +35,9 @@ G.DefaultData = {
 	-- 화로 연탄 남은 양 (D44, 0~1). coalLeft = 화구 ① 내 손 작업대, coalLeft2 = 화구 ② 화로 알바 자리 (2026-11-24: 화구 2개 기본)
 	coalLeft = 1,
 	displayHand = true, -- 진열 알바가 손으로 만든 것도 옮김 (D33, 켜고 끌 수 있음)
+	furniture = {}, -- 가구 상점에서 산 가구 (2026-11-30): { { id = 번호, k = G.FurnitureShop.items key } }. 배치는 layout["f" .. id]
+	nextFurnId = 1,
+	stallDecor = 1, -- 노점 꾸미기 단계 (2026-11-30): 1 없음 · 2 파라솔 · 3 천막 (G.FurnitureShop.stall)
 	layout = {}, -- 건설 배치 (D53): [물건 key] = { x, z, r } (부지 로컬 격자, BuildService). 비면 처음 자리
 	bgmOff = false, -- 배경 음악 끔 (설정, GrowthAction("bgmOff", true/false)) → 플레이어 속성 BgmOff
 	displayTier = 0, -- 진열장 단계 0~5 (D57, G.Display). GrowthAction("displayUp")
@@ -428,9 +431,50 @@ G.Build = {
 		{ key = "m4", name = "연속 생산 설비 자리", names = { "MachineSlot4" }, machine = true },
 	},
 }
+-- 가구 상점 (2026-11-30 사용자 "기존 가구 바꾸지 말고 유지하고 가구 상점에서 구매할 수 있는 가구 종류를 추가해"):
+-- 사용자 3D(레퍼런스/store 1128.glb) → Studio ServerStorage.Assets.Furniture.<asset>. 꾸미기 화면 [🛒 가구 상점]에서 사고,
+-- 산 가구는 꾸미기로 옮기고 돌리고 [팔기](반값)로 치움. 서버 BuildService
+--   wall = 벽에 거는 것 (뒷벽을 따라 옆으로만), small = 작은 장식 (다른 가구 위에 올려 놓을 수 있음, 겹침 검사 안 함)
+--   display = 진열 칸 (열 × 줄, SalesService: 칸 번호 G.FurnitureShop.slotBase부터 가구마다 slotsEach칸씩)
+--   max = 한 가게에 살 수 있는 수
+G.FurnitureShop = {
+	refund = 0.5, -- [팔기] 돌려받는 몫
+	slotBase = 101, -- 미니 카운터 진열 칸 번호 시작 (73칸 뒤, 기존 칸 번호와 안 겹치게)
+	slotsEach = 8, -- 미니 카운터 하나에 칸 수 (4 × 2)
+	items = {
+		{ key = "table1", name = "진열 테이블 1", asset = "table1", price = 600, max = 4 },
+		{ key = "table2", name = "진열 테이블 2", asset = "table2", price = 800, max = 4 },
+		{ key = "table3", name = "진열 테이블 3 (테이블보)", asset = "table3", price = 1000, max = 4 },
+		{ key = "table4", name = "진열 테이블 4", asset = "table4", price = 900, max = 4 },
+		{ key = "miniCounter", name = "미니 카운터", asset = "miniCounter", price = 2500, max = 3, display = { cols = 4, rows = 2 } },
+		{ key = "counter", name = "카운터", asset = "counter", price = 3000, max = 2 },
+		{ key = "drawer", name = "서랍장", asset = "drawer", price = 1200, max = 3 },
+		{ key = "stool", name = "손님 의자", asset = "stool", price = 300, max = 8 },
+		{ key = "aSign", name = "입간판", asset = "aSign", price = 500, max = 2 },
+		{ key = "wallShelf", name = "벽 선반", asset = "wallShelf", price = 600, max = 4, wall = true, wallY = 7 },
+		{ key = "frame", name = "액자", asset = "frame", price = 700, max = 4, wall = true, wallY = 9 },
+		{ key = "wallCase", name = "벽면 진열장", asset = "wallCase", price = 1500, max = 2, wall = true, wallY = 6 },
+		{ key = "bottle", name = "장식용 유리병", asset = "bottle", price = 150, max = 20, small = true },
+	},
+	-- 노점 꾸미기 (사용자: "노점일 때 1단계 아무것도 없음, 2단계 파라솔, 3단계 천막"): 차례로 삼. 노점일 때만 보임
+	stall = {
+		{ stage = 2, key = "parasol", name = "파라솔", asset = "parasol", price = 800 },
+		{ stage = 3, key = "tent", name = "천막", asset = "tent", price = 2500 },
+	},
+}
+function G.furnitureItem(key)
+	for _, it in ipairs(G.FurnitureShop.items) do
+		if it.key == key then
+			return it
+		end
+	end
+	return nil
+end
+
 -- 작은 탁자 테이블보 (2026-11-24 사용자, SalesService tableCloth): 흰 천 위에 파스텔 꽃무늬 천을 마름모로.
 -- texture = 꽃무늬 그림 id (3D 세션이 주면 넣음, nil이면 단색), tile = 무늬 한 장 크기(스터드)
 G.ShopCloth = {
+	enabled = false, -- 2026-11-30 사용자 "테이블보 올라간 것만 삭제" (작은 탁자 위 천을 안 깜)
 	white = Color3.fromRGB(252, 250, 244),
 	floral = Color3.fromRGB(226, 238, 222), -- 참고 사진처럼 연한 민트·크림 바탕 (무늬는 texture)
 	texture = "rbxassetid://131309504197388", -- 3D 세션 tools/floral_tile.py (512×512 반복 꽃무늬, 크림·민트 + 파란 꽃)
@@ -820,7 +864,27 @@ function G.shelfSlots(d)
 	if not G.shopOpen(d) then
 		return G.Shop.stallSlots
 	end
-	return math.min(G.Display[G.displayTier(d) + 1].slots, G.Sales.shelfSlots)
+	return math.min(G.Display[G.displayTier(d) + 1].slots, G.Sales.shelfSlots) + #G.furnSlots(d)
+end
+
+-- 가구 상점에서 산 진열 가구(미니 카운터) 칸 번호: slotBase + (가구 번호 - 1) × slotsEach + k. 가구 번호로 정해서 다른 가구를 팔아도 안 바뀜
+function G.furnSlotRange(id)
+	local FS = G.FurnitureShop
+	local first = FS.slotBase + (id - 1) * FS.slotsEach
+	return first, first + FS.slotsEach - 1
+end
+function G.furnSlots(d, onlyId)
+	local out = {}
+	for _, f in ipairs(d and d.furniture or {}) do
+		local it = G.furnitureItem(f.k)
+		if it and it.display and (not onlyId or f.id == onlyId) then
+			local first = G.furnSlotRange(f.id)
+			for k = 0, math.min(it.display.cols * it.display.rows, G.FurnitureShop.slotsEach) - 1 do
+				table.insert(out, first + k)
+			end
+		end
+	end
+	return out
 end
 
 -- 진열 칸이 열리는 순서 (칸 번호 구간, SalesService GRID와 같음): 유리 진열장 1~4 → 작은 탁자 35~43 · 44~52 · 53~61 → 걸이판 5~34 → 벽면 진열장 62~73.
@@ -851,7 +915,11 @@ function G.openSlots(d)
 		end
 		return out
 	end
-	return G.openSlotsForTier(G.displayTier(d))
+	local out = G.openSlotsForTier(G.displayTier(d))
+	for _, k in ipairs(G.furnSlots(d)) do -- 미니 카운터 칸은 산 만큼 열림 (진열장 단계와 따로)
+		table.insert(out, k)
+	end
+	return out
 end
 
 -- 칸 i가 지금 열려 있는지

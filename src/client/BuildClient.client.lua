@@ -71,8 +71,9 @@ local function bigButton(text, color, order)
 	return UI.button({ Text = text, Color = color, LayoutOrder = order, Size = UDim2.fromOffset(150, 66), TextSize = 22, Parent = bottom })
 end
 local rotateBtn = bigButton("🔄 돌리기", C.cyan, 1)
-local storeBtn = bigButton("📦 넣어 두기", C.yellow, 2)
-storeBtn.Visible = STORE_READY
+local storeBtn = bigButton("💰 팔기", C.yellow, 2)
+storeBtn.Visible = false -- 가구 상점에서 산 가구를 골랐을 때만 (반값)
+local shopBtn = UI.button({ Name = "ShopButton", Text = "🛒 가구 상점", Color = C.green, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(170, 50), TextSize = 18, Parent = topBar })
 local cancelBtn = bigButton("취소", C.red, 3)
 local doneBtn = bigButton("✔ 완료", C.green, 4)
 
@@ -186,6 +187,7 @@ local function refresh()
 		hint.Text = "물건을 눌러 고르고, 끌어서 옮겨요"
 	end
 	UI.setButton(rotateBtn, { Enabled = selected ~= nil })
+	storeBtn.Visible = selected ~= nil and selected.furn ~= nil
 	UI.setButton(storeBtn, { Enabled = selected ~= nil })
 end
 
@@ -293,7 +295,7 @@ local function load()
 		defs[def.key] = def
 	end
 	for key, e in pairs(res.items or {}) do
-		local def = defs[key]
+		local def = defs[key] or (e.names and { names = e.names }) -- 산 가구: 부지 안 Furn_<id>
 		-- 계산대·유리 진열장은 꾸미기에서 안 옮김 (2026-11-27 사용자 "카운터 진열대 제외 모두 바꿀 수 있도록")
 		local nodes = (def and key ~= "counter") and findNodes(plot, def) or {}
 		-- 기계 자리(MachineSlot)는 바닥 판뿐 → 그 위 기계(Machine2·3·4)도 같이 끌려 보이게 (서버는 [완료] 때 MachineDisplay.sync로 옮김)
@@ -304,14 +306,14 @@ local function load()
 			end
 		end
 		if #nodes > 0 then
-			local it = { key = key, name = e.name or key, w = e.w or 1, d = e.d or 1, nodes = {}, x0 = e.x, z0 = e.z, r0 = e.r or 0, x = e.x, z = e.z, r = e.r or 0, ok = true }
+			local it = { key = key, name = e.name or key, w = e.w or 1, d = e.d or 1, nodes = {}, x0 = e.x, z0 = e.z, r0 = e.r or 0, x = e.x, z = e.z, r = e.r or 0, ok = true, furn = e.furn }
 			for _, n in ipairs(nodes) do
 				table.insert(it.nodes, { inst = n, orig = pivotOf(n) })
 			end
 			items[key] = it
 		end
 	end
-	return next(items) ~= nil, "옮길 수 있는 물건이 없어요"
+	return true
 end
 
 -- 지붕·천장·앞쪽 윗벽 숨기기 (내 화면만, 2026-11-25 묶음 시험: 위에서 보면 지붕만 보이고 레이캐스트가 지붕에 맞음)
@@ -688,6 +690,132 @@ me.CharacterAdded:Connect(function()
 	exit(true)
 end)
 -- (예전: 꾸미는 동안 카메라를 위에서 고정 — 2026-11-28부터 평소 카메라, 끄는 동안만 holdCamera)
+
+---------------------------------------------------------------- 가구 상점 (2026-11-30, 서버 BuildService "shop"·"buy"·"buyStall"·"sell")
+-- 꾸미기 화면 위 [🛒 가구 상점] → 창: 노점 꾸미기(파라솔 → 천막, 노점일 때) + 가구 목록 [사기]. 산 가구는 가게 빈자리에 놓이고
+-- 꾸미기로 옮기고 돌림. 산 가구를 고르면 아래 [💰 팔기] (반값)
+local shopWin, shopBody
+shopWin, shopBody = UI.window({ Name = "FurnitureShop", Title = "🛒 가구 상점", Size = UDim2.fromOffset(720, 400), ZIndex = 20, Parent = root, OnClose = function()
+	shopWin.Visible = false
+end })
+gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+	if not gui.Enabled then
+		shopWin.Visible = false
+	end
+end)
+local shopScroll = new("ScrollingFrame", {
+	Position = UDim2.fromOffset(10, 10),
+	Size = UDim2.new(1, -20, 1, -20),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 8,
+	CanvasSize = UDim2.new(),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ZIndex = 22,
+	Parent = shopBody,
+}, {
+	new("UIGridLayout", { CellSize = UDim2.fromOffset(160, 118), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local shopBusy = false
+
+local function reloadBuild()
+	exit(false)
+	task.wait(0.3)
+	enter()
+end
+
+local function shopCard(order, title, sub, price, enabled, onBuy)
+	local card = UI.card({ LayoutOrder = order, ZIndex = 22, Parent = shopScroll })
+	UI.text({ Text = title, TextSize = 17, TextColor3 = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 40), ZIndex = 23, Parent = card })
+	UI.text({ Text = sub, TextSize = 14, TextColor3 = C.woodDark, TextTransparency = 0.25, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(6, 46), Size = UDim2.new(1, -12, 0, 20), ZIndex = 23, Parent = card })
+	local b = UI.button({ Text = price, Color = enabled and C.green or C.grey, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -16, 0, 40), TextSize = 17, ZIndex = 23, Parent = card })
+	UI.setButton(b, { Enabled = enabled })
+	b.Activated:Connect(function()
+		if shopBusy or not enabled then
+			return
+		end
+		shopBusy = true
+		onBuy()
+		shopBusy = false
+	end)
+end
+
+local function fillShop()
+	for _, c in ipairs(shopScroll:GetChildren()) do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local res = buildAction("shop")
+	if type(res) ~= "table" or not res.ok then
+		toast("가구 상점을 못 열었어요")
+		return false
+	end
+	local order = 0
+	-- 노점 꾸미기: 다음 단계 하나만 (1 없음 → 2 파라솔 → 3 천막)
+	local nextStall
+	for _, s2 in ipairs(res.stall or {}) do
+		if s2.stage == (res.stallStage or 1) + 1 then
+			nextStall = s2
+		end
+	end
+	if nextStall and not res.canBuild then
+		order += 1
+		shopCard(order, "노점 " .. nextStall.name, string.format("노점 꾸미기 %d단계", nextStall.stage), string.format("%d코인", nextStall.price), (res.coins or 0) >= nextStall.price, function()
+			local r = buildAction("buyStall")
+			if type(r) == "table" and r.ok then
+				toast("노점에 " .. tostring(r.name) .. "을(를) 세웠어요!")
+				shopWin.Visible = false
+			else
+				toast(type(r) == "table" and r.reason or "살 수 없어요")
+			end
+		end)
+	end
+	for _, it in ipairs(res.items or {}) do
+		order += 1
+		local full = it.owned >= (it.max or 99)
+		local sub = string.format("%d / %d개%s", it.owned, it.max or 99, it.display and " · 진열" or (it.wall and " · 벽" or (it.small and " · 장식" or "")))
+		local can = res.canBuild and not full and (res.coins or 0) >= it.price
+		shopCard(order, it.name, res.canBuild and sub or "가게를 임대하면 살 수 있어요", full and "다 샀어요" or string.format("%d코인", it.price), can, function()
+			local r = buildAction("buy", it.key)
+			if type(r) == "table" and r.ok then
+				toast(tostring(r.name) .. "을(를) 샀어요! 끌어서 자리를 옮겨요")
+				shopWin.Visible = false
+				reloadBuild()
+			else
+				toast(type(r) == "table" and r.reason or "살 수 없어요")
+			end
+		end)
+	end
+	return true
+end
+
+shopBtn.Activated:Connect(function()
+	if shopWin.Visible then
+		shopWin.Visible = false
+		return
+	end
+	if fillShop() then
+		shopWin.Visible = true
+	end
+end)
+
+storeBtn.Activated:Connect(function()
+	if busy or not (selected and selected.furn) then
+		return
+	end
+	busy = true
+	local key = selected.key
+	restoreAll()
+	local r = buildAction("sell", key)
+	busy = false
+	if type(r) == "table" and r.ok then
+		toast(string.format("팔았어요 (+%d코인)", r.coins or 0))
+		reloadBuild()
+	else
+		hint.Text = type(r) == "table" and (r.reason or "팔 수 없어요") or "꾸미기 서버가 아직 없어요"
+	end
+end)
 
 ---------------------------------------------------------------- HUD 메뉴 버튼 [🛠 꾸미기]
 task.spawn(function()
