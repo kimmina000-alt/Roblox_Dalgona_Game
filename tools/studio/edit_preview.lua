@@ -29,6 +29,12 @@ local tmpTpl
 if wsLayout and assets then
 	tmpTpl = wsLayout:Clone()
 	tmpTpl.Name = "WorkstationTemplate"
+	-- 편집 화면 틀은 1/2로 줄여 둠 (속성 EditScale, 피벗 = 바닥 가운데): 게임처럼 원래 크기로 계산 (ServerMain과 같음)
+	local es = tmpTpl:GetAttribute("EditScale")
+	if type(es) == "number" and es > 0 and math.abs(es - 1) > 1e-3 then
+		tmpTpl:ScaleTo(tmpTpl:GetScale() / es)
+		tmpTpl:SetAttribute("EditScale", nil)
+	end
 	tmpTpl.Parent = assets
 end
 

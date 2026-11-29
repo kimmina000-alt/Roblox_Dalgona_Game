@@ -63,6 +63,13 @@ do
 				d:Destroy()
 			end
 		end
+		-- 편집 화면에서는 틀을 게임 화면 크기(가게 안 = ViewScale 1/2)로 줄여 둠 (2026-11-30 사용자 "편집 화면에서도 손제작대
+		-- 플레이 화면에서 보이는 크기로"). 속성 EditScale = 줄인 비율, 피벗 = 바닥 가운데 → 원래 크기로 되돌린 뒤 씀
+		local editScale = layout:GetAttribute("EditScale")
+		if type(editScale) == "number" and editScale > 0 and math.abs(editScale - 1) > 1e-3 then
+			layout:ScaleTo(layout:GetScale() / editScale)
+			layout:SetAttribute("EditScale", nil)
+		end
 		WorkstationBuilder.syncCounter(layout) -- 모양 틀 기울기(RestYaw) 다시 읽기
 		layout.Name = "WorkstationTemplate"
 		layout.Parent = assets
