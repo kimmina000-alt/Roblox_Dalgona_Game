@@ -3,7 +3,8 @@
 -- 한 바퀴를 다 돌거나 손을 떼면 끝 → 공이 콘 위로 올라가고 달고나 조각을 뿌림.
 --   local r = IceCream.play({ target = 0.65 })   -- target = 점선 고리 크기 (통 반지름 대비). 서버(game "scoop")는 크기를 안 줘서 기본 0.65
 --   r = { level = 그린 원 평균 크기, round = 0~1 원에 가까운 정도(한 바퀴 못 채우면 그만큼 깎음), score = 0~100 (크기 반 + 동그란 정도 반), good, t, quit }
---   서버 DessertService (feat/dessert-menu-1209): finish { score = score / 100, t } → 0.7 이상이면 잘함 (×1.2)
+--   서버 DessertService (feat/dessert-menu-1209): d40e68e = start가 target(원 크기)·goodTol을 주고 finish { level, round, t }
+--     (|level − target| ≤ goodTol and round ≥ 0.75) / 3249c04 = finish { score = score / 100, t } (0.7 이상) — DessertClient가 고름
 -- 3D: ReplicatedStorage.Assets.Dessert (3D 세션 레퍼런스/dessert_bar/dalgona_dessert_bar.glb, MeshPart):
 --   IceTub 2.44 × 1.40 (원점 바닥, 아이스크림 윗면 ≈ 1.3) · IceScoop 2.0 × 0.65 × 0.6 (머리 = 가운데에서 +X 0.7, 손잡이 -X)
 --   · IceCone 0.8 × 1.63 (뾰족한 끝 아래, 원점 바닥) · IceBall 약 0.96 × 0.84 (흰 칸 → 텍스처 지우고 색으로 맛). 없으면 Part.
@@ -225,6 +226,10 @@ function IceCream.play(opts)
 	local cover = math.clamp(math.abs(swept) / (2 * math.pi), 0, 1)
 	local round = mean > 0 and math.clamp(1 - (sd / mean) * 3, 0, 1) * cover or 0
 	local score, diff, good = IceCream.score(mean, round, target)
+	if tonumber(opts.goodTol) then
+		-- 서버가 크기 허용 폭을 주는 형식: 크기 + 동그란 정도로 판정 (서버와 같은 식)
+		good = diff <= tonumber(opts.goodTol) and round >= (tonumber(opts.roundMin) or 0.75)
+	end
 
 	if not quit then
 		-- 공을 콘 위로 + 달고나 조각

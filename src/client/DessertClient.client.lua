@@ -1,8 +1,11 @@
 -- 디저트 바 → 디저트 미니게임 잇기 (묶음 1204 라테, 1209 아이스크림·토스트, GDD 24장 D73). 서버(재료·판매·주문 손님)는 저장·부지 세션.
 -- 약속 (서버와 이름이 다르면 아래 R·GAMES 표만 고침):
 --   디저트 바 ProximityPrompt 이름 "DessertPrompt"를 누르면
---   Remotes.DessertAction:InvokeServer("start") → 서버가 줄의 디저트 손님 메뉴를 고름 → { ok, id, menu, game, reason, … }
---   game에 맞는 미니게임 (5~8초, 서버 feat/dessert-menu-1209 3249c04 DessertService):
+--   Remotes.DessertAction:InvokeServer("start") → 서버가 줄의 디저트 손님 메뉴를 고름 → { ok, id, menu, target, goodTol, … }
+--   형식 두 가지를 다 받음 (메시지가 엇갈려서, 2026-12-09):
+--   ① game 없음 (feat/dessert-menu-1209 d40e68e, 메뉴마다 target·goodTol): finish(id, { level, t, round? })
+--     latte = 우유 목표선 / icecream = 원 크기(통 반지름 대비) + round ≥ 0.75 / toast = 알맞은 초(level = 탭한 초, t = 걸린 초)
+--   ② game 있음 (3249c04):
 --     "pour"  = Making/Latte (우유 붓기 멈추기): start의 target → finish { level, t }
 --     "scoop" = Making/IceCream (원 그려 퍼 올리기, turns = 1): finish { score = 0~1, t }  (0.7 이상이면 잘함)
 --     "toast" = Making/Toast (구워진 순간 탭): start의 toast = { gold = {시작초, 끝초}, burn } → finish { t = 탭한 초 (start 응답부터) }
@@ -51,7 +54,32 @@ local GAMES = {
 		end,
 	},
 }
-local MENU_GAME = { latte = "pour", icecream = "scoop", toast = "toast" } -- 서버가 game을 안 줄 때
+-- ① game 없는 형식: 메뉴 id → 미니게임 (target·goodTol을 메뉴마다 서버가 줌)
+local BY_MENU = {
+	latte = GAMES.pour,
+	icecream = {
+		mod = IceCream,
+		opts = function(s)
+			return { target = s.target, goodTol = s.goodTol, roundMin = s.roundMin }
+		end,
+		result = function(r)
+			return { level = r.level, round = r.round, t = r.t }
+		end,
+	},
+	toast = {
+		mod = Toast,
+		opts = function(s)
+			local tg, tol = tonumber(s.target), tonumber(s.goodTol) or 0.35
+			if not tg then
+				return {}
+			end
+			return { gold = { tg - tol, tg + tol }, burn = tg + 2.5 }
+		end,
+		result = function(r)
+			return { level = r.level, t = r.t } -- level = 탭한 초, t = 걸린 초
+		end,
+	},
+}
 
 local player = Players.LocalPlayer
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -109,7 +137,12 @@ local function make(menu)
 		return
 	end
 	local menuId = s.menu or menu or "latte"
-	local mini = GAMES[s.game or MENU_GAME[menuId] or ""]
+	local mini
+	if s.game then
+		mini = GAMES[s.game] -- ② 형식
+	else
+		mini = BY_MENU[menuId] -- ① 형식
+	end
 	local id = s.id or s.token
 	if not mini then
 		-- 화면에 아직 없는 메뉴: 만들기를 바로 취소 (손님·재료가 묶이지 않게)
