@@ -1,4 +1,5 @@
-# 손님 NPC 리토폴로지 교체 (2026-11-29 사용자: 레퍼런스/npc/강아지.glb · 곰.glb · 다람쥐.glb "새 3d 파일로 교체, 리깅과 메테리얼 이미지 굽기")
+# 손님 NPC 리토폴로지 교체 (2026-11-29 사용자: 레퍼런스/npc/강아지.glb · 곰.glb · 다람쥐.glb "새 3d 파일로 교체, 리깅과 메테리얼 이미지 굽기",
+#   이어서 부엉이.glb · 토끼.glb · 고양이.glb · 병아리.glb "교체" → 손님 7마리 모두)
 #   새 파일 = 사용자가 예전 손님 3D를 Blender에서 고친 것. 같은 자리(발 가운데 바닥 = 원점, 앞 = Blender -Y)에
 #     UV 있는 예전 조각(대개 머리) + UV 없는 리토폴로지 조각(Retopo_<id>_<부품>)이 섞여 있음. 다람쥐는 왼다리 하나만.
 #   색 원본 = 게임에 들어가 있는 예전 손님 3D (사용자가 고른 "수정 전" 색: 레퍼런스/npc/rig, npc/gomdol)
@@ -38,6 +39,13 @@ CHARS = [
     # 다람쥐: 처음 파일엔 왼다리만 있어 거울로 채웠는데, 사용자가 다시 내보낸 파일(2026-11-29)엔 몸·팔·두 다리가 다 있음.
     #   mirror는 그 다리가 새 파일에 없을 때만 씀 (src 정할 때 확인)
     dict(id="Dotori", label="도토리", new="다람쥐.glb", new_name="Dotori", old="rig/dalgona_customers_npc.glb", old_name="Dotori", mirror={"LegR": "LegL"}),
+    # 2026-11-29 사용자 두 번째: 부엉이·토끼·고양이·병아리 (새 파일 머리 = rig 수정 전 머리와 같아서 색 원본도 rig)
+    dict(id="Owl", label="부엉이", new="부엉이.glb", new_name="Owl", old="rig/dalgona_customers_npc.glb", old_name="Owl"),
+    dict(id="Mochi", label="설기", new="토끼.glb", new_name="Mochi", old="rig/dalgona_customers_npc.glb", old_name="Mochi"),
+    dict(id="Godeungeo", label="고등어 아저씨", new="고양이.glb", new_name="Godeungeo", old="rig/dalgona_customers_npc.glb", old_name="Godeungeo"),
+    # 퐁퐁이: 새 몸·팔이 아주 단순해(몸 468면) 면 방향 맞춰 옮기기는 빈 곳·줄무늬가 남음 → Cycles 굽기 (cage, ray),
+    #   날개는 예전보다 위에 붙어 있어 색 원본 날개를 새 자리로 옮겨 구움 (align)
+    dict(id="Pongpong", label="퐁퐁이", new="병아리.glb", new_name="Pongpong", old="rig/dalgona_customers_npc.glb", old_name="Pongpong", cycles=(0.25, 0.6), align=("ArmL", "ArmR")),
 ]
 
 scene = bpy.context.scene
@@ -91,10 +99,22 @@ def build(cfg):
             if p:
                 old[p] = o
     assert len(old) == 6, f"{cid} 예전 조각 {list(old)}"
+    # 새 조각
+    new = {}
+    for o in imported(os.path.join(NPC, cfg["new"])):
+        if o.type == "MESH":
+            p = part_of(o.name, cfg["new_name"])
+            if p:
+                new[p] = o
     hb = bmesh.new()
     for p in PARTS:
         t = bpy.data.meshes.new("t")
         b = bm_world(old[p])
+        if p in cfg.get("align", ()) and p in new:
+            # 새 조각이 예전 자리에서 옮겨졌으면(퐁퐁이 날개가 위로) 색 원본 조각도 새 자리 가운데로 옮겨 굽기 광선이 닿게
+            olo, ohi = lohi([v.co for v in b.verts])
+            nlo, nhi = lohi([new[p].matrix_world @ v.co for v in new[p].data.vertices])
+            bmesh.ops.translate(b, verts=b.verts, vec=(nlo + nhi) / 2 - (olo + ohi) / 2)
         b.to_mesh(t)
         b.free()
         hb.from_mesh(t)
@@ -105,13 +125,6 @@ def build(cfg):
     hme.materials.append(old["Head"].data.materials[0])
     high = bpy.data.objects.new(cid + "_High", hme)
     scene.collection.objects.link(high)
-    # 새 조각
-    new = {}
-    for o in imported(os.path.join(NPC, cfg["new"])):
-        if o.type == "MESH":
-            p = part_of(o.name, cfg["new_name"])
-            if p:
-                new[p] = o
     src = {}
     for p in PARTS:
         src[p] = ("new", new[p]) if p in new else ("old", old[p])
@@ -188,8 +201,14 @@ def build(cfg):
         nt.nodes.active = tex
         jme.materials.append(mat)
         lo, hi = lohi([v.co for v in jme.vertices])
-        got, miss = npc_bake.transfer(joined, high, img, hi.z - lo.z, margin=8, part_attr="part", bury=False, off=0.05, ray=0.15)
-        print(f"[npc] {cid} 색 옮김 {got} 텍셀, 못 찾아 메움 {miss} ({tsize}²)")
+        if cfg.get("cycles"):
+            # 아주 단순하게 다듬은 몸(면 방향이 원본과 많이 다름)은 Cycles "선택→활성" 굽기가 빈 곳 없이 나옴
+            cage, ray = cfg["cycles"]
+            npc_bake.cycles_bake(scene, high, joined, img, cage, ray)
+            print(f"[npc] {cid} Cycles 굽기 (cage {cage}, ray {ray}, {tsize}²)")
+        else:
+            got, miss = npc_bake.transfer(joined, high, img, hi.z - lo.z, margin=8, part_attr="part", bury=False, off=cfg.get("off", 0.05), ray=cfg.get("ray", 0.15))
+            print(f"[npc] {cid} 색 옮김 {got} 텍셀, 못 찾아 메움 {miss} ({tsize}²)")
         img.filepath_raw = os.path.join(OUT, cid + "_body_color.png")
         img.file_format = "PNG"
         img.save()
