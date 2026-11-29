@@ -37,6 +37,7 @@ G.DefaultData = {
 	displayHand = true, -- 진열 알바가 손으로 만든 것도 옮김 (D33, 켜고 끌 수 있음)
 	furniture = {}, -- 가구 상점에서 산 가구 (2026-11-30): { { id = 번호, k = G.FurnitureShop.items key } }. 배치는 layout["f" .. id]
 	nextFurnId = 1,
+	clothOwned = { pink = true }, -- 산 테이블보 깅엄 색 (2026-12-03, G.ShopCloth.kinds). 가구마다 고른 색은 furniture[i].cloth
 	stallDecor = 1, -- 노점 꾸미기 단계 (2026-11-30): 1 없음 · 2 파라솔 · 3 천막 (G.FurnitureShop.stall)
 	layout = {}, -- 건설 배치 (D53): [물건 key] = { x, z, r } (부지 로컬 격자, BuildService). 비면 처음 자리
 	bgmOff = false, -- 배경 음악 끔 (설정, GrowthAction("bgmOff", true/false)) → 플레이어 속성 BgmOff
@@ -519,7 +520,28 @@ G.ShopCloth = {
 	floral = Color3.fromRGB(226, 238, 222), -- 참고 사진처럼 연한 민트·크림 바탕 (무늬는 texture)
 	texture = "rbxassetid://131309504197388", -- 3D 세션 tools/floral_tile.py (512×512 반복 꽃무늬, 크림·민트 + 파란 꽃)
 	tile = 2,
+	-- 테이블보 진열 테이블(table3) 깅엄 색 (2026-12-03 사용자 결정, 묶음 1203): 테이블마다 따로 고름 (최대 4개가 각각 다른 색).
+	-- 분홍이 기본(무료), 나머지는 색마다 한 번 사면 계속 씀 (저장 clothOwned). 텍스처 = 3D 세션 tools/gingham.py
+	-- 천 부품: 3D 세션의 따로 된 MeshPart table3_Cloth(claude/furniture-paint-1129), 아직 안 가져왔으면 지금 메시의 천 Cube.075 → TextureID만 바꿈
+	clothParts = { "table3_Cloth", "Cube.075" },
+	defaultKind = "pink",
+	kinds = {
+		{ id = "pink", name = "분홍", tex = "rbxassetid://106713575629473", color = Color3.fromRGB(255, 182, 206), price = 0 },
+		{ id = "mint", name = "민트", tex = "rbxassetid://81209160361693", color = Color3.fromRGB(160, 226, 200), price = 200 },
+		{ id = "butter", name = "버터", tex = "rbxassetid://79970301453183", color = Color3.fromRGB(255, 226, 140), price = 200 },
+		{ id = "sky", name = "하늘", tex = "rbxassetid://106479948084353", color = Color3.fromRGB(150, 200, 245), price = 200 },
+		{ id = "lilac", name = "라일락", tex = "rbxassetid://90903283931334", color = Color3.fromRGB(200, 170, 235), price = 200 },
+		{ id = "red", name = "빨강", tex = "rbxassetid://131483796669442", color = Color3.fromRGB(230, 90, 90), price = 200 },
+	},
 }
+function G.clothKind(id)
+	for _, k in ipairs(G.ShopCloth.kinds) do
+		if k.id == id then
+			return k
+		end
+	end
+	return nil
+end
 G.Cashier = { demandMult = 1.1, browseMult = 0.5, tip = 0.05 }
 
 -- 계산 (D56, GDD 16장, 2026-11-25 확정 안 A): 손님은 진열대에서 고른 것을 찜하고 카운터 앞(CustomerSpot)에 줄,
