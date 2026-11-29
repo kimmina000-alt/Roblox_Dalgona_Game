@@ -49,7 +49,20 @@ local function grantTitle(d, name)
 	return true
 end
 
--- 도안 칭호 확인 (등급마다 장인, 23종 달고나 장인). 반환 = 새 칭호 목록, 간판 금테 새로 얻었나
+-- 간판 금테 (D72 확정, 2026-12-04): 새로 받으려면 도안 카탈로그 전체(새 도안 포함)가 모두 Perfect.
+-- 이미 받은 금테는 안 뺏음: 저장 signGold = true가 받은 기록 (예전 23종으로 받은 사람도 그대로 켜져 있음), signGoldN = 받을 때 도안 수.
+-- 보이는 금테 = 받은 기록이 있거나 지금 전체 Perfect
+local function allShapesPerfect(d)
+	for _, e in ipairs(ShapeCatalog.list) do
+		local c = d.collection and d.collection[e.id]
+		if not (c and c.pf) then
+			return false
+		end
+	end
+	return #ShapeCatalog.list > 0
+end
+
+-- 도안 칭호 확인 (등급마다 장인, 카탈로그 전체 달고나 장인). 반환 = 새 칭호 목록, 간판 금테 새로 얻었나
 local function checkShapeTitles(d)
 	local new, gold = {}, false
 	local allPerfect = true
@@ -71,8 +84,25 @@ local function checkShapeTitles(d)
 	end
 	if allPerfect and grantTitle(d, R.masterTitle) then
 		table.insert(new, R.masterTitle)
+	end
+	-- 새 도안 칭호 (D72): 목록 도안이 모두 카탈로그에 있고 모두 Perfect
+	for _, st in ipairs(R.setTitles or {}) do
+		local ok = #st.ids > 0
+		for _, id in ipairs(st.ids) do
+			local c = d.collection[id]
+			if not (ShapeCatalog.get(id) and c and c.pf) then
+				ok = false
+				break
+			end
+		end
+		if ok and grantTitle(d, st.title) then
+			table.insert(new, st.title)
+		end
+	end
+	if allPerfect and (tonumber(d.signGoldN) or 0) < #ShapeCatalog.list then
+		gold = d.signGold ~= true -- 이미 금테가 있던 사람은 알림 없이 기록만
 		d.signGold = true
-		gold = true
+		d.signGoldN = #ShapeCatalog.list
 	end
 	return new, gold
 end
@@ -95,8 +125,9 @@ end
 local function publishSign(player, d)
 	local _, i = Plots.get(player)
 	local plot = i and Plots.plotAt(i)
-	if plot and plot.model:GetAttribute("SignGold") ~= (d.signGold == true) then
-		plot.model:SetAttribute("SignGold", d.signGold == true) -- 간판 금테 (3D는 제작·3D 세션)
+	local on = d.signGold == true or allShapesPerfect(d)
+	if plot and plot.model:GetAttribute("SignGold") ~= on then
+		plot.model:SetAttribute("SignGold", on) -- 간판 금테 (3D는 제작·3D 세션). 새 도안까지 모두 Perfect여야 (1204)
 	end
 	local equipped = d.titles and d.titles.equipped or ""
 	if player:GetAttribute("Title") ~= equipped then
@@ -279,7 +310,7 @@ function CollectionService.snapshot(d)
 		shapes = shapes,
 		customers = customers,
 		titles = { owned = table.clone(titles.owned or {}), equipped = titles.equipped },
-		signGold = d.signGold == true,
+		signGold = d.signGold == true or allShapesPerfect(d), -- 받은 기록이 있거나 지금 전체 Perfect (D72)
 	}
 end
 
@@ -318,7 +349,7 @@ function CollectionService.after(player, notes, newTitles, gold)
 	end
 	sendTitles(player, newTitles or {})
 	if gold then
-		notify(player, { title = "간판 금테!", text = "도안 23종 모두 Perfect", reward = "가게 간판 금테", icon = "🏆" })
+		notify(player, { title = "간판 금테!", text = string.format("도안 %d종 모두 Perfect", #ShapeCatalog.list), reward = "가게 간판 금테", icon = "🏆" })
 	end
 	local d = Data.get(player)
 	if d then
