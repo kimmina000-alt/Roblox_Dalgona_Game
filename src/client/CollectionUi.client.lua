@@ -43,13 +43,13 @@ local CUSTOMER_LOOK = {
 -- 손님 얼굴 그림 (묶음 1207, 사용자가 준 캐릭터 그림에서 얼굴만 잘라 Roblox 이미지로 올림: 레퍼런스/portraits/portrait_<id>.png).
 -- 사용자가 올린 뒤 "rbxassetid://숫자"를 넣으면 그림, 비어 있으면 위 이모지 그대로
 local CUSTOMER_PORTRAIT = {
-	Pongpong = "", -- 모자 병아리
-	Mochi = "", -- 세일러 토끼 (설기)
-	Dotori = "", -- 경찰 다람쥐
-	Godeungeo = "", -- 러닝셔츠 고등어 고양이
-	Kkuldanji = "", -- 왕관 노랑곰
-	Ppogeuli = "", -- 베레모 푸들
-	Owl = "", -- 달 보라 부엉이
+	Pongpong = "rbxassetid://79844528755253", -- 모자 병아리
+	Mochi = "rbxassetid://137262614346838", -- 세일러 토끼 (설기)
+	Dotori = "rbxassetid://109146911015957", -- 경찰 다람쥐
+	Godeungeo = "rbxassetid://126073428745365", -- 러닝셔츠 고등어 고양이
+	Kkuldanji = "rbxassetid://135909750617388", -- 왕관 노랑곰
+	Ppogeuli = "rbxassetid://96371065998606", -- 베레모 푸들
+	Owl = "rbxassetid://119222998890266", -- 달 보라 부엉이
 }
 local CUSTOMER_ORDER = { "Pongpong", "Mochi", "Dotori", "Godeungeo", "Kkuldanji", "Ppogeuli", "Owl" }
 local HEART_AT = (G.Collection and G.Collection.hearts) or { 10, 50, 150 } -- D38 하트 1·2·3 (서버 GrowthConfig.Collection과 같게)
