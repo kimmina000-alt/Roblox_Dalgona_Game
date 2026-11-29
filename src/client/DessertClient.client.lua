@@ -178,9 +178,52 @@ local function make(menu)
 	end
 end
 
+-- 디저트 바 버튼은 가게 주인 화면에서만 켬 (묶음 1210 사용자 결정 "주인만 보이게", 공장 제어대와 같은 방식).
+-- 부지 모델(ShopPlots.Plot<i>) 속성 OwnerUserId = 주인. 서버도 내 가게 손님·내 디저트 바만 받음 (DessertService)
+local function plotOf(inst)
+	local plots = workspace:FindFirstChild("ShopPlots")
+	local x = inst
+	while x and x.Parent and x.Parent ~= plots do
+		x = x.Parent
+	end
+	return x and x.Parent == plots and x or nil
+end
+local hookedPlot = {}
+local function setPrompt(pp)
+	local plot = plotOf(pp)
+	pp.Enabled = plot ~= nil and plot:GetAttribute("OwnerUserId") == player.UserId
+	if plot and not hookedPlot[plot] then
+		hookedPlot[plot] = true
+		plot:GetAttributeChangedSignal("OwnerUserId"):Connect(function()
+			for _, d in ipairs(plot:GetDescendants()) do
+				if d:IsA("ProximityPrompt") and d.Name == R.prompt then
+					setPrompt(d)
+				end
+			end
+		end)
+	end
+end
+task.spawn(function()
+	local plots = workspace:WaitForChild("ShopPlots")
+	for _, d in ipairs(plots:GetDescendants()) do
+		if d:IsA("ProximityPrompt") and d.Name == R.prompt then
+			setPrompt(d)
+		end
+	end
+	plots.DescendantAdded:Connect(function(d)
+		if d:IsA("ProximityPrompt") and d.Name == R.prompt then
+			task.defer(setPrompt, d)
+		end
+	end)
+end)
+
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.Name ~= R.prompt then
 		return
+	end
+	local plot = plotOf(prompt)
+	if plot and plot:GetAttribute("OwnerUserId") ~= player.UserId then
+		return -- 남의 가게 디저트 바
 	end
 	make(nil) -- 메뉴는 서버가 줄의 디저트 손님 주문으로 고름 (버튼 속성 Menu는 안 씀: 손님마다 다름)
 end)
