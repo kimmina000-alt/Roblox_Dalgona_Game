@@ -1,6 +1,6 @@
 # 작업 우선순위 (달고나 골목)
 
-마지막 갱신: 2026-11-29 (묶음 1204 main 머지 7fcb401, 주문 손님·새 도안·디저트 바) ·(묶음 1203 main 머지 ac9915d, 테이블보 색·안내 말투) ·(묶음 1202 main 머지 1a2d0df, D70·D71 진열 가구) ·(묶음 1201 main 머지 77ff9d0, D47 대량 납품) ·(묶음 1130b main 머지 bbb3d72, 장소 263 — 자세한 건 docs/HANDOFF_1130.md) ·(묶음 1129 main 머지 2f57c0c) ·(묶음 1128 main 머지 796b6f6, 장소 234) ·(묶음 1127 main 머지 8b835c5) ·(묶음 1126 main 머지 0fe2b0c) ·(묶음 1125b main 머지 10d9d58, 장소 226) ·(묶음 1125 main 머지 66c156e) ·손님 주문 자리, 아늑한 기계 코드, 수요 확정 main 머지) ·D32) ·새 UI·제작 카메라 수정 main 머지, 층고는 사용자 결정으로 원래대로) ·새 UI main 머지, 제작 화면 분홍 버그·가게 층고 진행) ·공장, D29 오프라인 생산, D30 공장 알바생, 동물 손님 7종 main 머지) · 기준: `docs/DEVELOPMENT_PLAN.md` 6장 순서 (제작 프로토타입 → 기반·저장 → NPC 판매 → 성장 → 기계·직원 → 아트·첫 1분 → 출시)
+마지막 갱신: 2026-11-29 (묶음 1205 main 머지 ad9dd23, 새 손님 3마리·골목 넓히기) ·(묶음 1204 main 머지 7fcb401, 주문 손님·새 도안·디저트 바) ·(묶음 1203 main 머지 ac9915d, 테이블보 색·안내 말투) ·(묶음 1202 main 머지 1a2d0df, D70·D71 진열 가구) ·(묶음 1201 main 머지 77ff9d0, D47 대량 납품) ·(묶음 1130b main 머지 bbb3d72, 장소 263 — 자세한 건 docs/HANDOFF_1130.md) ·(묶음 1129 main 머지 2f57c0c) ·(묶음 1128 main 머지 796b6f6, 장소 234) ·(묶음 1127 main 머지 8b835c5) ·(묶음 1126 main 머지 0fe2b0c) ·(묶음 1125b main 머지 10d9d58, 장소 226) ·(묶음 1125 main 머지 66c156e) ·손님 주문 자리, 아늑한 기계 코드, 수요 확정 main 머지) ·D32) ·새 UI·제작 카메라 수정 main 머지, 층고는 사용자 결정으로 원래대로) ·새 UI main 머지, 제작 화면 분홍 버그·가게 층고 진행) ·공장, D29 오프라인 생산, D30 공장 알바생, 동물 손님 7종 main 머지) · 기준: `docs/DEVELOPMENT_PLAN.md` 6장 순서 (제작 프로토타입 → 기반·저장 → NPC 판매 → 성장 → 기계·직원 → 아트·첫 1분 → 출시)
 
 상태 표기: ✅ 끝남 · 🔧 진행 중 · 🙋 사용자 차례 · ⏭ 다음 · 💤 보류
 
@@ -42,7 +42,9 @@
 
 **묶음 1204 끝남** (main 7fcb401, Studio 120개 = main, 장소 저장 — 둥근 주문 의자 포함): 주문 손님 시간 제한 없음(maxActive 1, 끝나면 약 3분 뒤 다음)·일반 줄/주문 자리 나눔·주문 의자 = 둥근 나무 의자, D72 새 도안 6종(초승달·물방울·구름·버섯·고양이·트리), 간판 금테 = 카탈로그 전체 Perfect(이미 받은 signGold 유지)·칭호 골목 도안가/사계절 달고나, D73 디저트 바(Lv8 3,000) + 달고나 라테(35, 미니게임 ×1.2, 손님 20%, 우유·커피 임시값 25·30), D47 값 확정 문서. 1·2인 시험 통과. 화면 미확인: 라테 미니게임, 새 도안 실제 제작(틀 메시 Import 전).
 
-**다음 묶음 (1205) 후보**: 손님 3마리 새 3D(뽀글이·꿀단지·도토리, 사용자 리토폴로지 — claude/npc-retopo-1129 3745245, CustomerRig 그 3칸만 바뀜) — **사용자가 레퍼런스/npc/retopo/dalgona_customer_<id>.glb 3개 Import → 3D 세션이 메시 교체한 뒤에만 묶음에 넣기**(메시 없이 리그만 들어가면 1126처럼 팔이 떨어져 보임) · Import(사용자) — 새 도안 틀 6개(레퍼런스/cutters_1204/dalgona_cutters.glb → ReplicatedStorage.Assets.Cutters, SteelShine), 디저트 바(레퍼런스/dessert_bar/dalgona_dessert_bar.glb → Furniture.dessertBar, 컵·주전자 → ReplicatedStorage.Assets.Dessert), 테이블보 천, 유리병 · 라테 미니게임·새 도안 화면 확인 · 새 도안 나머지 6종(열쇠·눈사람·방패연·복주머니·한옥·무궁화) · 아이스크림·토스트(D73 다음) · 우유·커피 값 기획 확정 · 첫 안내 새 계정 확인 · 공장 안쪽 칠판 · 문어·연꽃 완주(14b) · 로고·썸네일·아이콘(21). 임시 기본 NPC 보류.
+**묶음 1205 끝남** (main ad9dd23, Studio 120개 = main, 장소 저장 — 새 손님 메시·골목 모습 13가지 포함): 손님 3마리 새 3D(뽀글이·꿀단지·도토리, 사용자 리토폴로지, CustomerRig 그 3칸), 골목 넓히기(feat/alley-look-1129: 북쪽 줄 rowZNorth -4 → 4, 길 폭 32 → 40, 차양 줄무늬 나누기). edit_preview.lua 다시 써도 됨(main에 rowZNorth 4).
+
+**다음 묶음 (1206) 후보**: Import(사용자) — 새 도안 틀 6개(레퍼런스/cutters_1204/dalgona_cutters.glb → ReplicatedStorage.Assets.Cutters, SteelShine), 디저트 바(레퍼런스/dessert_bar/dalgona_dessert_bar.glb → Furniture.dessertBar, 컵·주전자 → ReplicatedStorage.Assets.Dessert), 테이블보 천, 유리병 · 라테 미니게임·새 도안 화면 확인 · 새 도안 나머지 6종(열쇠·눈사람·방패연·복주머니·한옥·무궁화) · 아이스크림·토스트(D73 다음) · 우유·커피 값 기획 확정 · 첫 안내 새 계정 확인 · 공장 안쪽 칠판 · 문어·연꽃 완주(14b) · 로고·썸네일·아이콘(21). 임시 기본 NPC 보류.
 
 ---
 
