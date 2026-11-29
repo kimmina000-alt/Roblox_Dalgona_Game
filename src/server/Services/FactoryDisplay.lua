@@ -701,6 +701,23 @@ end
 -- 편집 화면 도구(tools/studio/edit_preview.lua)가 1번 가게 공장 부지 자리를 알려고 씀
 Display.lotFrame = lotFrame
 
+-- 편집 화면 도구용: 플레이어 없이 공장 부지(잠긴 모습: 바닥·표지판)를 게임과 같이 세워 봄. lay = 편집 화면의 FactoryLayout (옮기지 않음)
+function Display.previewLot(plot, lay)
+	local old = plot:FindFirstChild("FactoryLot")
+	if old then
+		old:Destroy()
+	end
+	local was = layout
+	layout = lay
+	local ok, lot = pcall(buildLot, plot)
+	layout = was
+	if ok and lot then
+		pcall(clearBuilding, lot)
+		pcall(doorLook, plot, false)
+	end
+	return ok and lot or nil
+end
+
 function Display.init()
 	layout = factoryLayout()
 	if layout then

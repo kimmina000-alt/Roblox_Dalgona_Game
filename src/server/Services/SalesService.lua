@@ -753,6 +753,22 @@ local function syncWorkbench(shop, index, owned, onMoved)
 	return moved
 end
 
+-- 편집 화면 도구(tools/studio/edit_preview.lua)용: 가게 부지에 작업대 앞 진열 테이블을 게임과 같은 자리로 세워 봄 (게임 중에는 안 씀)
+function SalesService.previewWorkbench(plotModel, plotCF)
+	local old = plotModel:FindFirstChild("WorkbenchDisplay")
+	if old then
+		old:Destroy()
+	end
+	local cf = workbenchCF({ plotModel = plotModel, plotCF = plotCF })
+	if not cf then
+		return nil
+	end
+	local m = newWorkbenchModel()
+	m:PivotTo(cf)
+	m.Parent = plotModel
+	return m
+end
+
 local refreshShelf
 refreshShelf = function(index)
 	local shop = shops[index]

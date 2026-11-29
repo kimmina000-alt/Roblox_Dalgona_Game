@@ -703,6 +703,15 @@ end
 
 ---------------------------------------------------------------- 시작
 
+-- 편집 화면 도구(tools/studio/edit_preview.lua)용: 플레이어 없이 부지마다 출고장 표시 부품과 뒷길을 게임과 같이 세워 봄 (게임 중에는 안 씀)
+function DeliveryService.preview(plotService)
+	Plots = plotService
+	for i = 1, G.Plots.count do
+		pcall(buildDock, i)
+	end
+	pcall(buildRoads)
+end
+
 function DeliveryService.init(dataService, economyService, plotService)
 	Data, Economy, Plots = dataService, economyService, plotService
 	Factory = require(script.Parent:WaitForChild("FactoryService"))
