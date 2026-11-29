@@ -85,10 +85,10 @@ return {
 			mouth = Vector3.new(-0.000, 2.437, -0.862),
 			hand = Vector3.new(1.424, 1.449, -0.604),
 			parts = {
-				Head = { center = Vector3.new(0.030, 2.860, -0.001), size = Vector3.new(1.709, 1.880, 1.623), joint = Vector3.new(-0.000, 2.070, 0.000) },
+				Head = { center = Vector3.new(0.030, 2.670, -0.001), size = Vector3.new(1.709, 2.261, 1.623), joint = Vector3.new(-0.000, 2.070, 0.000) },
 				Body = { center = Vector3.new(0.003, 1.168, 0.074), size = Vector3.new(2.551, 1.873, 1.713), joint = Vector3.new(-0.000, 0.457, 0.000) },
-				ArmL = { center = Vector3.new(-0.985, 1.319, 0.047), size = Vector3.new(1.078, 0.729, 0.893), joint = Vector3.new(-0.447, 1.501, 0.047) },
-				ArmR = { center = Vector3.new(0.881, 1.322, -0.073), size = Vector3.new(1.105, 0.832, 1.093), joint = Vector3.new(0.452, 1.530, -0.073) },
+				ArmL = { center = Vector3.new(-0.920, 1.319, 0.047), size = Vector3.new(1.209, 0.729, 0.893), joint = Vector3.new(-0.447, 1.501, 0.047) },
+				ArmR = { center = Vector3.new(0.878, 1.322, -0.073), size = Vector3.new(1.111, 0.832, 1.093), joint = Vector3.new(0.452, 1.530, -0.073) },
 				LegL = { center = Vector3.new(-0.440, 0.254, 0.009), size = Vector3.new(0.477, 0.505, 0.665), joint = Vector3.new(-0.346, 0.446, 0.025) },
 				LegR = { center = Vector3.new(0.433, 0.269, -0.007), size = Vector3.new(0.491, 0.538, 0.669), joint = Vector3.new(0.329, 0.473, 0.030) },
 			},
