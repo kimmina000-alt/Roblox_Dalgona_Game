@@ -1,8 +1,7 @@
 -- 골목 슈퍼마켓 (D54, 2026-11-25 확정, GDD 15장, 판매 세션). 수치는 GrowthConfig.Market
 --   장보기: 슈퍼 계산대 앞(Workspace.Alley.AlleyMarket.MarketCounter, 또는 아무 부품에 속성 MarketCounter = true)에서 지금 재료 상점 창 그대로
---           (Remotes.BuyIngredient(id, 묶음 1/5/10), EconomyService.buy). 돈은 바로 내고 산 것은 손에 든 장바구니 봉지로
---   봉지: 접속 중에만 있는 값. 내 가게 안에 들어가면 냉장고(설탕·소다)·서랍장(나머지)으로 자동 정리 + 알림.
---         나가거나 접속을 끊으면(PlayerRemoving) 그대로 냉장고로 넣어 줌 (잃어버리지 않게)
+--           (Remotes.BuyIngredient(id, 묶음 1/5/10), EconomyService.buy). 돈을 내면 산 것은 바로 재료(냉장고·서랍장)로
+--   (2026-11-30 묶음 1212 사용자 "사러 간 재료가 바로 인벤으로": 예전 장바구니 봉지 들고 가기는 없앰. 아래 봉지 코드는 남은 봉지 정리용)
 --   전화 배달 (Lv10~): Remotes.MarketPhone:InvokeServer(id, 묶음) → 값 ×1.1, 60초 뒤 냉장고·서랍장으로
 --   슈퍼 건물이 아직 없으면(MarketCounter 없음) 예전처럼 어디서나 사고 바로 냉장고로 (EconomyService.marketHook = nil)
 --

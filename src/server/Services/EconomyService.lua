@@ -328,7 +328,7 @@ local function buyIngredient(player, ingredientId, packs, shelf)
 		return { ok = false, reason = "불러오는 중이에요" }
 	end
 	local cost = ing.price * packs
-	-- 슈퍼마켓 (D54, MarketService): 슈퍼가 골목에 있으면 슈퍼 계산대 앞에서만 사고, 산 것은 봉지에 (가게에 들어가면 냉장고·서랍장으로)
+	-- 슈퍼마켓 (D54, MarketService): 슈퍼가 골목에 있으면 슈퍼 계산대 앞에서만 삼 (1212부터 산 것은 바로 재료로, 봉지 없음)
 	local market = EconomyService.marketHook
 	if market and not shelf then
 		local okM, why = market.check(player)
@@ -346,16 +346,12 @@ local function buyIngredient(player, ingredientId, packs, shelf)
 	if data.coins < cost then
 		return { ok = false, reason = string.format("코인이 모자라요 (%d코인 필요)", cost) }
 	end
+	-- 2026-11-30 (묶음 1212, 사용자 "사러 간 재료가 바로 인벤으로"): 슈퍼에서 사도 봉지에 들고 가지 않고 바로 재료(냉장고·서랍장)로
 	Data.update(player, function(d)
 		d.coins -= cost
-		if not market then
-			d.ingredients[ing.id] = (d.ingredients[ing.id] or 0) + ing.pack * packs
-		end
+		d.ingredients[ing.id] = (d.ingredients[ing.id] or 0) + ing.pack * packs
 	end)
-	if market then
-		market.toBag(player, ing.id, ing.pack * packs)
-	end
-	return { ok = true, amount = ing.pack * packs, cost = cost, bag = market ~= nil }
+	return { ok = true, amount = ing.pack * packs, cost = cost, bag = false }
 end
 
 function EconomyService.buy(player, ingredientId, packs)
@@ -638,6 +634,10 @@ function EconomyService.onMade(player, shape, result)
 	fire("handMade", player, shape, result)
 	if reward.shelved then
 		fire("placed", player, reward.shelved) -- 작업대 앞 진열에 바로 놓임 (첫 60초 안내 "진열" 단계도 넘어감, 만들기 단계 뒤에)
+	end
+	-- 어디로 갔는지 한 번 알림 (2026-11-30 묶음 1212 사용자 "알림 띄워": 진열 칸에 가면 HUD 재고가 안 늘어서 헷갈렸음). 첫 안내 중에는 안내 판이 말해 줌
+	if reward.stocked and (player:GetAttribute("Tutorial") or 0) == 0 then
+		EconomyService.notify(player, reward.shelved and "작업대 앞 진열 칸에 놓았어요" or "보관함에 넣었어요")
 	end
 	print(string.format("[Economy] %s made %s %s +%dEXP stock=%d", player.Name, shape.id, result.grade, reward.exp, #(Data.get(player) or { stock = {} }).stock))
 	return reward
