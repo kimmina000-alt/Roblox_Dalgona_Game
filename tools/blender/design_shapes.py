@@ -264,9 +264,130 @@ def lotus():
     return c.result(eps=1.2)
 
 
+# ---------------------------------------------------------------- 새 도안 둘째 묶음 (GDD 24장 D72, 묶음 1207)
+# 뽑기 판정은 가장 가까운 선을 따라가므로, 바깥선과 구멍 사이·좁은 막대는 너무 얇지 않게 (tools/sim/ppopgi_sim.py로 확인)
+def key():
+    # 열쇠 (Rare): 둥근 머리 + 머리 구멍 + 막대 + 오른쪽 이 2개
+    c = Canvas()
+    c.circle((0, 0.48), 0.52)
+    c.rect(-0.2, -0.92, 0.2, 0.2)
+    c.rect(0.15, -0.44, 0.5, -0.26)  # 이 사이 틈·머리 테두리를 넉넉히 (뽑기 바늘이 반대쪽 선에 안 붙게)
+    c.rect(0.15, -0.92, 0.56, -0.7)
+    c.circle((0, 0.5), 0.12, on=False)  # 손잡이 구멍 (같이 뚫음)
+    c.line([(-0.08, 0.02), (-0.08, -0.82)])  # 막대 홈
+    return c.result()
+
+
+def snowman():
+    # 눈사람 (Epic, 겨울): 눈 뭉치 세 개 + 모자, 눈·단추·목도리는 각인
+    c = Canvas()
+    c.circle((0, -0.5), 0.46)
+    c.circle((0, 0.08), 0.35)
+    c.circle((0, 0.56), 0.26)
+    c.rect(-0.22, 0.74, 0.22, 0.8)  # 모자 챙
+    c.rect(-0.14, 0.78, 0.14, 0.98)  # 모자
+    for s in (-1, 1):
+        c.loop_circle((s * 0.09, 0.6), 0.035, 10)  # 눈
+    c.line([(-0.06, 0.48), (0.06, 0.48), (0.0, 0.43)], True)  # 당근 코
+    c.line(arc((0, 0.08), 0.35, 200, 340, 10))  # 목도리 윗선
+    for y in (0.0, -0.36, -0.58):
+        c.loop_circle((0, y), 0.04, 10)  # 단추
+    return c.result()
+
+
+def kite():
+    # 방패연 (Epic, 설날): 직사각 연 + 가운데 둥근 방구멍(같이 뚫음) + 살 4줄(각인)
+    c = Canvas()
+    w, h = 0.7, 0.9
+    c.poly([(-w, h), (w, h), (w * 0.94, -h), (-w * 0.94, -h)])
+    c.circle((0, 0.1), 0.2, on=False)  # 방구멍
+    c.line([(-w + 0.06, h - 0.06), (-0.16, 0.24)])  # 대각선 살 (구멍 밖까지만)
+    c.line([(w - 0.06, h - 0.06), (0.16, 0.24)])
+    c.line([(-w * 0.94 + 0.06, -h + 0.06), (-0.16, -0.04)])
+    c.line([(w * 0.94 - 0.06, -h + 0.06), (0.16, -0.04)])
+    c.line([(0, h - 0.06), (0, 0.32)])  # 가운데 세로 살
+    c.line([(-w + 0.06, 0.56), (w - 0.06, 0.56)])  # 머릿살
+    return c.result()
+
+
+def pouch():
+    # 복주머니 (Legendary, 설날): 둥근 주머니 + 잘록한 목 + 위로 펼친 주름 + 끈 매듭
+    c = Canvas()
+    c.ellipse((0, -0.3), 0.74, 0.58)
+    c.rect(-0.3, 0.1, 0.3, 0.46)
+    c.poly([(-0.3, 0.42), (0.3, 0.42), (0.56, 0.86), (-0.56, 0.86)])  # 펼친 윗자락
+    for k in range(5):  # 윗자락 끝 볼록 주름
+        x = -0.45 + k * 0.225
+        c.circle((x, 0.86), 0.12)
+    for s in (-1, 1):  # 매듭 끈 고리
+        c.ellipse((s * 0.36, 0.3), 0.16, 0.1, s * 20)
+    c.line([(-0.34, 0.3), (0.34, 0.3)])  # 끈
+    for x in (-0.22, 0.0, 0.22):
+        c.line([(x, 0.76), (x * 0.6, 0.48)])  # 윗자락 주름
+    c.loop_circle((0, -0.32), 0.2, 20)  # 福 자리 둥근 무늬
+    c.line([(-0.1, -0.32), (0.1, -0.32)])
+    c.line([(0, -0.22), (0, -0.42)])
+    return c.result()
+
+
+def hanok():
+    # 한옥 기와집 (Legendary): 끝이 들린 곡선 지붕 + 기둥 칸 + 기단. 기와·창살은 각인
+    c = Canvas()
+    roof = [(-1.0, 0.36), (-0.86, 0.24)]
+    for i in range(1, 12):  # 처마 아랫선: 가운데가 살짝 처짐
+        t = i / 12
+        x = -0.86 + 1.72 * t
+        roof.append((x, 0.24 - 0.06 * math.sin(math.pi * t)))
+    roof += [(0.86, 0.24), (1.0, 0.36), (0.9, 0.42)]
+    for i in range(1, 12):  # 지붕 윗선: 용마루 쪽으로 오목하게 오름
+        t = i / 12
+        x = 0.9 - 1.8 * t
+        roof.append((x, 0.42 + 0.3 * math.sin(math.pi * t) ** 0.6))
+    roof.append((-0.9, 0.42))
+    c.poly(roof)
+    c.rect(-0.36, 0.7, 0.36, 0.8)  # 용마루
+    c.rect(-0.74, -0.52, 0.74, 0.26)  # 몸채
+    c.rect(-0.9, -0.78, 0.9, -0.52)  # 기단
+    for x in (-0.74, -0.16, 0.16, 0.74):  # 기둥 (창 사이를 피해 양 끝과 문 옆, 창 아래로만)
+        c.line([(x * 0.94, -0.1), (x * 0.94, -0.5)])
+    for x0 in (-0.7, 0.2):  # 창 두 칸 + 창살
+        c.line([(x0, -0.06), (x0 + 0.5, -0.06), (x0 + 0.5, 0.16), (x0, 0.16)], True)
+        for k in range(1, 4):
+            xx = x0 + 0.5 * k / 4
+            c.line([(xx, -0.06), (xx, 0.16)])
+        c.line([(x0, 0.05), (x0 + 0.5, 0.05)])
+    c.line([(-0.12, -0.5), (-0.12, 0.08), (0.12, 0.08), (0.12, -0.5)])  # 문
+    for k in range(1, 6):  # 기와 골
+        x = -0.8 + 1.6 * k / 6
+        c.line([(x, 0.3), (x * 0.82, 0.62)])
+    c.line([(-0.9, -0.65), (0.9, -0.65)])  # 기단 돌 줄
+    return c.result(eps=1.2)
+
+
+def mugunghwa():
+    # 무궁화 (Mythic, 손으로만 D13): 둥근 꽃잎 5장 + 가운데 단심 + 꽃술, 꽃잎 결은 각인
+    c = Canvas()
+    for k in range(5):
+        a = math.radians(90 + k * 72)
+        cx, cy = math.cos(a) * 0.56, math.sin(a) * 0.56
+        c.ellipse((cx, cy), 0.42, 0.33, 90 + k * 72)
+    c.circle((0, 0), 0.32)
+    c.loop_circle((0, 0), 0.2, 20)  # 단심
+    c.line([(0, 0), (0.1, 0.42)])  # 꽃술
+    c.loop_circle((0.12, 0.48), 0.05, 10)
+    for k in range(5):  # 꽃잎 결 (가운데에서 바깥으로)
+        a = math.radians(90 + k * 72)
+        for d in (-14, 0, 14):
+            b = a + math.radians(d)
+            c.line([(math.cos(b) * 0.26, math.sin(b) * 0.26), (math.cos(b) * 0.7, math.sin(b) * 0.7)])
+    return c.result(eps=1.2)
+
+
 DESIGNS = {
     "Octopus": octopus, "Tiger": tiger, "Dinosaur": dinosaur, "Palace": palace,
     "Spider": spider, "Sierpinski": sierpinski, "Snowflake": snowflake, "Lotus": lotus,
+    # 새 도안 둘째 묶음 (묶음 1207). 맨 뒤에 붙여 기존 데이터는 그대로
+    "Key": key, "Snowman": snowman, "Kite": kite, "Pouch": pouch, "Hanok": hanok, "Mugunghwa": mugunghwa,
 }
 
 if __name__ == "__main__":
