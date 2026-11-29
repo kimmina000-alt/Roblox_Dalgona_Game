@@ -64,6 +64,30 @@ local function snapshot(player, data)
 		displayTier = G.displayTier(data),
 		shelfSlots = G.shelfSlots(data),
 		stock = G.storedCount(data), -- 보관함 (진열대 칸은 따로, D42)
+		-- 보관함 도안별 재고 (2026-11-29 UI 세션 요청: HUD 보관함 칸 → 도안별 재고 창). 진열 칸(sl) 것은 빼고, 들고 있는 것은 넣음.
+		-- { { s = 도안, plain = true|nil, bread = true|nil, n = 개수, g = { [등급] = 개수 }, pk = 포장된 개수 }, ... } 순서 없음
+		stockList = (function()
+			local list, by = {}, {}
+			for _, it in ipairs(data.stock) do
+				if type(it) == "table" and not it.sl and it.s then
+					local key = it.s .. "|" .. (it.plain and "p" or "") .. (it.bread and "b" or "")
+					local e = by[key]
+					if not e then
+						e = { s = it.s, plain = it.plain and true or nil, bread = it.bread and true or nil, n = 0, g = {}, pk = 0 }
+						by[key] = e
+						table.insert(list, e)
+					end
+					e.n += 1
+					if it.g then
+						e.g[it.g] = (e.g[it.g] or 0) + 1
+					end
+					if it.pk then
+						e.pk += 1
+					end
+				end
+			end
+			return list
+		end)(),
 		stockMax = G.stockMax(data),
 		plot = player:GetAttribute("PlotIndex"),
 		saving = Data.canSave(player),
