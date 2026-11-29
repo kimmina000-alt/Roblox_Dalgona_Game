@@ -1768,9 +1768,13 @@ function SalesService.orderSeat(index)
 	if st then
 		return st, true
 	end
+	-- 산 의자가 없으면 서서 기다림 (2026-11-30 사용자 "가게 안에 대기 의자 없게": 틀 의자 OrderChair는 빼고,
+	-- 자리 표시 OrderSeat의 바닥 자리에 섬. 예전엔 OrderSeat 위에 앉았는데 1211 배치 뒤 의자와 어긋나 공중에 앉았음)
 	local seat = plot.model:FindFirstChild("OrderSeat", true)
 	if seat and seat:IsA("BasePart") then
-		return CFrame.new(seat.Position + Vector3.new(0, seat.Size.Y / 2, 0)) * (seat.CFrame - seat.CFrame.Position), true
+		local floorY = plot.cframe.Y + 0.4
+		local rot = seat.CFrame - seat.CFrame.Position
+		return CFrame.new(seat.Position.X, floorY, seat.Position.Z) * rot, false
 	end
 	local cf = plot.cframe
 	local stand = shop.standLocal or Vector3.new(0, 0, -25)
