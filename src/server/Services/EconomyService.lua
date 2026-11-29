@@ -635,6 +635,10 @@ function EconomyService.onMade(player, shape, result)
 	if reward.shelved then
 		fire("placed", player, reward.shelved) -- 작업대 앞 진열에 바로 놓임 (첫 60초 안내 "진열" 단계도 넘어감, 만들기 단계 뒤에)
 	end
+	-- 어디로 갔는지 한 번 알림 (2026-11-30 묶음 1212 사용자 "알림 띄워": 진열 칸에 가면 HUD 재고가 안 늘어서 헷갈렸음). 첫 안내 중에는 안내 판이 말해 줌
+	if reward.stocked and (player:GetAttribute("Tutorial") or 0) == 0 then
+		EconomyService.notify(player, reward.shelved and "작업대 앞 진열 칸에 놓았어요" or "보관함에 넣었어요")
+	end
 	print(string.format("[Economy] %s made %s %s +%dEXP stock=%d", player.Name, shape.id, result.grade, reward.exp, #(Data.get(player) or { stock = {} }).stock))
 	return reward
 end
