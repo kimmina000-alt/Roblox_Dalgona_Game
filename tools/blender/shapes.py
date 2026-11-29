@@ -187,6 +187,128 @@ def sailboat():
 
 
 
+# ── 새 도안 첫 묶음 6종 (GDD 24장 D72, 2026-12-04: 외곽선 하나로 끝나는 "쉬움") ──
+# 뽑기 판정(PpopgiRules)은 가장 가까운 선 위 점을 쓰므로, 외곽선의 서로 먼 부분끼리 너무 가까우면(얇은 끝·잘록한 목)
+# 바늘이 반대쪽 선으로 넘어가 금이 갈 수 있다 → 가장 좁은 곳도 게임 크기 0.3 stud 이상 (tools/sim/ppopgi_sim.py로 확인).
+
+def _circle_hits(c1, r1, c2, r2):
+    """두 원의 교점 두 개 (c1에서 c2 방향 기준 왼쪽·오른쪽)."""
+    dx, dy = c2[0] - c1[0], c2[1] - c1[1]
+    d = math.hypot(dx, dy)
+    a = (r1 * r1 - r2 * r2 + d * d) / (2 * d)
+    h = math.sqrt(max(r1 * r1 - a * a, 0))
+    mx, my = c1[0] + a * dx / d, c1[1] + a * dy / d
+    return (mx - h * dy / d, my + h * dx / d), (mx + h * dy / d, my - h * dx / d)
+
+
+def moon():
+    # 초승달: 큰 원(가운데)에서 오른쪽 위로 옮긴 원을 뺀 모양. 끝은 살짝 둥글게 (뽑기 바늘이 넘어가지 않게)
+    c1, r1 = (0.0, 0.0), 0.92
+    c2, r2 = (0.52, 0.2), 0.7
+    p, q = _circle_hits(c1, r1, c2, r2)  # p = 위 끝, q = 아래 끝
+    a_p = math.atan2(p[1] - c1[1], p[0] - c1[0])
+    a_q = math.atan2(q[1] - c1[1], q[0] - c1[0])
+    if a_q < a_p:
+        a_q += 2 * math.pi
+    outer = _arc(c1[0], c1[1], r1, a_p, a_q, 56)  # 위 끝 → 왼쪽 → 아래 끝 (바깥 큰 호)
+    b_q = math.atan2(q[1] - c2[1], q[0] - c2[0])
+    b_p = math.atan2(p[1] - c2[1], p[0] - c2[0])
+    if b_p > b_q:
+        b_p -= 2 * math.pi
+    inner = _arc(c2[0], c2[1], r2, b_q, b_p, 40)  # 아래 끝 → 작은 원의 왼쪽(큰 원 안) → 위 끝 (시계 방향)
+    pts = outer + inner[1:-1]
+    return _chaikin(_dedupe(pts), it=2)
+
+
+def drop():
+    # 물방울: 위가 뾰족, 아래가 둥긂
+    pts = []
+    n = 96
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        x = 0.78 * math.sin(t) * abs(math.sin(t / 2)) ** 1.15
+        y = 0.95 * math.cos(t) - 0.1 * (1 - math.cos(t)) * 0.5
+        pts.append((x, y))
+    return pts
+
+
+def _union_polar(circles, inside_extra=None, n=180, rmax=1.6):
+    """원 여러 개(와 추가 영역)를 합친 모양의 외곽선: 가운데에서 바깥으로 쏜 선이 마지막으로 나가는 자리 (별 모양 영역만)."""
+    def inside(x, y):
+        for (cx, cy, r) in circles:
+            if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                return True
+        return inside_extra(x, y) if inside_extra else False
+
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        c, s = math.cos(a), math.sin(a)
+        r = rmax
+        while r > 0 and not inside(c * r, s * r):
+            r -= 0.01
+        lo, hi = r, r + 0.01  # 이분 탐색으로 다듬기
+        for _ in range(12):
+            mid = (lo + hi) / 2
+            if inside(c * mid, s * mid):
+                lo = mid
+            else:
+                hi = mid
+        pts.append((c * lo, s * lo))
+    return pts
+
+
+def cloud():
+    # 구름: 위쪽 볼록볼록 4개 + 납작한 바닥 (둥근 모서리)
+    bumps = [(-0.6, -0.08, 0.34), (-0.22, 0.24, 0.44), (0.28, 0.28, 0.42), (0.64, -0.04, 0.33)]
+
+    def base(x, y):
+        # 바닥 직사각형 (y -0.4 ~ 0), 양 끝은 반원으로 둥글게
+        if -0.4 <= y <= 0.0 and -0.62 <= x <= 0.62:
+            return True
+        for cx in (-0.62, 0.62):
+            if (x - cx) ** 2 + (y + 0.2) ** 2 <= 0.2 ** 2:
+                return True
+        return False
+
+    return _chaikin(_union_polar(bumps, base, n=120), it=1)
+
+
+def mushroom():
+    # 버섯: 둥근 갓 + 잘록한 기둥 (좌우 대칭)
+    right = [(0.0, -0.9)]
+    right += _bezier((0.24, -0.9), (0.34, -0.88), (0.34, -0.62), (0.25, -0.4), 10)  # 기둥 아래 둥근 발
+    right += _bezier((0.25, -0.4), (0.24, -0.26), (0.25, -0.16), (0.32, -0.1), 6)  # 잘록한 목 → 갓 밑
+    right += _bezier((0.3, -0.1), (0.55, -0.12), (0.78, -0.12), (0.88, -0.02), 8)  # 갓 밑면
+    right += _bezier((0.88, -0.02), (1.0, 0.1), (0.92, 0.45), (0.7, 0.66), 10)  # 갓 가장자리
+    right += _bezier((0.7, 0.66), (0.5, 0.86), (0.25, 0.92), (0.0, 0.92), 10)  # 갓 위
+    return _chaikin(_dedupe(_mirror(_dedupe(right))), it=2)  # 갓 밑·목 꺾이는 곳을 둥글게
+
+
+def cat():
+    # 고양이 얼굴: 둥근 얼굴 + 뾰족한 귀 두 개 (좌우 대칭). 귀 끝은 0.04만 둥글게
+    right = [(0.0, -0.72)]
+    right += _bezier((0.0, -0.72), (0.5, -0.72), (0.9, -0.45), (0.9, -0.02), 14)  # 턱 → 볼
+    right += _bezier((0.9, -0.02), (0.9, 0.22), (0.84, 0.38), (0.76, 0.48), 8)  # 볼 → 귀 바깥 아래
+    right += [(0.8, 0.7), (0.8, 0.9), (0.74, 0.94)]  # 귀 바깥 → 귀 끝
+    right += [(0.62, 0.84), (0.38, 0.64)]  # 귀 안쪽 → 정수리
+    right += _bezier((0.38, 0.64), (0.26, 0.68), (0.12, 0.7), (0.0, 0.7), 6)
+    return _dedupe(_mirror(_dedupe(right)))
+
+
+def tree():
+    # 크리스마스 트리: 3단 + 줄기 + 꼭대기 (좌우 대칭)
+    right = [
+        (0.0, -0.95), (0.16, -0.95), (0.16, -0.66),  # 줄기
+        (0.84, -0.66), (0.38, -0.18),  # 1단
+        (0.66, -0.18), (0.26, 0.3),  # 2단
+        (0.48, 0.3), (0.0, 0.95),  # 3단 → 꼭대기
+    ]
+    # 모서리를 살짝 둥글게 (뽑기 바늘이 뾰족한 모서리에서 선을 덜 벗어나게), 꼭대기·줄기 밑은 그대로
+    pts = _dedupe(_mirror(right))
+    return _chaikin(pts, sharp=(0, len(pts) // 2), it=1)
+
+
 # 안쪽 선이 있는 도안(문어·호랑이·공룡·궁전·Master 4종)은 design_shapes.py가 OpenCV로 그려 shape_data.json에 저장한다.
 # outline = 바깥 외곽선, holes = 같이 뚫어야 하는 안쪽 구멍, lines = 각인만 되는 장식선.
 import json as _json
@@ -225,6 +347,13 @@ SHAPES = [
     ("Sierpinski", "삼각형 속 삼각형", "Master", _data("Sierpinski")),
     ("Snowflake", "눈꽃", "Master", _data("Snowflake")),
     ("Lotus", "연꽃 문양", "Master", _data("Lotus")),
+    # 새 도안 첫 묶음 (GDD 24장 D72, 2026-12-04). 맨 뒤에 붙여 기존 도안 순서는 그대로 (도감·목록은 등급 → 이 순서)
+    ("Moon", "초승달", "Common", moon),
+    ("Drop", "물방울", "Common", drop),
+    ("Cloud", "구름", "Uncommon", cloud),
+    ("Mushroom", "버섯", "Uncommon", mushroom),
+    ("Cat", "고양이 얼굴", "Rare", cat),
+    ("Tree", "크리스마스 트리", "Rare", tree),
 ]
 
 

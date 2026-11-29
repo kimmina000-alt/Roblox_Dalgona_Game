@@ -24,7 +24,14 @@ local PRICE = {
 	Sword = 80, Sailboat = 95,
 	Palace = 160, Tiger = 180, Dinosaur = 220, Octopus = 250, -- 문어: 공룡 다음 Mythic (D51, 2026-11-24)
 	Spider = 300, Sierpinski = 340, Snowflake = 380, Lotus = 420,
+	-- 새 도안 첫 묶음 (GDD 24장 D72, 2026-12-04): 같은 등급 안 기존 도안 사이 값. 해금은 등급대로 (G.UnlockLevel: Common 1 · Uncommon 3 · Rare 6)
+	Moon = 12, Drop = 14,
+	Cloud = 20, Mushroom = 26,
+	Cat = 38, Tree = 44,
 }
+-- 계절 도안 (D72): 늘 열려 있고, 그 계절에 일일 목표·주문 손님이 더 자주 고름 (서버가 Catalog.inSeason으로 봄)
+local SEASON = { Tree = "winter" }
+local SEASON_MONTHS = { winter = { [12] = true, [1] = true, [2] = true } }
 local GRADE_OVERRIDE = { Bone = "Common", Octopus = "Mythic" } -- 뼈다귀 = 사용자 추가 도안, 문어 = Legendary → Mythic (D51)
 -- 같은 등급 안 순서: CutterShapes 순서 대신 이 도안 바로 뒤 (D51: 문어는 공룡 다음)
 local ORDER_AFTER = { Octopus = "Dinosaur" }
@@ -46,6 +53,7 @@ for order, s in ipairs(CutterShapes) do
 		grade = grade,
 		gradeIndex = gradeIndex[grade] or 1,
 		price = PRICE[s.id] or 20,
+		season = SEASON[s.id],
 		data = s,
 		order = order,
 	}
@@ -67,6 +75,17 @@ end)
 
 function Catalog.get(id)
 	return Catalog.byId[id]
+end
+
+-- 지금이 그 도안의 계절인가 (계절 도안이 아니면 false). month 없으면 지금 달 (UTC)
+function Catalog.inSeason(id, month)
+	local e = Catalog.byId[id]
+	local months = e and e.season and SEASON_MONTHS[e.season]
+	if not months then
+		return false
+	end
+	month = month or os.date("!*t").month
+	return months[month] == true
 end
 
 -- 보관함·진열 아이템 이름 (달고나빵·민짜는 도안 이름 대신)
