@@ -539,6 +539,22 @@ end
 
 ---------------------------------------------------------------- 동작
 
+-- 공장 도안 되돌리기 (묶음 1208 사용자 결정): [이 주문 만들기] 때 원래 공장 도안을 v.prevShape에, 주문 때문에 바꾼 도안을
+-- v.setShape에 남김. 주문을 멈추거나 출고하면 원래 도안으로 돌림. 그 사이 플레이어가 공장 도안을 직접 바꿨으면
+-- (지금 도안 ~= setShape) 그 선택을 존중해 되돌리지 않음
+local function restoreFactoryShape(d, v)
+	local prev, set = v.prevShape, v.setShape
+	v.prevShape, v.setShape = nil, nil
+	if not (Factory and prev and set and d.factory) then
+		return nil
+	end
+	if d.factory.shape ~= set or prev == set then
+		return nil
+	end
+	local ok = Factory.set(d, { shape = prev })
+	return ok and prev or nil
+end
+
 local function actionPick(player, d, k)
 	if not unlocked(d) then
 		return { ok = false, reason = string.format("공장(Lv%d)을 사면 대량 납품이 열려요", D.level) }
@@ -547,7 +563,9 @@ local function actionPick(player, d, k)
 	k = slotOf(v, k) or -1
 	if k == 0 then
 		v.active = 0
-		return { ok = true, msg = "납품 주문 채우기를 멈췄어요 (공장 것은 다시 보관함으로)" }
+		local back = restoreFactoryShape(d, v)
+		local e = back and ShapeCatalog.get(back)
+		return { ok = true, msg = "납품 주문 채우기를 멈췄어요 (공장 것은 다시 보관함으로)" .. (e and (" · 공장 도안 → " .. e.name) or "") }
 	end
 	local o = v.orders[k]
 	if type(o) ~= "table" then
@@ -559,7 +577,13 @@ local function actionPick(player, d, k)
 	v.active = k
 	local msg = "공장이 이 주문을 채워요"
 	if Factory then
+		-- 원래 도안은 처음 주문을 고를 때만 남김 (주문을 바로 다른 주문으로 바꿔도 처음 도안으로 돌아가게)
+		local cur = d.factory and d.factory.shape
+		if not (v.prevShape and v.setShape and cur == v.setShape) then
+			v.prevShape = cur
+		end
 		local okS, why = Factory.set(d, { shape = factoryShapeFor(d, o) })
+		v.setShape = okS and d.factory.shape or nil
 		if okS then
 			local e = ShapeCatalog.get(d.factory.shape)
 			msg = string.format("공장 도안 → %s · %s 이상%s", e and e.name or d.factory.shape, o.q, o.pk and " · 포장(⑤ 포장 알바나 내가 직접)" or "")
@@ -621,6 +645,7 @@ local function actionShip(player, d, k)
 	v.nextAt[k] = os.time() + D.refillSeconds
 	if v.active == k then
 		v.active = 0
+		restoreFactoryShape(d, v)
 	end
 	v.shipped += 1
 	return { ok = true, coins = coins, exp = D.completeExp, boxes = math.ceil(o.n / D.boxSize), shape = o.s[1], ups = ups }
@@ -692,6 +717,9 @@ function DeliveryService.action(player, what, a)
 			Economy.announceLevels(player, res.ups or {})
 			res.ups = nil
 			signalShip(player, res)
+			if Factory and Factory.changed then
+				Factory.changed(player) -- 공장 도안을 원래대로 돌렸을 수 있음
+			end
 			Economy.notify(player, string.format("납품 완료! 상자 %d개 출고 +%d코인 · EXP +%d", res.boxes, res.coins, res.exp))
 		elseif what == "pick" and Factory then
 			Factory.changed(player)

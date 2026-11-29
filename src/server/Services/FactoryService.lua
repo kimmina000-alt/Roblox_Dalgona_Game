@@ -674,9 +674,10 @@ local function beginJob(dd, k)
 			pending += job.n
 		end
 	end
-	-- 납품 상자로 갈 수 있는 수만큼은 보관함 자리가 없어도 됨 (D47, DeliveryService.room)
-	local boxRoom = FactoryService.deliveryRoom and FactoryService.deliveryRoom(dd, shape.id) or 0
-	if pending + f.qty > G.storageRoom(dd) + boxRoom then -- 공장 것은 보관함으로 (포장 알바가 들고 가서 진열, 2026-11-24)
+	-- 납품 상자 자리는 세지 않음 (묶음 1208 사용자 결정 "자리 없으면 공장 멈춤"): 납품 기준(품질·포장)에 못 미친 것은
+	-- 보관함으로 가서, 예전처럼 상자 자리를 세면 보관함이 한도를 넘었음. 보관함이 차면 공장이 멈추고 납품도 같이 멈춤.
+	-- 이미 넘친 저장은 그대로 두고, 자리가 생길 때까지 새 판만 안 돎
+	if pending + f.qty > G.storageRoom(dd) then -- 공장 것은 보관함으로 (포장 알바가 들고 가서 진열, 2026-11-24)
 		return "보관함 가득"
 	end
 	local _, baseCoins = jobCost(dd, shape, f.qty, {})
@@ -1037,6 +1038,9 @@ local function step(player, dt)
 	end
 	status[player] = why or (f.on and "work" or "off")
 	publish(player, Data.get(player))
+	if status[player] == "보관함 가득" and before ~= "보관함 가득" then
+		Economy.notify(player, "보관함이 꽉 차서 공장이 멈췄어요 · 달고나를 팔거나 진열하면 다시 돌아요")
+	end
 	if before ~= status[player] then
 		Economy.push(player)
 	end
