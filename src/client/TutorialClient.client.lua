@@ -13,6 +13,12 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local G = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
 local T = G.Tutorial
+-- 안내 글은 스토리 세션 StoryText.Tutorial (2026-12-03 사용자 결정: 할아버지 말투 "~단다" 빼고 "~해 보세요" 안내 말투).
+-- 단계 순서·대상은 GrowthConfig.Tutorial 그대로, 글만 같은 key로 StoryText에서 (없으면 GrowthConfig 글)
+local StoryOk, Story = pcall(function()
+	return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StoryText", 5))
+end)
+local STORY = StoryOk and type(Story) == "table" and Story.Tutorial or nil
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local remote = Remotes:WaitForChild("Tutorial")
 
@@ -277,8 +283,13 @@ local function stepText(n)
 	if not st then
 		return ""
 	end
+	local s2 = STORY and STORY.steps and st.key and STORY.steps[st.key]
+	if s2 then
+		return (touch and s2.touchText) or s2.text or st.text
+	end
 	return (touch and st.touchText) or st.text
 end
+local DONE_TEXT = (STORY and STORY.doneText) or T.doneText
 
 local function show(n)
 	current = n
@@ -336,11 +347,11 @@ local function goodbye()
 	highlight.Enabled = false
 	arrow.Enabled = false
 	uiArrow.Visible = false
-	body.Text = T.doneText
+	body.Text = DONE_TEXT
 	count.Text = ""
 	skip.Visible = false
 	if npcBubble then
-		npcBubble.Text = T.doneText
+		npcBubble.Text = DONE_TEXT
 	end
 	task.delay(4, function()
 		if current == 0 then
