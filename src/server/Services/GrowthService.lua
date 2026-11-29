@@ -478,7 +478,10 @@ local function stoveFoot(plot, k)
 		-- 가게 기준(로컬 -Z = 앞·손님 쪽)으로 계산 (2026-11-23 마주 보는 두 줄: 북쪽 줄은 월드 방향이 반대)
 		local lb = plot.cframe:PointToObjectSpace(brazier:GetPivot().Position)
 		local lt = plot.cframe:PointToObjectSpace(top.Position)
-		local z = lt.Z + top.Size.Z / 2 + G.Plots.minimeBehind
+		-- 2026-11-30 (묶음 1212): 화로가 건물 쪽에 있어도(작업대 안 돌림) 화로 뒤로 — 상판 끝과 화로 끝 중 더 뒤에서 minimeBehind
+		local bcf, bsz = brazier:GetBoundingBox()
+		local brazierBack = plot.cframe:PointToObjectSpace(bcf.Position).Z + math.max(bsz.X, bsz.Z) / 2
+		local z = math.max(lt.Z + top.Size.Z / 2, brazierBack) + G.Plots.minimeBehind
 		local x = lb.X - (k - 2) * G.Plots.minimeGap
 		return plot.cframe * CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x, y, z - 1))
 	end
