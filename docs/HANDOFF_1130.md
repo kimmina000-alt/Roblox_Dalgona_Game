@@ -9,14 +9,13 @@
 
 | 구분 | 상태 |
 |---|---|
-| main | `e7e0292` (편집 화면 미리 보기 + 벽 가구 이동까지 머지됨) |
-| 머지 안 된 브랜치 | `feat/npc-quality-1128`, `feat/edit-sync-1128`, `feat/batch-1130` (모두 원격에 push 됨) |
+| main | `bbb3d72` — 2026-11-30 세 브랜치(`feat/npc-quality-1128`, `feat/edit-sync-1128`, `feat/batch-1130`)를 `test/batch-1130b`에서 합쳐 머지함 |
+| 머지 안 된 브랜치 | 없음 |
 | Studio 장소 | "Vantablack_Dev의 장소: 11172026_1" (placeId 122010099115917), **저장 버전 263** |
-| Studio ↔ git | Studio 스크립트 = **main + 위 세 브랜치를 합친 것**. 12개 파일 체크섬 일치 확인 (3장 표) |
-| 세 브랜치 충돌 | 서로 같은 파일을 건드리지 않음 → 그대로 합치면 충돌 없음 |
+| Studio ↔ git | **Studio = main** (스크립트 112개 전체 combined 체크섬 1383484866 일치, 머지 직후 확인) |
 | 사용자 결정 대기 | 없음. 사라진 가구 배치는 사용자 "그대로 둬" (6장) |
 
-**다음 사람이 가장 먼저 할 일**: 사용자 승인 뒤 세 브랜치를 main에 머지 (머지 규칙은 memory `merge-policy` · `batch-workflow-rule`: 묶음 끝에 한 번, 최상위 세션만). 머지하면 main = Studio가 된다.
+**다음 사람이 가장 먼저 할 일**: 5장 남은 일 (유리병 3D 가져오기 → 가구 상점 확인 → D47).
 
 ---
 
@@ -201,7 +200,7 @@
 
 ## 5. 남은 일 (우선순위 순)
 
-1. **세 브랜치 머지** (사용자 승인 후): `feat/npc-quality-1128`, `feat/edit-sync-1128`, `feat/batch-1130` → main. 파일이 안 겹쳐 충돌 없음. 머지 후 Studio = main.
+1. ~~세 브랜치 머지~~ — 2026-11-30 완료 (main `bbb3d72`, Studio = main).
 2. **유리병 3D 가져오기**: `레퍼런스/bottle/dalgona_bottle.glb` (5개 묶음에서 1개만 떼어 냄, 0.94 × 1.46). 사용자가 가져오면 → 모델 이름 `bottle`로 `ServerStorage.Assets.Furniture`에 넣고 기준점 바닥 가운데·`PrimaryPart` 없음·유리 재질. 그 전까지 코드가 임시 유리병(Part)을 씀(`partBottle`).
 3. **가구 상점 확인**: 가격·최대 개수 사용자 확인, 실제 노점 계정에서 파라솔/천막, 폰에서 가구 끌기·미니 카운터 누르기, 2인에서 산 가구 보이는지.
 4. 사용자가 시킨 순서의 다음 항목 ("2부터 순서대로"):
