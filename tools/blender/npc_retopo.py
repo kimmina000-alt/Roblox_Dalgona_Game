@@ -35,7 +35,8 @@ PARTS = ("Head", "Body", "ArmL", "ArmR", "LegL", "LegR")
 CHARS = [
     dict(id="Ppogeuli", label="뽀글이", new="강아지.glb", new_name="Ppogeuli", old="rig/dalgona_customers_npc.glb", old_name="Ppogeuli"),
     dict(id="Kkuldanji", label="꿀단지", new="곰.glb", new_name="Gomdol", old="gomdol/dalgona_gomdol.glb", old_name="Gomdol"),
-    # 다람쥐: 새 파일에 왼다리만 있음 → 오른다리는 새 왼다리를 거울로 (예전 두 다리도 거울 모양이었음)
+    # 다람쥐: 처음 파일엔 왼다리만 있어 거울로 채웠는데, 사용자가 다시 내보낸 파일(2026-11-29)엔 몸·팔·두 다리가 다 있음.
+    #   mirror는 그 다리가 새 파일에 없을 때만 씀 (src 정할 때 확인)
     dict(id="Dotori", label="도토리", new="다람쥐.glb", new_name="Dotori", old="rig/dalgona_customers_npc.glb", old_name="Dotori", mirror={"LegR": "LegL"}),
 ]
 
@@ -115,7 +116,7 @@ def build(cfg):
     for p in PARTS:
         src[p] = ("new", new[p]) if p in new else ("old", old[p])
     for p, q in cfg.get("mirror", {}).items():
-        if q in new:
+        if q in new and p not in new:
             src[p] = ("mirror", new[q])
     print(f"[npc] {cid} 조각: " + ", ".join(f"{p}={s[0]}" for p, s in src.items()))
     # 그대로 둘 조각 = UV·그림이 이미 있는 것 (대개 머리, 예전 조각). 다시 구우면 얼굴·안경이 깨져서 손대지 않음.
