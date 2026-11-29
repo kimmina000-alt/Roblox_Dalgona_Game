@@ -1,5 +1,6 @@
 # 사용자 가구 3개 색칠 (2026-11-29): 모양은 사용자 것 그대로. 사용자 "모두 나무 재질로 통일, 테이블보만 깅엄으로 플레이어가 종류별로 선택"
-#   → 가구는 나무 세 가지 톤만 (Studio Material = Wood), 테이블보는 따로 텍스처(깅엄 한 장, 0~1 전체)라 코드가 TextureID만 바꿔 종류를 고름.
+#   → 이어서 "현재 들어가 있는 나무 재질로 통일": 가구 3개는 Studio의 지금 Wood 재질(196,140,90)로 맞춤 → glb에는 천(table3_Cloth)만 내보냄.
+#     테이블보는 따로 텍스처(깅엄 한 장, 0~1 전체)라 코드가 TextureID만 바꿔 종류를 고름. 원본 천 윗면이 뒤집혀 있어 법선도 바로잡음.
 #   원본 = 레퍼런스/store 1128.glb (Studio ServerStorage.Assets.Furniture의 출처)
 #     stool       = Cylinder   (둥근 의자)          → 방석 밝은 나무, 다리 짙은 나무
 #     miniCounter = Cube.057   (손 작업대 앞 긴 진열장) → 윗판·앞 들어간 판 밝은 나무, 몸통 짙은 나무
@@ -137,7 +138,33 @@ bm.transform(o.matrix_world)
 bm.normal_update()
 lo = Vector([min(v.co[i] for v in bm.verts) for i in range(3)])
 hi = Vector([max(v.co[i] for v in bm.verts) for i in range(3)])
+# 원본 천 윗면(z 1.65)이 탁자 윗면(1.70)보다 낮아 가운데가 나무 속에 묻힘 → 윗면 점들을 탁자 위 +0.03으로 올림
+ttop = max(v.co.z for v in bpy.data.objects["table3"].data.vertices)
+lift = 0
+for v in bm.verts:
+    if v.co.z > hi.z - 0.08:
+        v.co.z = ttop + 0.03
+        lift += 1
+print(f"[paint] 천 윗면 점 {lift}개를 z {ttop + 0.03:.2f}로 올림")
+hi = Vector([max(v.co[i] for v in bm.verts) for i in range(3)])
 span = max(hi.x - lo.x, hi.y - lo.y)
+# 원본 천은 윗면이 아래를 보고 있어(Roblox에서 위에서 안 보임) → 윗면은 위로, 옆 드리움은 탁자 가운데 반대쪽으로 법선을 맞춤
+ctr = (lo + hi) / 2
+flip = []
+for f in bm.faces:
+    n = f.normal
+    c = f.calc_center_median()
+    if abs(n.z) > 0.5:
+        if n.z < 0:
+            flip.append(f)
+    else:
+        out = Vector((c.x - ctr.x, c.y - ctr.y, 0))
+        if out.length > 1e-6 and n.dot(out) < 0:
+            flip.append(f)
+if flip:
+    bmesh.ops.reverse_faces(bm, faces=flip)
+bm.normal_update()
+print(f"[paint] 천 면 뒤집음 {len(flip)}/{len(bm.faces)}")
 uvl = bm.loops.layers.uv.verify()
 for f in bm.faces:
     n = f.normal
@@ -172,7 +199,7 @@ for ob in list(bpy.data.objects):
     if ob not in new:
         bpy.data.objects.remove(ob, do_unlink=True)
 for ob in new:
-    ob.select_set(True)
+    ob.select_set(ob.name == "table3_Cloth")   # 내보내기 = 천만 (가구 나무는 Studio 지금 Wood 재질 그대로, 사용자 11-29)
     vs = [v.co for v in ob.data.vertices]
     c = Vector([(min(v[i] for v in vs) + max(v[i] for v in vs)) / 2 for i in range(3)])
     s = Vector([max(v[i] for v in vs) - min(v[i] for v in vs) for i in range(3)])
