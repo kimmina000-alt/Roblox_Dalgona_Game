@@ -104,11 +104,15 @@ function IceCream.play(opts)
 		ball.Color = flavor
 	end
 	local ballBase = ball:IsA("BasePart") and ball.Size or Vector3.one
-	local headOff = scoop:IsA("BasePart") and (tonumber(scoop:GetAttribute("HeadOffset")) or SCOOP_HEAD) or 0
+	-- 주걱 부품 하나: 피벗이 머리 가운데로 맞춰져 있으면(PivotOffset, 3D 세션 최종) 그대로 PivotTo, 아니면 가운데에서 +X 0.7이 머리
+	local pivoted = scoop:IsA("BasePart") and scoop.PivotOffset.Position.Magnitude > 0.01
+	local headOff = (scoop:IsA("BasePart") and not pivoted) and (tonumber(scoop:GetAttribute("HeadOffset")) or SCOOP_HEAD) or 0
 	local function setScoop(pos, k)
 		-- 3D 주걱(부품 하나)은 머리가 가운데에서 +X로 떨어져 있음 → 머리가 손가락 자리에 오게
 		if scoop:IsA("Model") then
 			scoop:PivotTo(CFrame.new(pos.X, 0.2, pos.Z))
+		elseif pivoted then
+			scoop:PivotTo(CFrame.new(pos.X, 0.3, pos.Z))
 		else
 			scoop.CFrame = CFrame.new(pos.X - headOff, 0.3, pos.Z)
 		end

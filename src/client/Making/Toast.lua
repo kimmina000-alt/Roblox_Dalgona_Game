@@ -6,7 +6,8 @@
 --   서버 DessertService (feat/dessert-menu-1209): finish { t = level } → gold 안이면 잘함 (×1.2), burn을 넘기면 탄 토스트(그래도 팔림)
 --   안 누르면 burn초에 저절로 튀어 오름 (탐). gold가 없으면 target ± GOOD_TOL, burn = target + BURN_AFTER
 -- 3D: ReplicatedStorage.Assets.Dessert (3D 세션, MeshPart): Toaster 2.7 × 1.8 × 1.7 (원점 바닥, 윗면 빵 구멍 2개 z ±0.3, 앞 -Z),
---   Toast_Crumb + Toast_Crust (세운 식빵 속·테두리 1.73 × 1.90 × 0.22, 같은 자리 — Crumb 텍스처를 지우고 색으로 굽기), Butter. 없으면 Part.
+--   ToastBread (Model: ToastBread_Crumb 속 — 텍스처 지우고 색으로 굽기 + ToastBread_Crust 테두리, 1.73 × 1.90 × 0.22, 피벗 = 아래 가운데),
+--   ButterPat (또는 Butter). 예전 이름 Toast_Crumb·Toast_Crust MeshPart도 받음. 없으면 Part.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -94,8 +95,14 @@ function Toast.play(opts)
 	end
 	-- 식빵 (반쯤 들어간 자리 ~ 튀어 오른 자리). 원점 = 아래 가운데
 	local bread, crustPart
+	-- 3D 식빵 Model ToastBread (ToastBread_Crumb + ToastBread_Crust, 피벗 = 아래 가운데, 3D 세션 최종)
+	local model = DessertUi.asset("ToastBread")
+	if model and model:IsA("Model") then
+		bread = DessertUi.clone("ToastBread", world, CFrame.new(0, 3.2, SLOT_Z))
+	end
+	-- (예전 이름) 따로 있는 MeshPart Toast_Crumb + Toast_Crust
 	local crumbSrc, crustSrc = DessertUi.asset("Toast_Crumb"), DessertUi.asset("Toast_Crust")
-	if crumbSrc and crumbSrc:IsA("BasePart") then
+	if not bread and crumbSrc and crumbSrc:IsA("BasePart") then
 		-- 3D 식빵: 속(Crumb, 텍스처 지우고 색으로 굽기) + 테두리(Crust, 그대로). 둘 다 가운데 기준 → 아래 가운데를 원점으로 묶음
 		local m = Instance.new("Model")
 		m.Name = "ToastBread"
@@ -125,10 +132,13 @@ function Toast.play(opts)
 		m:PivotTo(CFrame.new(0, 3.2, SLOT_Z))
 		bread = m
 	end
-	-- 색을 바꿀 부품: 이름에 Crust가 없는 부품 모두 (3D = Toast_Crumb, 임시 = Face)
+	-- 색을 바꿀 부품: 이름에 Crust가 없는 부품 모두 (3D = ToastBread_Crumb, 임시 = Face). 메시 흰 칸 텍스처는 지워야 색이 보임
 	local faces = {}
 	for _, d in ipairs(bread:IsA("Model") and bread:GetDescendants() or { bread }) do
 		if d:IsA("BasePart") and not d.Name:find("Crust") then
+			if d:IsA("MeshPart") then
+				d.TextureID = ""
+			end
 			table.insert(faces, d)
 		end
 	end
