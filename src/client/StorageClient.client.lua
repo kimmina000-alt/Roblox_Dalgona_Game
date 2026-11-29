@@ -45,8 +45,23 @@ local function setMsg(text, good)
 		s.Color = good and C.good or C.bad
 	end
 end
-local grid = new("Frame", { Name = "Grid", Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 1, -82), BackgroundTransparency = 1, ZIndex = 12, Parent = body }, {
-	new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 1, -4), CellPadding = UDim2.fromOffset(10, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+-- 묶음 1209: 재료가 늘어(서랍장 7개) 한 화면에 5칸까지, 넘치면 옆으로 밀어 봄
+local GRID_VIEW = 5
+local grid = new("ScrollingFrame", {
+	Name = "Grid",
+	Position = UDim2.fromOffset(10, 10),
+	Size = UDim2.new(1, -20, 1, -82),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollingDirection = Enum.ScrollingDirection.X,
+	ScrollBarThickness = 8,
+	ScrollBarImageColor3 = C.cream,
+	AutomaticCanvasSize = Enum.AutomaticSize.X,
+	CanvasSize = UDim2.new(),
+	ZIndex = 12,
+	Parent = body,
+}, {
+	new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 1, -4), CellPadding = UDim2.fromOffset(10, 10), FillDirection = Enum.FillDirection.Vertical, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 
 -- 냉장고·서랍장 업그레이드 (D57, 2026-11-26): 아래 줄 = 다음 단계 이름·한도 + [업그레이드 · 값]
@@ -124,12 +139,15 @@ local function build(group)
 		end
 	end
 	haveText, buyButtons = {}, {}
-	-- 칸 너비 = 재료 수에 맞춤 (서랍장 5개: 포장지·나무젓가락·빵끈·연탄·커피, 묶음 1204)
+	-- 칸 너비 = 재료 수에 맞춤 (4~5칸이면 꽉 차게, 6칸 넘으면 5칸 너비로 두고 옆으로 밀기, 묶음 1209)
 	local layout = grid:FindFirstChildOfClass("UIGridLayout")
 	if layout then
-		local n = math.max(4, #group.ids)
-		layout.CellSize = UDim2.new(1 / n, -8, 1, -4)
+		local n = math.clamp(#group.ids, 4, GRID_VIEW)
+		local over = #group.ids > GRID_VIEW
+		layout.CellSize = UDim2.new(1 / n, -8, 1, over and -12 or -4)
+		layout.HorizontalAlignment = over and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Center
 	end
+	grid.CanvasPosition = Vector2.zero
 	for i, id in ipairs(group.ids) do
 		local ing = ING[id]
 		if ing then

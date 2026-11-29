@@ -61,7 +61,7 @@ local ingBar = new("Frame", {
 	UI.corner(16),
 	UI.stroke(C.woodDark, 2),
 	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }),
-	-- 재료가 8개(묶음 1204: 우유·커피)라 한 줄 4칸씩 접음
+	-- 재료가 8개(묶음 1204: 우유·커피)라 한 줄 4칸씩 접음. 묶음 1209: 디저트 재료는 그 메뉴가 열리는 레벨부터 (아래 dessertLevel)
 	new("UIGridLayout", { CellSize = UDim2.fromOffset(78, 28), CellPadding = UDim2.fromOffset(4, 2), FillDirectionMaxCells = 4, SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local ingText = {}
@@ -90,6 +90,13 @@ for i, ing in ipairs(G.Ingredients) do
 		Parent = cell,
 	})
 	new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11, Parent = ingText[ing.id] })
+end
+-- 디저트 재료 칸은 그 재료를 쓰는 메뉴의 레벨(가장 낮은 것)부터 보임, 갖고 있으면 언제나 보임 (묶음 1209: 재료 12개)
+local dessertLevel = {}
+for _, m in pairs(G.Desserts and G.Desserts.menu or {}) do
+	for id in pairs(m.use or {}) do
+		dessertLevel[id] = math.min(dessertLevel[id] or math.huge, m.level or 1)
+	end
 end
 local saveWarn = label({ Name = "SaveWarn", Position = UDim2.fromOffset(10, 212), Size = UDim2.fromOffset(300, 20), TextSize = 14, TextColor3 = C.white, Outline = C.bad, Text = "⚠ 저장 안 됨 (DataStore 꺼짐)", Visible = false, Parent = panel })
 
@@ -392,8 +399,14 @@ local function apply(s)
 		expText.Text = "MAX"
 		expFill.Size = UDim2.fromScale(1, 1)
 	end
+	local shownIng = 0
 	for _, ing in ipairs(G.Ingredients) do
 		local n = s.ingredients and s.ingredients[ing.id] or 0
+		local cell = ingText[ing.id].Parent
+		cell.Visible = n > 0 or (s.level or 1) >= (dessertLevel[ing.id] or 0)
+		if cell.Visible then
+			shownIng += 1
+		end
 		ingText[ing.id].Text = ingPrefix(ing) .. n
 		ingText[ing.id].TextColor3 = n > 0 and C.white or Color3.fromRGB(255, 120, 110)
 		-- 보관 한도 안내 (D57): 냉장고·서랍장이 꽉 차면 "보관 한도 · 냉장고를 키워요"
@@ -404,6 +417,7 @@ local function apply(s)
 		haveText[ing.id].TextColor3 = full and C.bad or (n > 0 and C.soft or C.bad)
 	end
 	stockText.Text = string.format("%d/%d", s.stock or 0, s.stockMax or G.StockMax)
+	saveWarn.Position = UDim2.fromOffset(10, 142 + math.ceil(shownIng / 4) * 30 + 12) -- 재료 줄 바로 아래
 	plotText.Text = s.plot and string.format("%d번 달고나 가게", s.plot) or "달고나 가게"
 	saveWarn.Visible = s.saving == false
 	phoneSlot.Visible = (s.level or 0) >= PHONE_LEVEL
