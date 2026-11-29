@@ -1176,10 +1176,10 @@ G.Delivery = {
 	maxGrade = "Legendary", -- 자동 생산 한계 (D13), 문어는 Mythic이라 자연히 빠짐
 	-- 주문처: grades = 도안 등급 후보, minQ = 최소 품질, n = 수량, pack = 포장 필수, shapes = 도안 몇 종(섞어서 아무거나), weight = 뽑힐 비율
 	clients = {
-		{ id = "school", name = "학교 앞 문방구", grades = { "Common", "Uncommon" }, minQ = "Normal", n = 100, shapes = 1, weight = 4 },
-		{ id = "festival", name = "동네 축제", grades = { "Rare", "Epic" }, minQ = "Good", n = 250, shapes = 1, weight = 3 },
-		{ id = "dept", name = "백화점 과자 코너", grades = { "Epic", "Legendary" }, minQ = "Excellent", n = 250, pack = true, shapes = 1, weight = 2 },
-		{ id = "park", name = "놀이공원", grades = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }, minQ = "Good", n = 500, shapes = 2, weight = 1 },
+		{ id = "school", name = "학교 앞 문방구", icon = "✏️", grades = { "Common", "Uncommon" }, minQ = "Normal", n = 100, shapes = 1, weight = 4 },
+		{ id = "festival", name = "동네 축제", icon = "🎪", grades = { "Rare", "Epic" }, minQ = "Good", n = 250, shapes = 1, weight = 3 },
+		{ id = "dept", name = "백화점 과자 코너", icon = "🏬", grades = { "Epic", "Legendary" }, minQ = "Excellent", n = 250, pack = true, shapes = 1, weight = 2 },
+		{ id = "park", name = "놀이공원", icon = "🎡", grades = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }, minQ = "Good", n = 500, shapes = 2, weight = 1 },
 	},
 	-- 출고장·뒷길 배치 (부지 로컬, -Z = 골목 쪽). 가게 3D Shell1127의 "공장 뒤 셔터"(Role) = 공장동 뒷벽 (z 90.4, 폭 36),
 	-- 지붕 끝 z 91.7. 뒷길은 두 줄(D31) 바깥, 그 뒤 폭 16. 3D 세션 셔터·트럭·상자·롤러는 아래 표시 부품 자리에 맞춤
@@ -1188,6 +1188,7 @@ G.Delivery = {
 		shutter = { pos = Vector3.new(0, 5, 90.2), size = Vector3.new(10, 10, 0.4) }, -- 트럭이 대는 문 (셔터 부품이 없을 때)
 		roller = { from = Vector3.new(0, 0.5, 78), to = Vector3.new(0, 0.5, 90), width = 4 }, -- 공장 안 상자 더미 → 셔터
 		boxPile = Vector3.new(-6, 0.5, 80), -- 출고장 상자 더미 (25개마다 하나, 화면에는 최대 8개)
+		board = { pos = Vector3.new(-12, 6, 89.6), size = Vector3.new(7, 4.5, 0.2) }, -- 출고장 칠판 (공장동 뒷벽 안쪽, 공장 안을 봄)
 		truckStop = Vector3.new(0, 0.3, 100.5), -- 트럭 짐칸 뒤가 셔터를 보고 섬 (짐칸 끝 ≈ z 93)
 		truckLength = 15,
 	},

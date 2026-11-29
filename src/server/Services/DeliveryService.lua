@@ -19,6 +19,11 @@
 --     DockBoxPile(상자 더미 바닥 가운데), TruckStop(트럭 멈추는 자리, LookVector = 트럭 앞), TruckSpawn·TruckExit(뒷길 양 끝, LookVector = 가는 쪽),
 --     ObjectValue BackShutter = 가게 3D의 "공장 뒤 셔터"(Role) 부품 (있으면)
 --   뒷길: Workspace.DeliveryRoads.Road_<줄> (줄마다 하나, 폭 16, 부지 두 줄 바깥)
+-- 다른 세션 형식도 같이 받음 (2026-12-01):
+--   UI 세션 (client/DeliveryUi): 성장 상태 growth.factory.delivery (DeliveryService.snapshot), 버튼 "make" | "fill" | "ship" + 주문 id,
+--     출고장 칠판 = Plot<i>.Delivery.DeliveryBoard (속성 DeliveryBoard = true, BoardFace = "Front")
+--   제작 화면 세션 (client/DeliveryClient): workspace.Factories.Factory<i> 속성 DeliveryBoxes · DeliveryShape · DeliveryReady,
+--     "ship"(인자 없음 = 다 찬 주문), Remotes.DeliveryShipped:FireAllClients(부지 번호, { boxes, shape, coins, owner = UserId })
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,6 +45,10 @@ local MAX_GRADE = GRADE_INDEX[D.maxGrade] or 5
 local CLIENT = {}
 for _, c in ipairs(D.clients) do
 	CLIENT[c.id] = c
+end
+local QMULT = {} -- 품질 이름 → 판매가 배율 (DalgonaConfig.Grades)
+for _, g in ipairs(require(Shared:WaitForChild("DalgonaConfig")).Grades) do
+	QMULT[g.name] = g.mult
 end
 
 ---------------------------------------------------------------- 데이터 (dd만 바꿈, 오프라인 정산에서도 씀)
@@ -190,10 +199,89 @@ function DeliveryService.room(d, shapeId)
 	return math.max(0, o.n - (o.got or 0))
 end
 
+-- 칸 찾기: a = 주문 id (UI 세션 형식, 먼저 봄) 또는 칸 번호 1~3. 못 찾으면 nil
+local function slotOf(v, a)
+	local x = tonumber(a)
+	if not x then
+		return nil
+	end
+	for k = 1, D.slots do
+		local o = v.orders[k]
+		if type(o) == "table" and o.id == x then
+			return k
+		end
+	end
+	if x >= 0 and x <= D.slots and x == math.floor(x) then
+		return x
+	end
+	return nil
+end
+
+-- 다 찬 주문 칸 (지금 채우는 칸이 다 찼으면 그것, 아니면 첫 번째)
+local function readySlot(v)
+	local a = v.orders[v.active]
+	if type(a) == "table" and (a.got or 0) >= a.n then
+		return v.active
+	end
+	for k = 1, D.slots do
+		local o = v.orders[k]
+		if type(o) == "table" and (o.got or 0) >= o.n then
+			return k
+		end
+	end
+	return nil
+end
+
 ---------------------------------------------------------------- 화면용
 
 local function serverAt(osTime)
 	return workspace:GetServerTimeNow() + ((tonumber(osTime) or 0) - os.time())
+end
+
+-- 성장 상태 PlayerState.growth.factory.delivery (UI 세션 형식, FactoryService.snapshot에 붙음)
+--   { box = 25, unlocked, orders = { [1..3] = { id, slot, client(이름), clientId, icon, shape(1종) 또는 shapes = { id, id }, minQ, qty, filled,
+--     pack, reward(다 채우면 받을 어림 코인, +20%), active, ready } 또는 { empty = true, slot, nextAt(서버 시각) } } }
+function DeliveryService.snapshot(d)
+	local out = { box = D.boxSize, unlocked = unlocked(d), orders = {} }
+	if not out.unlocked then
+		return out
+	end
+	local v = ensure(d)
+	for k = 1, D.slots do
+		local o = v.orders[k]
+		if type(o) ~= "table" then
+			out.orders[k] = { empty = true, slot = k, nextAt = serverAt(v.nextAt[k] or 0) }
+		else
+			local c = CLIENT[o.c]
+			local got = math.min(o.got or 0, o.n)
+			-- 어림 값: 담은 게 있으면 그 평균, 없으면 도안 기본가 × 최소 품질 배율 × 0.7
+			local each
+			if got > 0 then
+				each = o.coins / got
+			else
+				local e = ShapeCatalog.get(o.s[1])
+				local qm = QMULT[o.q] or 1
+				each = (e and e.price or 0) * qm * D.priceMult * (o.pk and D.packMult or 1)
+			end
+			out.orders[k] = {
+				id = o.id,
+				slot = k,
+				client = c and c.name or o.c,
+				clientId = o.c,
+				icon = c and c.icon or "📦",
+				shape = #o.s == 1 and o.s[1] or nil,
+				shapes = #o.s > 1 and table.clone(o.s) or nil,
+				minQ = o.q,
+				qty = o.n,
+				filled = got,
+				pack = o.pk == true,
+				reward = math.floor(each * o.n * (1 + D.completeBonus) + 0.5),
+				active = v.active == k,
+				ready = got >= o.n,
+			}
+		end
+	end
+	return out
 end
 
 local function orderView(v, k)
@@ -281,6 +369,21 @@ local function publish(player)
 	f:SetAttribute("Need", type(o) == "table" and o.n or 0)
 	f:SetAttribute("Boxes", got // D.boxSize)
 	f:SetAttribute("Ready", ready)
+	-- 제작 화면 세션 출고 연출 형식 (DeliveryClient): workspace.Factories.Factory<i> 속성.
+	-- 상자 더미 = 지금 채우는 주문, 없으면 다 찬 주문 (출고 뒤 0·false)
+	local fac = workspace:FindFirstChild("Factories")
+	fac = fac and fac:FindFirstChild("Factory" .. i)
+	if fac then
+		local show = type(o) == "table" and o or nil
+		local rk = readySlot(v)
+		if rk then
+			show = v.orders[rk]
+		end
+		local sg = show and math.min(show.got or 0, show.n) or 0
+		fac:SetAttribute("DeliveryBoxes", sg // D.boxSize)
+		fac:SetAttribute("DeliveryShape", show and factoryShapeFor(d, show) or "")
+		fac:SetAttribute("DeliveryReady", ready)
+	end
 end
 
 local function clearFolder(i)
@@ -291,6 +394,13 @@ local function clearFolder(i)
 		end
 		f:SetAttribute("Shape", "")
 		f:SetAttribute("Ready", false)
+	end
+	local fac = workspace:FindFirstChild("Factories")
+	fac = fac and fac:FindFirstChild("Factory" .. i)
+	if fac then
+		fac:SetAttribute("DeliveryBoxes", 0)
+		fac:SetAttribute("DeliveryShape", "")
+		fac:SetAttribute("DeliveryReady", false)
 	end
 end
 
@@ -348,6 +458,14 @@ local function buildDock(i)
 	local mid = (a + b) / 2
 	marker(f, "DockRoller", cf * CFrame.lookAt(mid, mid + (b - a).Unit), Vector3.new(K.roller.width, 0.3, (b - a).Magnitude))
 	marker(f, "DockBoxPile", cf * CFrame.new(K.boxPile), Vector3.new(4, 0.2, 4))
+	-- 출고장 칠판 (UI 세션이 내 화면에서 SurfaceGui를 붙임, 면 = BoardFace "Front" = 공장 안 쪽)
+	local bp = K.board.pos
+	local board = marker(f, "DeliveryBoard", cf * CFrame.lookAt(bp, bp + Vector3.new(0, 0, -1)), K.board.size)
+	board.Transparency = 0
+	board.Material = Enum.Material.SmoothPlastic
+	board.Color = Color3.fromRGB(46, 78, 60)
+	board:SetAttribute("DeliveryBoard", true)
+	board:SetAttribute("BoardFace", "Front")
 	local ts = K.truckStop
 	marker(f, "TruckStop", cf * CFrame.lookAt(ts, ts + Vector3.new(0, 0, 1)), Vector3.new(7, 0.2, K.truckLength))
 	local R = D.road
@@ -426,7 +544,7 @@ local function actionPick(player, d, k)
 		return { ok = false, reason = string.format("공장(Lv%d)을 사면 대량 납품이 열려요", D.level) }
 	end
 	local v = ensure(d)
-	k = math.floor(tonumber(k) or -1)
+	k = slotOf(v, k) or -1
 	if k == 0 then
 		v.active = 0
 		return { ok = true, msg = "납품 주문 채우기를 멈췄어요 (공장 것은 다시 보관함으로)" }
@@ -457,7 +575,7 @@ local function actionFromStorage(player, d, k)
 		return { ok = false, reason = "대량 납품이 아직 안 열렸어요" }
 	end
 	local v = ensure(d)
-	k = math.floor(tonumber(k) or v.active)
+	k = slotOf(v, k) or v.active
 	local o = v.orders[k]
 	if type(o) ~= "table" then
 		return { ok = false, reason = "채울 주문을 먼저 골라요" }
@@ -486,10 +604,10 @@ local function actionShip(player, d, k)
 		return { ok = false, reason = "대량 납품이 아직 안 열렸어요" }
 	end
 	local v = ensure(d)
-	k = math.floor(tonumber(k) or v.active)
+	k = slotOf(v, k) or readySlot(v) or v.active -- 칸·주문 id가 없으면 다 찬 주문 (제작 화면 [출고!])
 	local o = v.orders[k]
 	if type(o) ~= "table" then
-		return { ok = false, reason = "빈 주문 칸이에요" }
+		return { ok = false, reason = "출고할 주문이 없어요" }
 	end
 	if (o.got or 0) < o.n then
 		return { ok = false, reason = string.format("아직 %d개 더 필요해요", o.n - (o.got or 0)) }
@@ -508,6 +626,8 @@ local function actionShip(player, d, k)
 	return { ok = true, coins = coins, exp = D.completeExp, boxes = math.ceil(o.n / D.boxSize), shape = o.s[1], ups = ups }
 end
 
+local shippedEvent = nil -- Remotes.DeliveryShipped (제작 화면 세션 형식)
+
 local function signalShip(player, res)
 	local _, i = Plots.get(player)
 	local f = i and folderOf(i)
@@ -516,6 +636,9 @@ local function signalShip(player, res)
 		f:SetAttribute("ShipCoins", res.coins)
 		f:SetAttribute("ShipShape", res.shape or "")
 		f:SetAttribute("ShipAt", workspace:GetServerTimeNow()) -- 마지막에 (연출은 이 값이 바뀌면 시작)
+	end
+	if shippedEvent and i then
+		shippedEvent:FireAllClients(i, { boxes = res.boxes, shape = res.shape, coins = res.coins, owner = player.UserId })
 	end
 end
 
@@ -540,6 +663,12 @@ function DeliveryService.action(player, what, a)
 			publish(player)
 		end
 		return res
+	end
+	-- UI 세션 이름 (화면 DeliveryUi): make = pick, fill = fromStorage (인자 = 주문 id 또는 칸 번호)
+	if what == "make" then
+		what = "pick"
+	elseif what == "fill" then
+		what = "fromStorage"
 	end
 	local res = nil
 	Data.update(player, function(dd)
@@ -588,6 +717,13 @@ function DeliveryService.init(dataService, economyService, plotService)
 		fn.Name = "DeliveryAction"
 		fn.Parent = remotes
 	end
+	shippedEvent = remotes:FindFirstChild("DeliveryShipped")
+	if not shippedEvent then
+		shippedEvent = Instance.new("RemoteEvent")
+		shippedEvent.Name = "DeliveryShipped"
+		shippedEvent.Parent = remotes
+	end
+	Factory.deliverySnapshot = DeliveryService.snapshot -- 성장 상태 growth.factory.delivery (UI 세션)
 	local last = {}
 	fn.OnServerInvoke = function(player, what, a)
 		if what ~= "get" and last[player] and os.clock() - last[player] < 0.4 then
@@ -620,7 +756,7 @@ function DeliveryService.init(dataService, economyService, plotService)
 	end)
 	task.spawn(function()
 		while true do
-			task.wait(30)
+			task.wait(10) -- 화면은 성장 상태(snapshot)만 보므로 빈 칸을 자주 채움
 			for _, p in ipairs(Players:GetPlayers()) do
 				local d = Data.get(p)
 				if d and unlocked(d) then

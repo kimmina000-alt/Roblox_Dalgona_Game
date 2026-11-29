@@ -650,6 +650,7 @@ function FactoryService.snapshot(player, d)
 		staffHireCost = G.HireCost[#d.partTimers + 1] or STAFF.hireCost, -- D43: 몇 번째로 뽑느냐
 		price = F.price,
 		level = F.level,
+		delivery = FactoryService.deliverySnapshot and FactoryService.deliverySnapshot(d) or nil, -- 대량 납품 (D47, DeliveryService)
 	}
 end
 
