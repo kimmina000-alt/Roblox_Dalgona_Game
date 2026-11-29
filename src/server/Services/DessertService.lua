@@ -290,7 +290,7 @@ function DessertService.init(dataService, economyService, plotService)
 	end
 	local last = {}
 	fn.OnServerInvoke = function(player, what, a, b)
-		if what ~= "get" then
+		if what ~= "get" and what ~= "cancel" then -- 취소는 막지 않음 (finish 실패 바로 뒤에 cancel이 오므로)
 			if last[player] and os.clock() - last[player] < 0.3 then
 				return { ok = false, reason = "천천히!" }
 			end
