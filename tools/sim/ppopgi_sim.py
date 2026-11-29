@@ -59,7 +59,7 @@ def load_new_shapes(ids):
     for sid, _, grade, _ in shapes.SHAPES:
         if sid in ids:
             holes, _ = shapes.details(sid)  # 같이 뚫는 구멍도 긁을 선 (PpopgiRules.path와 같게)
-            out[sid] = (grade, [shapes.outline(sid)] + [list(h) for h in holes])
+            out[sid] = (GRADE_OVERRIDE.get(sid, grade), [shapes.outline(sid)] + [list(h) for h in holes])
     return out
 
 
@@ -114,6 +114,7 @@ class Run:
         self.p = path
         self.hit = [set() for _ in path.loops]
         self.covered = 0
+        self.prog = 0.0
         self.stress = 0.0
         self.cracks = 0
         self.offT = 0.0
@@ -146,16 +147,26 @@ class Run:
     def feed(self, t, x, y):
         self.t = t
         li, s, d = self.p.nearest(x, y)
+        last = self.last
         on = d <= self.tol
         far = d > OFF_FAR
-        last = self.last
         if on:
             if last and last["on"] and last["li"] == li:
                 self.mark_range(li, last["s"], s)
             else:
                 self.mark(li, math.floor(s / self.p.loops[li]["binLen"]))
+        if last:
+            step = math.hypot(x - last["x"], y - last["y"])
+            if last["li"] == li:
+                ln = self.p.loops[li]["len"]
+                ds = (s - last["s"]) % ln
+                if ds > ln / 2:
+                    ds -= ln
+                self.prog += min(max(ds, -step), step)  # 바늘이 실제로 움직인 거리보다 많이는 안 셈
+            else:
+                self.prog += step
         h = self.hist
-        h.append((t, x, y, li, s, on))
+        h.append((t, x, y, li, s, on, self.prog))
         while len(h) > 1 and h[1][0] <= t - WIN:
             h.pop(0)
         if last and not far:
@@ -165,12 +176,9 @@ class Run:
                 span = t - ref[0]
                 speed = 0.0
                 if span >= 0.1:
-                    if on and ref[5] and ref[3] == li:
-                        ln = self.p.loops[li]["len"]
-                        dd = (s - ref[4]) % ln
-                        dd = min(dd, ln - dd)
-                    else:
-                        dd = math.hypot(x - ref[1], y - ref[2])
+                    dd = math.hypot(x - ref[1], y - ref[2])
+                    if on and ref[5] and ref[3] == li:  # PpopgiRules: 표본마다 더한 선 따라 간 길이 (묶음 1212)
+                        dd = abs(self.prog - ref[6])
                     speed = dd / span
                 self.downT += dt
                 add = 0.0
@@ -186,7 +194,7 @@ class Run:
                 if self.stress >= 1 and self.cracks < BREAK:
                     self.stress = 0
                     self.cracks += 1
-        self.last = {"t": t, "on": on, "li": li, "s": s}
+        self.last = {"t": t, "x": x, "y": y, "on": on, "li": li, "s": s}
 
     def result(self):
         cov = self.covered / max(self.p.total, 1)
@@ -250,14 +258,19 @@ def min_gap(path, sep=1.0):
     return best
 
 
+# 흉내 내는 사람: (안전 속도 배수, 손 떨림 stud). 기본 = 조심 / 보통 / 떨림. PP_WALK="0.6,0.02;0.8,0.03"처럼 바꿀 수 있음
+WALKERS = [tuple(float(v) for v in w.split(",")) for w in os.environ.get("PP_WALK", "0.8,0.03;0.95,0.05;0.9,0.08").split(";")]
+
+
 def main():
     want = sys.argv[1:]
     shapes_lua = load_lua_shapes()
-    new = load_new_shapes(set(want) if want else {"Key", "Snowman", "Kite", "Pouch", "Hanok", "Mugunghwa"})
+    # 게임이 쓰는 건 CutterShapes.lua. shapes.py에서는 아직 Lua에 없는 도안만 (새 도안 손볼 때)
+    new = load_new_shapes((set(want) if want else set()) - set(shapes_lua))
     allshapes = dict(shapes_lua)
     allshapes.update(new)
     ids = want or list(allshapes.keys())
-    print(f"{'id':11s} {'grade':9s} {'tol':>5s} {'gap':>5s} {'gap/tol':>7s} | " + " | ".join(f"{lbl:^26s}" for lbl in ("careful 0.8x n0.03", "normal 0.95x n0.05", "shaky 0.9x n0.08")))
+    print(f"{'id':11s} {'grade':9s} {'tol':>5s} {'gap':>5s} {'gap/tol':>7s} | " + " | ".join(f"{f'{m}x n{n}':^26s}" for m, n in WALKERS))
     for sid in ids:
         if sid not in allshapes:
             continue
@@ -266,9 +279,9 @@ def main():
         tol = DIFF.get(grade, DIFF["Uncommon"])[0]
         gap = min_gap(path)
         cols = []
-        for mul, noise in ((0.8, 0.03), (0.95, 0.05), (0.9, 0.08)):
+        for mul, noise in WALKERS:
             rng = random.Random(hash(sid) & 0xFFFF)
-            N = 24
+            N = int(os.environ.get("PP_N", "24"))
             ok = perf = cr = 0
             tt = 0.0
             for _ in range(N):

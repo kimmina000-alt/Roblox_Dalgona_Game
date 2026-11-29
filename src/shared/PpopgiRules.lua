@@ -22,6 +22,8 @@ R.FAST_K = 2.0 -- (속도/SAFE − 1) × FAST_K × 시간
 R.OFF_K = 1.4 -- 선 밖에서 긁으면 초당 쌓이는 힘
 R.RELAX = 0.12 -- 천천히 긁는 동안 초당 빠지는 힘
 R.WIN = 0.35 -- 속도 = 최근 이 시간(초) 동안 선을 따라 간 길이 ÷ 시간 (손 떨림은 상쇄, 별 꼭짓점에서도 제 속도)
+-- 선 따라 간 길이는 표본마다 더하되, 한 번에 바늘이 실제로 움직인 거리보다 많이는 안 셈 (묶음 1212):
+-- 문어 다리 끝·연꽃잎 끝처럼 허용 폭보다 작게 말린 곳에서 가장 가까운 점이 맞은편으로 튀면 선 따라 간 길이만 커져 "빠르다"로 금이 갔음
 R.BREAK = 3 -- 금이 이만큼이면 쪼개짐
 R.DONE = 0.96 -- 따라간 비율이 이만큼이면 뽑기 성공
 R.RATE = 20 -- 초당 표본 수
@@ -122,7 +124,7 @@ function R.newRun(path)
 	-- 도안 등급이 높을수록 선 허용 폭이 좁고 안전 속도가 느림 (R.TOL·R.SAFE는 기본값으로만 남김)
 	local entry = path.id and ShapeCatalog.get(path.id)
 	local d = Config.difficulty(entry and entry.grade)
-	return { path = path, hit = hit, covered = 0, stress = 0, cracks = 0, crackAt = {}, offT = 0, downT = 0, hist = {}, last = nil, t = 0, newBins = {}, tol = d.ppTol or R.TOL, safe = d.ppSafe or R.SAFE }
+	return { path = path, hit = hit, covered = 0, prog = 0, stress = 0, cracks = 0, crackAt = {}, offT = 0, downT = 0, hist = {}, last = nil, t = 0, newBins = {}, tol = d.ppTol or R.TOL, safe = d.ppSafe or R.SAFE }
 end
 
 local function mark(run, li, b)
@@ -176,8 +178,21 @@ function R.feed(run, t, x, y, down)
 			mark(run, li, math.floor(s / run.path.loops[li].binLen))
 		end
 	end
+	if last then
+		local step = math.sqrt((x - last.x) ^ 2 + (y - last.y) ^ 2)
+		if last.li == li then
+			local len = run.path.loops[li].len
+			local ds = (s - last.s) % len
+			if ds > len / 2 then
+				ds -= len
+			end
+			run.prog += math.clamp(ds, -step, step)
+		else
+			run.prog += step
+		end
+	end
 	local hist = run.hist
-	table.insert(hist, { t, x, y, li, s, on })
+	table.insert(hist, { t, x, y, li, s, on, run.prog })
 	while #hist > 1 and hist[2][1] <= t - R.WIN do
 		table.remove(hist, 1)
 	end
@@ -190,9 +205,7 @@ function R.feed(run, t, x, y, down)
 			if span >= 0.1 then
 				local dd
 				if on and ref[6] and ref[4] == li then
-					local len = run.path.loops[li].len
-					dd = (s - ref[5]) % len
-					dd = math.min(dd, len - dd)
+					dd = math.abs(run.prog - ref[7])
 				else
 					dd = math.sqrt((x - ref[2]) ^ 2 + (y - ref[3]) ^ 2)
 				end
