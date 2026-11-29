@@ -314,7 +314,8 @@ end
 -- 셔터: 3D 셔터가 있으면 BackShutter 그림 자리에 세우고 그림은 내 화면에서 숨김.
 -- 없으면 BackShutter 그림 부품 자체를 올리고, 그것도 없으면 DockDoor 자리에 임시 판.
 local function buildShutter(rec)
-	if rec.shutter and (rec.shutter.model == nil or rec.shutter.model.Parent) then
+	-- 문 표시(DockDoor)가 늦게 스트리밍돼 와서 처음엔 뒷벽 판으로 만들었으면, 문이 오면 3D 셔터로 다시 만듦
+	if rec.shutter and ((rec.shutter.model == nil and not (rec.shutter.whole and dock(rec.f, "DockDoor"))) or (rec.shutter.model and rec.shutter.model.Parent)) then
 		return rec.shutter
 	end
 	local f = rec.f
@@ -1001,6 +1002,13 @@ local function watchFolder(f)
 			syncSite(rec)
 		end)
 	end
+	-- 스트리밍: 표시 부품(DockDoor·DockRoller·DockBoxPile)이 폴더보다 늦게 오면 그때 다시 그림
+	-- (2026-11-29 2인 시험: Player2 화면에 자기 가게 셔터·롤러가 안 생기고, 상자 수가 바뀌어야 생김)
+	f.ChildAdded:Connect(function(c)
+		if c.Name == "DockDoor" or c.Name == "DockRoller" or c.Name == "DockBoxPile" then
+			task.defer(syncSite, rec)
+		end
+	end)
 	local plot = plotOf(f)
 	if plot then
 		plot:GetAttributeChangedSignal("OwnerUserId"):Connect(function()
