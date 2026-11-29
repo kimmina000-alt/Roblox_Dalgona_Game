@@ -354,6 +354,13 @@ SHAPES = [
     ("Mushroom", "버섯", "Uncommon", mushroom),
     ("Cat", "고양이 얼굴", "Rare", cat),
     ("Tree", "크리스마스 트리", "Rare", tree),
+    # 둘째 묶음 (묶음 1207): 구멍·각인선이 있어 design_shapes.py로 그림 → shape_data.json
+    ("Key", "열쇠", "Rare", _data("Key")),
+    ("Snowman", "눈사람", "Epic", _data("Snowman")),
+    ("Kite", "방패연", "Epic", _data("Kite")),
+    ("Pouch", "복주머니", "Legendary", _data("Pouch")),
+    ("Hanok", "한옥 기와집", "Legendary", _data("Hanok")),
+    ("Mugunghwa", "무궁화", "Mythic", _data("Mugunghwa")),
 ]
 
 
