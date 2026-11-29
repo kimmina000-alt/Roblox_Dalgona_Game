@@ -6,7 +6,8 @@
 --   서버(DessertAction "finish")가 같은 식으로 다시 판정 — 여기 값은 화면 보여 주기용.
 -- 3D: ReplicatedStorage.Assets.Latte (또는 Assets.Dessert)의 Latte_Glass · Latte_Coffee · Latte_Milk · Latte_Foam · MilkJug
 --   (3D 세션 tools/blender/dessert_bar.py → 레퍼런스/dessert_bar/dalgona_dessert_bar.glb, 원점 = 바닥 가운데,
---   층 원기둥은 높이 1 · 바닥 = 컵 안 바닥 0.12 → 코드가 Size.Y를 늘려 채움, 주전자 주둥이 = -X). 가져오기 전에는 Part 임시 모양.
+--   층 원기둥은 높이 1 · 바닥 = 컵 안 바닥 0.12 → 코드가 Size.Y를 늘려 채움, 주전자 주둥이 = +X (손잡이 -X).
+--   주둥이가 -X인 모델이면 MilkJug에 속성 SpoutDir = -1). 가져오기 전에는 Part 임시 모양.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -192,23 +193,25 @@ function Latte.play(opts)
 	-- 목표선: 컵 바깥 초록 고리 (허용 폭만큼 두께) + 가는 진한 선
 	local band = cyl(world, "TargetBand", Latte.GOOD_TOL * 2 * INNER_H, 0.66, CFrame.new(0, yOf(target), 0), C.line, { Transparency = 0.55, Material = Enum.Material.Neon })
 	cyl(world, "TargetLine", 0.03, 0.665, CFrame.new(0, yOf(target), 0), Color3.fromRGB(60, 140, 30), { Material = Enum.Material.Neon })
-	-- 주전자: 컵 옆(+X) 위, 주둥이(모델 -X)가 컵 쪽 — 돌리지 않음
-	local jugHome = CFrame.new(1.25, CUP_H + 0.15, 0)
+	-- 주전자: 컵 옆(+X) 위, 주둥이가 컵(-X) 쪽을 보게. 모델 주둥이 = +X (기본, 3D 세션 최종) → 180° 돌림, -X면 그대로
+	local src = asset("MilkJug")
+	local spout = (src and tonumber(src:GetAttribute("SpoutDir"))) or 1
+	local jugHome = CFrame.new(1.25, CUP_H + 0.15, 0) * (spout > 0 and CFrame.Angles(0, math.pi, 0) or CFrame.new())
 	local jug = cloneAsset("MilkJug", world, jugHome)
 	if not jug then
 		local m = Instance.new("Model")
 		m.Name = "MilkJug"
 		m.Parent = world
 		local body = cyl(m, "Body", 1.2, 0.5, jugHome * CFrame.new(0, 0.6, 0), C.jug, { Material = Enum.Material.Metal })
-		part(m, "Spout", Vector3.new(0.5, 0.18, 0.24), jugHome * CFrame.new(-0.6, 1.05, 0) * CFrame.Angles(0, 0, math.rad(-20)), C.jug, { Material = Enum.Material.Metal })
+		part(m, "Spout", Vector3.new(0.5, 0.18, 0.24), jugHome * CFrame.new(0.6, 1.05, 0) * CFrame.Angles(0, 0, math.rad(20)), C.jug, { Material = Enum.Material.Metal }) -- 임시 주전자도 주둥이 +X
 		m.PrimaryPart = body
 		m.WorldPivot = jugHome
 		jug = m
 	end
 	local function setJug(tilt)
 		-- 주둥이 쪽(모델 +X = 화면에선 컵 쪽)으로 기울임: 주전자 원점 기준 Z축 회전
-		-- 주둥이(모델 -X)를 아래로: 모델 Z축으로 양의 각
-		local cf = jugHome * CFrame.Angles(0, 0, math.rad(tilt))
+		-- 주둥이를 아래로: 모델 +X 주둥이면 Z축 음의 각, -X 주둥이면 양의 각
+		local cf = jugHome * CFrame.Angles(0, 0, math.rad(spout > 0 and -tilt or tilt))
 		if jug:IsA("Model") then
 			jug:PivotTo(cf)
 		else
