@@ -1,7 +1,8 @@
 -- 가게 안 손 작업대를 내 화면에서만 작게 보이기 (2026-11-22 사용자: "가게 안에 있는 손 제작대 테이블 크기 전체적으로 1/2,
 -- 달고나 만들 때 테이블 크기나 화면은 수정하지 말고"). 판매 세션이 만듦, 제작 세션 MakingClient·HelperLadles가 씀.
 --  - 서버 작업대(크기·위치·속성 GrillTopY·Center 등)는 그대로. 내 화면에서만 부품 CFrame·Size를 바닥 가운데 기준으로 줄임
---  - 서버 속성 AtInside = true(월세 내고 가게 안 자리)인 작업대만 줄임. 노점(가게 밖)일 때는 원래 크기
+--  - 가게 안(AtInside)·노점(가게 밖) 모두 줄임 (2026-11-30 묶음 1212 사용자 새 계정 시험: 노점 작업대가 원래 크기라 "개크고",
+--    편집 화면 틀·노점 진열 테이블 자리도 1/2 크기 기준). 예전엔 AtInside일 때만 줄였음
 --  - 기준점 = 서버 속성 ViewOrigin (Vector3, 작업대 바닥 가운데, PlotService.placeWorkstation이 넣음)
 --  - 줄인 동안 작업대에 내 화면 속성 ViewScale(숫자, 줄였으면 SCALE, 아니면 1)을 넣음 → HelperLadles가 Center를
 --    ViewOrigin + (Center - ViewOrigin) * ViewScale 로 줄여 씀
@@ -30,7 +31,7 @@ local function skip(ws, d)
 end
 
 local function shouldScale(ws, st)
-	return not st.full and ws:GetAttribute("AtInside") == true and typeof(ws:GetAttribute("ViewOrigin")) == "Vector3"
+	return not st.full and typeof(ws:GetAttribute("ViewOrigin")) == "Vector3"
 end
 
 local function same(p, rec)
@@ -194,7 +195,7 @@ end
 -- 원래 크기로 만드는 동안에는 작업대와 겹침 → 내 화면에서만 숨김 (가게 안 자리일 때만)
 local function hideWorkbenchDisplay(ws, hide)
 	local plot = ws.Parent
-	if not plot or (hide and ws:GetAttribute("AtInside") ~= true) then
+	if not plot then
 		return
 	end
 	local list = {}

@@ -673,7 +673,7 @@ local function workbenchCF(shop)
 	local c = l.Position
 	local floorY = c.Y - half.Y
 	local origin = ws:GetAttribute("ViewOrigin")
-	if inside and typeof(origin) == "Vector3" then
+	if typeof(origin) == "Vector3" then -- 노점·가게 안 모두 내 화면에서 1/2 (Making/ViewScale)
 		local scale = (G.Build.fixedScale and G.Build.fixedScale.Workstation) or 0.5
 		local o = pcf:PointToObjectSpace(origin)
 		c = o + (c - o) * scale
