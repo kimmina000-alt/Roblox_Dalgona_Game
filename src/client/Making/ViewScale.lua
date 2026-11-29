@@ -190,7 +190,7 @@ function ViewScale.track(ws)
 end
 
 -- true = 원래 크기 (제작 중), false = 다시 줄임
--- 작업대 앞 고정 진열 (D59, 부지 안 WorkbenchDisplay + 그 위 달고나 DisplayShelf.Look81~86)은 1/2 크기 작업대 앞에 놓여서,
+-- 작업대 앞 고정 진열 (D70, 부지 안 WorkbenchDisplay + 그 위 달고나 DisplayShelf.Look81~86)은 1/2 크기 작업대 앞에 놓여서,
 -- 원래 크기로 만드는 동안에는 작업대와 겹침 → 내 화면에서만 숨김 (가게 안 자리일 때만)
 local function hideWorkbenchDisplay(ws, hide)
 	local plot = ws.Parent

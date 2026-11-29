@@ -17,7 +17,7 @@ G.Save = {
 }
 
 -- 스키마 버전. 데이터 모양을 바꾸면 올리고 PlayerDataService.MIGRATIONS[새 버전]에 옮기는 함수를 넣는다.
-G.SchemaVersion = 20 -- v20 (2026-12-02 D59): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
+G.SchemaVersion = 20 -- v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
 
 -- 새 플레이어 기본 데이터 (빠진 칸은 불러올 때 여기서 채움)
 G.DefaultData = {
@@ -413,7 +413,7 @@ G.Build = {
 	frontZ = -18, -- 이 안쪽은 건물 벽 안(|x| ≤ wallHalf)만 걸음
 	wallHalf = 21,
 	-- 고정물 (바닥을 차지하는 것): 손 작업대(가게 안, 화면 1/2 크기), 공장 문 (앞 3스터드 비움)
-	fixedNames = { "Workstation", "FactoryDoor", "WorkbenchDisplay" }, -- WorkbenchDisplay = 작업대 앞 고정 진열 (D59, 작업대와 한 몸)
+	fixedNames = { "Workstation", "FactoryDoor", "WorkbenchDisplay" }, -- WorkbenchDisplay = 작업대 앞 고정 진열 (D70, 작업대와 한 몸)
 	fixedPad = { FactoryDoor = 3 },
 	fixedScale = { Workstation = 0.5 },
 	fixedRoles = {},
@@ -444,32 +444,36 @@ G.Build = {
 G.FurnitureShop = {
 	refund = 0.5, -- [팔기] 돌려받는 몫
 	slotBase = 101, -- 진열 가구 칸 번호 시작 (73칸·작업대 앞 81~86 뒤, 기존 칸 번호와 안 겹치게)
-	slotsEach = 10, -- 진열 가구 하나에 칸 번호 몫 (미니 카운터 4 × 2 = 8칸, 테이블보 진열 테이블 3 × 3 = 9칸). v20에서 8 → 10 (저장 칸 번호를 옮김)
+	slotsEach = 10, -- 진열 가구 하나에 칸 번호 몫 (미니 카운터 4 × 2 = 8칸, 테이블보 진열 테이블 3 × 3 = 9칸, 진열 테이블 3 × 2 = 6칸). v20에서 8 → 10 (저장 칸 번호를 옮김)
+	-- 값 (D71 권장표, 2026-12-02 사용자 결정, GDD 23장): 장식은 가게 초반 수입 10~30분, 진열 칸이 있는 것은 몇 번째냐에 따라 비싸지고 레벨로 열림 (tiers)
+	-- display = { cols, rows, lift = 줄마다 칸을 윗면에서 띄우는 높이(앞줄부터), stand = "acrylic"이면 칸마다 투명 아크릴 받침(폭을 똑같이 나눔), lookSize = 달고나 지름 }
 	items = {
-		{ key = "table1", name = "진열 테이블 1", asset = "table1", price = 600, max = 4 },
-		{ key = "table2", name = "진열 테이블 2", asset = "table2", price = 800, max = 4 },
-		-- 테이블보 진열 테이블 (D59, GDD 19장 ②, 2026-11-29 확정): 진열 9칸(3 × 3), 최대 4개, 몇 번째냐에 따라 해금 레벨·값이 오름.
+		-- 진열 테이블 1·2·4 (2026-12-02 사용자 사진): 탁자 윗면에 투명 아크릴 받침, 달고나를 세워 꽂음. 윗면(약 3.1 × 2.1~3.1)에 3개 × 앞뒤 2줄 = 6칸, 뒷줄은 높게
+		{ key = "table1", name = "진열 테이블 1", asset = "table1", price = 500, max = 4, display = { cols = 3, rows = 2, lift = { 0.12, 0.5 }, stand = "acrylic", lookSize = 0.9 } },
+		{ key = "table2", name = "진열 테이블 2", asset = "table2", price = 700, max = 4, display = { cols = 3, rows = 2, lift = { 0.12, 0.5 }, stand = "acrylic", lookSize = 0.9 } },
+		-- 테이블보 진열 테이블 (D70, GDD 23장, 2026-11-29 확정): 진열 9칸(3 × 3), 최대 4개, 몇 번째냐에 따라 해금 레벨·값이 오름.
 		-- 놓을 때 입구 → 이 테이블·계산대 앞까지 손님 길(폭 4)을 검사 (pathCheck). 테이블보 메시(table3_Cloth)는 3D 세션
 		{ key = "table3", name = "테이블보 진열 테이블", asset = "table3", price = 2000, max = 4, display = { cols = 3, rows = 3 }, pathCheck = true,
 			tiers = { { level = 6, price = 2000 }, { level = 10, price = 5000 }, { level = 15, price = 12000 }, { level = 20, price = 25000 } } },
-		{ key = "table4", name = "진열 테이블 4", asset = "table4", price = 900, max = 4 },
-		{ key = "miniCounter", name = "미니 카운터", asset = "miniCounter", price = 2500, max = 3, display = { cols = 4, rows = 2 } },
-		{ key = "counter", name = "카운터", asset = "counter", price = 3000, max = 2 },
-		{ key = "drawer", name = "서랍장", asset = "drawer", price = 1200, max = 3 },
-		{ key = "stool", name = "손님 의자", asset = "stool", price = 300, max = 8 },
-		{ key = "aSign", name = "입간판", asset = "aSign", price = 500, max = 2 },
-		{ key = "wallShelf", name = "벽 선반", asset = "wallShelf", price = 600, max = 4, wall = true, wallY = 7 },
-		{ key = "frame", name = "액자", asset = "frame", price = 700, max = 4, wall = true, wallY = 9 },
-		{ key = "wallCase", name = "벽면 진열장", asset = "wallCase", price = 1500, max = 2, wall = true, wallY = 6 },
-		{ key = "bottle", name = "장식용 유리병", asset = "bottle", price = 150, max = 20, small = true },
+		{ key = "table4", name = "진열 테이블 4", asset = "table4", price = 900, max = 4, display = { cols = 3, rows = 2, lift = { 0.12, 0.5 }, stand = "acrylic", lookSize = 0.9 } },
+		{ key = "miniCounter", name = "미니 카운터", asset = "miniCounter", price = 1000, max = 3, display = { cols = 4, rows = 2 },
+			tiers = { { level = 4, price = 1000 }, { level = 8, price = 3000 }, { level = 12, price = 8000 } } },
+		{ key = "counter", name = "카운터", asset = "counter", price = 2000, max = 1 },
+		{ key = "drawer", name = "장식 서랍장", asset = "drawer", price = 800, max = 3 }, -- D57 재료 서랍장과 헷갈리지 않게 "장식"
+		{ key = "stool", name = "손님 의자", asset = "stool", price = 200, max = 8 }, -- 주문 손님이 앉음 (D70)
+		{ key = "aSign", name = "입간판", asset = "aSign", price = 400, max = 2 },
+		{ key = "wallShelf", name = "벽 선반", asset = "wallShelf", price = 500, max = 4, wall = true, wallY = 7 },
+		{ key = "frame", name = "액자", asset = "frame", price = 600, max = 4, wall = true, wallY = 9 },
+		{ key = "wallCase", name = "벽 장식장", asset = "wallCase", price = 1200, max = 2, wall = true, wallY = 6 }, -- D57 5단계 "벽면 진열장"과 헷갈리지 않게
+		{ key = "bottle", name = "장식용 유리병", asset = "bottle", price = 100, max = 20, small = true },
 	},
 	-- 노점 꾸미기 (사용자: "노점일 때 1단계 아무것도 없음, 2단계 파라솔, 3단계 천막"): 차례로 삼. 노점일 때만 보임
 	stall = {
-		{ stage = 2, key = "parasol", name = "파라솔", asset = "parasol", price = 800 },
-		{ stage = 3, key = "tent", name = "천막", asset = "tent", price = 2500 },
+		{ stage = 2, key = "parasol", name = "파라솔", asset = "parasol", price = 300 },
+		{ stage = 3, key = "tent", name = "천막", asset = "tent", price = 800 },
 	},
 }
--- 다음에 살 가구 값·해금 레벨 (tiers가 있으면 몇 번째로 사느냐에 따라, D59). 반환 price, level, 다 샀으면 nil
+-- 다음에 살 가구 값·해금 레벨 (tiers가 있으면 몇 번째로 사느냐에 따라, D70). 반환 price, level, 다 샀으면 nil
 function G.furnitureNext(d, cat)
 	local n = 0
 	for _, f in ipairs(d and d.furniture or {}) do
@@ -894,7 +898,7 @@ function G.displayTier(d)
 	return math.clamp(math.floor(tonumber(d and d.displayTier) or 0), 0, #G.Display - 1)
 end
 
--- 작업대 앞 고정 진열 (D59, GDD 19장 ①, 2026-11-29 확정): Lv1부터 무료 6칸, 노점 쟁반 5칸을 대신함. D57 단계와 따로 셈.
+-- 작업대 앞 고정 진열 (D70, GDD 23장, 2026-11-29 확정): Lv1부터 무료 6칸, 노점 쟁반 5칸을 대신함. D57 단계와 따로 셈.
 -- 칸 번호 first ~ first + slots - 1 (81~86: 73칸 뒤·가구 칸 101 앞). 모양 = Assets.Furniture.<asset>를 손 작업대 앞(골목 쪽)에 놓음 (SalesService).
 -- 다 만든 손 제작품이 먼저 여기로 (빈 칸이 없으면 지금처럼 들고 가서 놓음), 진열 알바도 여기부터 채움. 꾸미기 모드에서는 안 옮김 (작업대와 한 몸)
 G.WorkbenchDisplay = {
@@ -902,6 +906,7 @@ G.WorkbenchDisplay = {
 	first = 81,
 	asset = "miniCounter",
 	gap = 0.4, -- 작업대(화면에 보이는 크기) 앞 가장자리와 사이
+	lookSize = 0.72, -- 세워 꽂는 달고나 지름 (폭 4.7을 6등분, 다른 진열은 G.Sales.lookSize 1.15)
 	standOut = 1.6, -- 노점 손님이 서는 곳: 진열장 앞에서 이만큼
 }
 function G.workbenchSlots()

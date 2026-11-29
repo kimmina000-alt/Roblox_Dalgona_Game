@@ -135,7 +135,7 @@ function EconomyService.isReserved(d, slot)
 	return r ~= nil and r[slot] == true
 end
 
--- skipWorkbench = true면 작업대 앞 진열(D59 81~86)은 빼고 찾음 (알바·기계가 만든 것: 작업대 앞은 손 제작품·진열 알바 몫)
+-- skipWorkbench = true면 작업대 앞 진열(D70 81~86)은 빼고 찾음 (알바·기계가 만든 것: 작업대 앞은 손 제작품·진열 알바 몫)
 -- onlyWorkbench = true면 작업대 앞 진열만
 function EconomyService.freeSlot(d, skipWorkbench, onlyWorkbench)
 	local used = {}
@@ -593,7 +593,7 @@ function EconomyService.onMade(player, shape, result)
 				hand = true, -- 손 제작 "수제" (D58: 판매가 ×G.HandMadeMult)
 			}
 			item.p = G.salePrice(item.b, item.m, G.GachaBonusDefault, false, true)
-			-- D59: 다 만든 손 제작품은 먼저 작업대 앞 진열(81~86) 빈 칸으로. 없으면 지금처럼 손에 들고 가서 놓음
+			-- D70: 다 만든 손 제작품은 먼저 작업대 앞 진열(81~86) 빈 칸으로. 없으면 지금처럼 손에 들고 가서 놓음
 			item.sl = EconomyService.freeSlot(d, false, true)
 			table.insert(d.stock, item)
 			lastMade[player] = { item = item, t = os.clock() }

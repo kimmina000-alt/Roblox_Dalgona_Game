@@ -305,7 +305,7 @@ end
 
 -- 배치 layout이 괜찮나 (부지 i 기준). 반환: ok, 이유
 local REQUIRE_PATH = false -- 손님·알바가 지나갈 폭 4 길을 검사할지 (전체, 2026-11-28 사용자: 끔)
--- pathKey = 지금 놓는(사는) 물건 key. 그 물건이 길 검사 가구(G.FurnitureShop pathCheck, D59 테이블보 진열 테이블)면
+-- pathKey = 지금 놓는(사는) 물건 key. 그 물건이 길 검사 가구(G.FurnitureShop pathCheck, D70 테이블보 진열 테이블)면
 -- 입구에서 그 가구·계산대 앞까지 폭 4 길이 있어야 함. 들어올 때 저장 배치를 다시 볼 때는 안 봄 (예전 배치가 처음 자리로 돌아가지 않게)
 local function validate(i, layout, pathKey)
 	local info = capture(i)
@@ -674,7 +674,7 @@ local function action(player, what, key, x, z, r)
 		end
 		local list = {}
 		for _, it in ipairs(FS.items) do
-			-- price = 다음에 살 값 (D59 테이블보 진열 테이블은 몇 번째냐에 따라), level = 그 해금 레벨 (1이면 제한 없음), slots = 진열 칸 수
+			-- price = 다음에 살 값 (D70 테이블보 진열 테이블은 몇 번째냐에 따라), level = 그 해금 레벨 (1이면 제한 없음), slots = 진열 칸 수
 			local price, level = G.furnitureNext(d, it)
 			table.insert(list, {
 				key = it.key, name = it.name, price = price or it.price, level = level or 1, max = it.max, owned = owned[it.key] or 0,

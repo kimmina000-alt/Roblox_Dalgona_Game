@@ -79,7 +79,7 @@ local function syncPlot(plot)
 		return
 	end
 	local cards = plot:FindFirstChild("CardNames", true)
-	-- 칸 = Slot<번호> 부품 (1~73 진열장 단계, 81~86 작업대 앞 진열 D59, 101~ 가구 진열)
+	-- 칸 = Slot<번호> 부품 (1~73 진열장 단계, 81~86 작업대 앞 진열 D70, 101~ 가구 진열)
 	for _, slot in ipairs(shelf:GetChildren()) do
 		local i = tonumber(slot.Name:match("^Slot(%d+)$"))
 		if i then
