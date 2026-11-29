@@ -460,7 +460,7 @@ local function spawnFurn(i, info, f)
 	if info.items[key] then
 		return info.items[key]
 	end
-	local src = furnAsset(cat.asset)
+	local src = furnAsset(cat.asset) or (cat.fallbackAsset and furnAsset(cat.fallbackAsset)) -- 3D가 아직 없으면 비슷한 모양 (디저트 바 → 카운터)
 	local m = src and src:Clone() or (cat.key == "bottle" and partBottle()) or nil
 	if not m then
 		warn("[Build] 가구 3D가 없어요: Assets.Furniture." .. tostring(cat.asset))

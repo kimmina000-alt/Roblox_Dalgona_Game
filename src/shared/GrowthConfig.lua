@@ -24,7 +24,7 @@ G.DefaultData = {
 	coins = 100, -- 시작 자금 (ECONOMY_BALANCE 6장 "시작 자금 100")
 	exp = 0,
 	level = 1,
-	ingredients = { sugar = 5, soda = 5, wrapper = 5, chopsticks = 5, twistTie = 5, coal = 1 }, -- 첫 판을 바로 해 볼 수 있게 5회분 (사용자 확정, 2026-11-20)
+	ingredients = { sugar = 5, soda = 5, wrapper = 5, chopsticks = 5, twistTie = 5, coal = 1, milk = 0, coffee = 0 }, -- 첫 판을 바로 해 볼 수 있게 5회분 (사용자 확정, 2026-11-20)
 	stock = {}, -- 만든 달고나 { id, s = 도안 id, g = 등급, q = 완성도, p = 판매가, b = 도안 가격, m = 품질 배율, pk = 포장 여부, sl = 진열대 칸(없으면 보관함) }
 	nextItemId = 1, -- 달고나 번호 (들고 다니기·진열 칸을 찾는 데 씀)
 	unlockedShapes = { "Circle", "Square", "Triangle", "Bone" }, -- Common (레벨이 오르면 GrowthService가 더함)
@@ -76,6 +76,9 @@ G.Ingredients = {
 	{ id = "chopsticks", name = "나무젓가락", icon = "🥢", pack = 10, price = 5 }, -- 10쌍 5코인 (GDD 7장, 2026-11-20)
 	{ id = "twistTie", name = "빵끈", icon = "🎀", pack = 10, price = 5 }, -- 10개 5코인 (사용자 요청 2026-11-20, 임시값)
 	{ id = "coal", name = "연탄", icon = "⚫", pack = 5, price = 25 }, -- D44 (2026-11-24): 5장 25코인, 1장 = 화로에서 10판 (G.CoalPerMake)
+	-- 디저트 바 재료 (D73 안 A 첫 묶음, 2026-12-04 사용자 확정, GDD 24장): 1개 값 약 2~3
+	{ id = "milk", name = "우유", icon = "🥛", pack = 10, price = 25 },
+	{ id = "coffee", name = "커피", icon = "☕", pack = 10, price = 30 },
 }
 G.IngredientMax = 3000 -- 재료마다 최대 보관량 (D57부터 맨 위 단계 값. 실제 한도는 G.ingredientMax(d, id) = 냉장고·서랍장 단계)
 -- 한 번에 살 수 있는 묶음 수 (2026-11-24 사용자 "10, 50, 100 단위로"): 1·5·10팩 = 재료마다 pack × 1/5/10 (설탕 10/50/100회분, 연탄 5/25/50장). 할인 없음
@@ -83,8 +86,8 @@ G.BuyPacks = { 1, 5, 10 }
 -- 가게 냉장고·서랍장 (2026-11-24 사용자 "냉장고랑 냉장고 옆 서랍장 기능 구현", WORK_PRIORITIES 가게 기능 ②③):
 -- 가게 3D 부품 Role을 누르면 그 칸 재료를 보여 주고 바로 삼. role = 가게 모델 부품 속성 Role
 G.StorageGroups = {
-	{ key = "fridge", role = "냉장고", title = "냉장고 · 식재료", ids = { "sugar", "soda" } },
-	{ key = "drawer", role = "서랍장", title = "서랍장 · 그 밖의 재료", ids = { "wrapper", "chopsticks", "twistTie", "coal" } },
+	{ key = "fridge", role = "냉장고", title = "냉장고 · 식재료", ids = { "sugar", "soda", "milk" } },
+	{ key = "drawer", role = "서랍장", title = "서랍장 · 그 밖의 재료", ids = { "wrapper", "chopsticks", "twistTie", "coal", "coffee" } },
 }
 
 -- 1개당 재료 (D4): 설탕은 도안 등급에 따라 1/2/3회분, 소다 1. 포장지·빵끈은 포장할 때만 (사용자 확정 2026-11-20)
@@ -470,6 +473,8 @@ G.FurnitureShop = {
 		{ key = "frame", name = "액자", asset = "frame", price = 600, max = 4, wall = true, wallY = 9 },
 		{ key = "wallCase", name = "벽 장식장", asset = "wallCase", price = 1200, max = 2, wall = true, wallY = 6 }, -- D57 5단계 "벽면 진열장"과 헷갈리지 않게
 		{ key = "bottle", name = "장식용 유리병", asset = "bottle", price = 100, max = 20, small = true },
+		-- 디저트 바 (D73 안 A, 2026-12-04): Lv8, 3,000, 1개. 3D(Assets.Furniture.dessertBar)가 없으면 카운터 모양(fallbackAsset)으로
+		{ key = "dessertBar", name = "디저트 바", asset = "dessertBar", fallbackAsset = "counter", price = 3000, max = 1, tiers = { { level = 8, price = 3000 } } },
 	},
 	-- 노점 꾸미기 (사용자: "노점일 때 1단계 아무것도 없음, 2단계 파라솔, 3단계 천막"): 차례로 삼. 노점일 때만 보임
 	stall = {
@@ -546,6 +551,23 @@ function G.clothKind(id)
 	return nil
 end
 G.Cashier = { demandMult = 1.1, browseMult = 0.5, tip = 0.05 }
+
+-- 달고나 음식 = 디저트 바 (D73 안 A, GDD 24장, 2026-12-04 사용자 확정, 첫 묶음 = 라테만). 서버 DessertService
+--   Lv8부터 가게에 디저트 바가 있으면 일반 손님의 chance가 진열대 대신 디저트 주문 말풍선을 들고 계산 줄에 섬 (손님 속성 Dessert = 메뉴 id).
+--   디저트 바에서 만들어 건네면 그게 계산 (D56). 기다리는 인내는 계산 줄과 같음. 계산 알바는 디저트를 못 만듦 (그 손님은 건너뜀)
+--   재료: 달고나 1개(아무 품질·아무 도안, Poor·금 간 것도 — 보관함에서 값이 낮은 것부터) + use. 판매가 price, 미니게임을 잘하면 × goodMult. 수제 ×1.5 없음
+G.Desserts = {
+	level = 8,
+	chance = 0.2,
+	bar = "dessertBar", -- 가구 상점 key
+	barRange = 12, -- 만들기는 디저트 바 이 거리 안에서
+	goodScore = 0.7, -- 미니게임 점수(0~1)가 이 이상이면 잘함 (또는 good = true)
+	makeTimeout = 60, -- 만들기 시작하고 이 초 안에 안 끝내면 취소
+	menu = {
+		latte = { name = "달고나 라테", icon = "☕", level = 8, price = 35, goodMult = 1.2, use = { milk = 1, coffee = 1 } },
+	},
+	order = { "latte" }, -- 손님이 고르는 메뉴 (해금된 것 중)
+}
 
 -- 계산 (D56, GDD 16장, 2026-11-25 확정 안 A): 손님은 진열대에서 고른 것을 찜하고 카운터 앞(CustomerSpot)에 줄,
 -- 플레이어가 [계산](Remotes.Checkout)해야 팔림. 계산 알바(D43)가 있으면 자동 계산 → 효과 "자동 계산 · 팁 +5% · 수요 +10%"

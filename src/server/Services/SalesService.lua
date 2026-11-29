@@ -1361,9 +1361,19 @@ local function giveUp(index, c)
 end
 
 -- 맨 앞 손님 계산. who = "player" | "cashier"
+-- 진열 달고나를 사는 손님 중 맨 앞 (디저트 주문 손님은 디저트 바에서 따로, D73)
+local function firstBuyer(shop)
+	for _, q in ipairs(shop and shop.queue or {}) do
+		if not q.dessert then
+			return q
+		end
+	end
+	return nil
+end
+
 local function checkout(index, who)
 	local shop = shops[index]
-	local c = shop and shop.queue[1]
+	local c = firstBuyer(shop)
 	if not c or c.busy then
 		return { ok = false, reason = "계산할 손님이 없어요" }
 	end
@@ -1431,7 +1441,7 @@ local function stepQueue(index, dt)
 			end
 		end
 	end
-	local front = shop.queue[1]
+	local front = firstBuyer(shop) -- 계산 알바는 디저트를 못 만듦 (D73): 디저트 손님은 건너뜀
 	local od = owner and Data.get(owner)
 	if front and not front.busy and od and G.helperAt(od, "cashier") and G.shopOpen(od) and front.frontAt and workspace:GetServerTimeNow() - front.frontAt >= CHK.cashierSeconds then
 		checkout(index, "cashier")
@@ -1442,18 +1452,20 @@ local function spawnCustomer(index)
 	local shop = shops[index]
 	local plot = Plots.plotAt(index)
 	local owner = shop.owner
+	local od = Data.get(owner)
+	-- 디저트 주문 손님 (D73, 1204): 진열대 대신 메뉴 하나를 주문하러 계산 줄에 섬 (진열대가 비어 있어도 옴)
+	local dessert = (not shop.stall) and SalesService.rollDessert and SalesService.rollDessert(od) or nil
 	local available = Economy.shelfCount(owner) - shop.reserved
-	if available <= 0 then
+	if available <= 0 and not dessert then
 		return
 	end
 	-- 손님 종류 (D37): 레벨 구간 비율로 뽑고, 종류마다 사려는 개수
-	local od = Data.get(owner)
 	local ctype = G.rollCustomer(od and od.level or 1)
 	Collection = Collection or require(script.Parent:WaitForChild("CollectionService"))
 	task.spawn(Collection.onCustomerMet, owner, ctype.id) -- 손님 도감: 처음 만나면 30코인 (D38)
 	local kind = G.Customers.kinds[ctype.kind]
 	local want = math.random(kind.min, kind.max)
-	local n = math.min(want, available)
+	local n = dessert and 0 or math.min(want, available)
 	shop.reserved += n
 	local stand = (shop.stall and shop.stallStandLocal) or shop.standLocal or Vector3.new(SALES.shelf.pos.X, 0, SALES.standZ)
 	local shelfL = shop.shelfLocal or Vector3.new(SALES.shelf.pos.X, 0, SALES.shelf.pos.Z)
@@ -1479,8 +1491,11 @@ local function spawnCustomer(index)
 	local exitP = local2world(plot, -side * SALES.streetHalf, SALES.streetZ)
 	local model = buildCustomer(CFrame.new(startP), ctype.id)
 	model.Parent = shop.folder
-	local c = { model = model, reserved = n, ctype = ctype, owner = owner }
+	local c = { model = model, reserved = n, ctype = ctype, owner = owner, dessert = dessert }
 	shop.customers[c] = true
+	if dessert then
+		model:SetAttribute("Dessert", dessert) -- 화면: 손님 위 디저트 주문 말풍선 (메뉴 id, G.Desserts.menu)
+	end
 
 	local function leave()
 		if not model.Parent then
@@ -1500,7 +1515,11 @@ local function spawnCustomer(index)
 		-- 계산 알바가 있으면 고르는 시간 절반 (D43)
 		local od = owner and Data.get(owner)
 		local browse = SALES.browseSeconds * ((od and G.helperAt(od, "cashier")) and G.Cashier.browseMult or 1)
-		say(model, LINES[math.random(#LINES)], browse + 0.4)
+		if c.dessert then
+			browse = 0.5 -- 디저트 손님은 진열대를 안 고름
+		else
+			say(model, LINES[math.random(#LINES)], browse + 0.4)
+		end
 		task.wait(browse)
 		if not model.Parent then
 			return
@@ -1518,7 +1537,12 @@ local function spawnCustomer(index)
 			leave()
 			return
 		end
-		say(model, string.format("%d개 살게요!", c.reserved), 1.5)
+		if c.dessert then
+			local menu = G.Desserts.menu[c.dessert]
+			say(model, (menu and menu.name or "디저트") .. " 주세요!", 1.8)
+		else
+			say(model, string.format("%d개 살게요!", c.reserved), 1.5)
+		end
 		c.left = CHK.patience
 		table.insert(shop.queue, c)
 		model:SetAttribute("Patience", 1)
@@ -1723,6 +1747,75 @@ function SalesService.orderSeat(index)
 	local wp = cf * Vector3.new(pos.X, 0.4, pos.Z)
 	local wl = cf * Vector3.new(look.X, 0.4, look.Z)
 	return CFrame.lookAt(wp, wl)
+end
+
+---------------------------------------------------------------- 디저트 주문 손님 (D73, 1204, DessertService가 씀)
+
+-- 이 가게 주인이 디저트 손님을 받을 수 있으면 손님마다 chance로 메뉴 id, 아니면 nil
+function SalesService.rollDessert(od)
+	local D = G.Desserts
+	if not (D and od and (od.level or 1) >= D.level and G.shopOpen(od)) then
+		return nil
+	end
+	local hasBar = false
+	for _, f in ipairs(od.furniture or {}) do
+		if f.k == D.bar then
+			hasBar = true
+		end
+	end
+	if not hasBar or math.random() >= D.chance then
+		return nil
+	end
+	local list = {}
+	for _, id in ipairs(D.order) do
+		local m = D.menu[id]
+		if m and (od.level or 1) >= (m.level or 1) then
+			table.insert(list, id)
+		end
+	end
+	return #list > 0 and list[math.random(#list)] or nil
+end
+
+-- 줄에서 디저트를 기다리는 맨 앞 손님 (만드는 중이 아닌). 반환 손님 표 | nil
+function SalesService.dessertWaiting(index)
+	local shop = shops[index]
+	for _, q in ipairs(shop and shop.queue or {}) do
+		if q.dessert and not q.busy then
+			return q
+		end
+	end
+	return nil
+end
+
+-- 만드는 동안 그 손님 인내를 멈춤 (busy) / 풀기
+function SalesService.dessertHold(c, on)
+	if c then
+		c.busy = on and true or nil
+	end
+end
+
+-- 건넴 = 계산: 줄에서 빼고 "+n코인" 글씨, 고맙다고 하고 떠남 (코인은 DessertService가 넣음)
+function SalesService.dessertServe(index, c, coins, good)
+	local shop = shops[index]
+	if not (shop and c) then
+		return
+	end
+	dropFromQueue(index, c)
+	local model = c.model
+	local owner = shop.owner
+	task.spawn(function()
+		if saleFloat and owner and model.Parent then
+			local cf, size = model:GetBoundingBox()
+			saleFloat:FireClient(owner, cf.Position + Vector3.new(0, size.Y / 2 + 0.6, 0), coins)
+		end
+		model:SetAttribute("Dessert", nil)
+		say(model, good and "최고예요! ♥" or "고마워요!", 1.5)
+		Collection = Collection or require(script.Parent:WaitForChild("CollectionService"))
+		task.spawn(Collection.onCustomerSold, owner, c.ctype.id, 1)
+		print(string.format("[Sales] Plot%d dessert %s (+%d%s)", index, tostring(c.dessert), coins, good and " good" or ""))
+		task.wait(1)
+		c.leave()
+	end)
 end
 
 function SalesService.init(dataService, economyService, plotService)
