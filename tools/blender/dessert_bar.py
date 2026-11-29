@@ -1,7 +1,7 @@
 # 디저트 바 (묶음 1204, 사용자 확정: 가구 상점 "디저트 바" Lv8, 첫 메뉴 달고나 라테)
 #   모양 = 지금 가구 카운터(Furniture.counter = store 1128.glb의 Cube.058, 13.1 × 3.7 × 높이 2.37) 위에 소품만 얹음:
 #     우유 통(레트로 우유 깡통) · 커피 통(구리 뚜껑 통 + 숟가락) · 달고나 라테 유리컵 3잔(나무 쟁반) · 달고나 조각 사탕병 · 작은 "디저트" 세움 간판
-#   + 라테 미니게임 화면용 메시 (제작 화면 세션): 빈 유리컵 Latte_Glass, 채우는 층 Latte_Coffee / Latte_Milk / Latte_Foam(달고나 거품), 우유 주전자 MilkJug
+#   + 라테 미니게임 화면용 메시 (제작 화면 세션 Making/Latte.lua, Studio ReplicatedStorage.Assets.Dessert): 빈 유리컵 Latte_Glass, 층 Latte_Coffee / Latte_Milk / Latte_Foam, 우유 주전자 MilkJug(주둥이 Roblox +X)
 # 그림체 = cozy_kit (팔레트 한 장). 카운터 메시는 사용자 것 그대로 (Studio에서 Material Wood (165,104,62)로, 텍스처 지움).
 # 좌표: 카운터 바닥 가운데 = 원점, 판자 장식 앞면 = Blender -Y (Roblox -Z). 미니게임 메시는 x +12부터 따로 (각자 바닥 가운데 원점 기준 위치는 parts.txt).
 # 실행: "D:\Blender 5.2\blender.exe" -b --factory-startup -P tools/blender/dessert_bar.py -- "<store 1128.glb>" <출력 폴더>
@@ -132,12 +132,12 @@ for nm, col, note in (("Latte_Coffee", COFFEE, "커피 층"), ("Latte_Milk", MIL
         lathe(p, [(0, 0), (LR * 0.92, 0), (LR * 0.92, 0.8), (LR * 0.6, 0.97), (0, 1.0)], col, seg=24, c=(LX, 0, 0.12))
     else:
         lathe(p, [(0, 0), (LR * 0.92, 0), (LR * 0.92, 1.0), (0, 1.0)], col, seg=24, c=(LX, 0, 0.12))
-j = part("MilkJug", "미니게임 우유 주전자 (스테인리스 + 크림 띠, 주둥이 +X 쪽). 원점 = 바닥 가운데 (x 16). 붓기 = 주둥이 쪽으로 기울임")
+j = part("MilkJug", "미니게임 우유 주전자 (스테인리스 + 크림 띠, 주둥이 = Roblox +X 쪽, 손잡이 -X). 원점 = 바닥 가운데 (Blender x 16). 붓기 = 주둥이 쪽으로 기울임")
 JX = 16.0
 lathe(j, [(0, 0), (0.5, 0), (0.55, 0.06), (0.58, 0.7), (0.5, 1.2), (0.48, 1.4), (0.52, 1.45), (0.5, 1.47), (0.44, 1.42), (0.44, 1.2), (0.52, 0.7), (0.48, 0.1), (0, 0.1)], STEEL, seg=24, c=(JX, 0, 0))
 lathe(j, [(0.585, 0.45), (0.595, 0.45), (0.595, 0.62), (0.585, 0.62)], CREAM, seg=24, c=(JX, 0, 0))
-flat_shape(j, (JX + 0.48, 0, 1.36), [(0, -0.16), (0.32, 0), (0, 0.16)], 0.06, STEEL, m=rot(y=-12))       # 주둥이
-arc_tube(j, [(JX - 0.5, 0, 1.25), (JX - 0.85, 0, 1.15), (JX - 0.9, 0, 0.75), (JX - 0.58, 0, 0.45)], 0.07, STEEL, seg=8)  # 손잡이
+flat_shape(j, (JX - 0.48, 0, 1.36), [(0, -0.16), (-0.32, 0), (0, 0.16)], 0.06, STEEL, m=rot(y=12))       # 주둥이 (Blender -X = Roblox +X, 제작 화면 Latte.lua)
+arc_tube(j, [(JX + 0.5, 0, 1.25), (JX + 0.85, 0, 1.15), (JX + 0.9, 0, 0.75), (JX + 0.58, 0, 0.45)], 0.07, STEEL, seg=8)  # 손잡이 (Roblox -X)
 
 base = "dalgona_dessert_bar"
 objs = finish(OUT, base, f"# {base} — tools/blender/dessert_bar.py. 디저트 바: 원점 = 카운터 바닥 가운데, 앞 = Roblox -Z (카운터 판자 면). 미니게임 메시는 x +12~16 (Roblox -12~-16)")
