@@ -851,6 +851,7 @@ end
 tabButton(1, "생산")
 tabButton(2, "업그레이드")
 tabButton(3, "알바생") -- 공정별 알바생 고용 (D30)
+tabButton(4, "납품") -- 대량 납품 주문 3칸 (D47, 묶음 1201, 화면은 client/DeliveryUi)
 -- 상태 칩 (가동 중 · 꺼짐 · 멈춘 이유)
 local chip = UI.text({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 0, BackgroundColor3 = UI.C.woodDark, TextSize = 15, TextColor3 = MINT, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Text = "", ZIndex = 13, Parent = tabCol })
 corner(chip, 17)
@@ -885,7 +886,7 @@ modeDesc.TextColor3 = SOFT
 local previewL = rtext(156, 36, 14, false, "")
 local jobsL = rtext(196, 56, 14, false, "")
 -- 생산 시작/멈추기는 왼쪽 탭 아래 (어느 탭에서나 보이게, 폰에서 오른쪽 칸 글씨를 크게 쓰려고)
-local runBtn = new("TextButton", { Position = UDim2.fromOffset(0, 160), Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = GREEN, TextSize = 18, Text = "생산 시작", ZIndex = 13, Parent = tabCol })
+local runBtn = new("TextButton", { Position = UDim2.fromOffset(0, 212), Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = GREEN, TextSize = 18, Text = "생산 시작", ZIndex = 13, Parent = tabCol })
 corner(runBtn, 14)
 candy(runBtn)
 
@@ -897,7 +898,28 @@ new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.Layou
 local staffList = new("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = UI.C.cream, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 12, Parent = pages[3] })
 new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = staffList })
 
+-- 납품 탭 (D47): 화면은 모듈 DeliveryUi (이 스크립트 지역 변수 200개 한도 때문에 따로)
+local deliveryTab
+deliveryTab = require(script.Parent:WaitForChild("DeliveryUi")).mountTab(pages[4], {
+	msg = function(text, good)
+		msgL.TextColor3 = good and GREEN or RED
+		msgL.Text = text
+	end,
+	refresh = function()
+		local ok, st = pcall(function()
+			return Remotes.GetPlayerState:InvokeServer()
+		end)
+		if ok and st then
+			state = st
+			deliveryTab.render(state)
+		end
+	end,
+})
+
 local function selectTab(i)
+	if i == 4 then
+		deliveryTab.render(state)
+	end
 	for k, p in ipairs(pages) do
 		p.Visible = k == i
 		tabs[k].BackgroundColor3 = k == i and UI.C.yellow or UI.C.woodLight
@@ -1198,6 +1220,20 @@ Remotes:WaitForChild("PlayerState").OnClientEvent:Connect(function(s)
 	local old = state and state.growth and state.growth.factory
 	state = s
 	local f = s and s.growth and s.growth.factory
+	-- 납품 탭: 주문·채운 수가 바뀌었을 때만 다시 그림
+	if gui.Enabled and pages[4].Visible then
+		local function sig(ff)
+			local dd = ff and ff.delivery
+			local t = {}
+			for _, o in ipairs(dd and dd.orders or {}) do
+				table.insert(t, tostring(o.id) .. ":" .. tostring(o.filled) .. ":" .. tostring(o.active) .. ":" .. tostring(o.empty))
+			end
+			return table.concat(t, ",")
+		end
+		if sig(old) ~= sig(f) then
+			deliveryTab.render(s)
+		end
+	end
 	-- 설정·상태가 바뀌었을 때만 다시 그림 (매초 오는 진행 갱신은 글씨만)
 	if gui.Enabled and f and (not old or old.shape ~= f.shape or old.qty ~= f.qty or old.mode ~= f.mode or old.on ~= f.on or old.status ~= f.status or old.lines ~= f.lines or old.maxQty ~= f.maxQty or staffSig(old) ~= staffSig(f)) then
 		render()

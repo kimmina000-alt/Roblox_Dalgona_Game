@@ -11,6 +11,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local G = require(Shared:WaitForChild("GrowthConfig"))
 local ShapeCatalog = require(Shared:WaitForChild("ShapeCatalog"))
+local Delivery = require(script.Parent:WaitForChild("DeliveryUi")) -- 대량 납품 요약 (D47)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local UI = require(Shared:WaitForChild("UiStyle"))
@@ -484,18 +485,16 @@ local function render()
 					act("factorySelf", s.key)
 				end)
 		end
-		-- 대량 납품 주문 3칸 요약 (D47 서버가 생기면 fc.orders)
-		local orders = fc.orders
-		if orders and #orders > 0 then
-			for k, o in ipairs(orders) do
-				if k > 3 then
-					break
-				end
-				local e = o.shape and ShapeCatalog.get(o.shape)
-				row(page, nextOrder(), string.format("📜 납품 %s × %d", e and e.name or tostring(o.shape), o.n or 0), o.text or string.format("%d / %d · 보상 %s", o.done or 0, o.n or 0, tostring(o.reward or "")))
+		-- 대량 납품 주문 3칸 요약 (D47, 묶음 1201): 화면 글은 client/DeliveryUi.summary (제어대 [납품] 탭·칠판과 같은 글)
+		note(page, nextOrder(), "📦 대량 납품 (자세한 것은 공장 제어대 [납품] 탭)")
+		local dv = Delivery.data(state)
+		if dv then
+			for k = 1, 3 do
+				local title, sub = Delivery.summary(dv.orders and dv.orders[k] or { empty = true, nextAt = 0 }, dv.box)
+				row(page, nextOrder(), title, sub .. (dv.sample and " (예시)" or ""))
 			end
 		else
-			row(page, nextOrder(), "📜 대량 납품 주문", "준비 중 · 자세한 것은 제어대 [납품] 탭")
+			row(page, nextOrder(), "📦 대량 납품 주문", "주문을 불러오는 중이에요")
 		end
 	end
 
