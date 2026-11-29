@@ -663,7 +663,7 @@ local function clothList(d)
 	local out = {}
 	local owned = type(d.clothOwned) == "table" and d.clothOwned or {}
 	for _, k in ipairs(G.ShopCloth.kinds) do
-		table.insert(out, { id = k.id, name = k.name, tex = k.tex, price = k.price, owned = owned[k.id] == true or (k.price or 0) <= 0 })
+		table.insert(out, { id = k.id, name = k.name, tex = k.tex, color = k.color, price = k.price, owned = owned[k.id] == true or (k.price or 0) <= 0 })
 	end
 	return out
 end
@@ -750,6 +750,34 @@ local function action(player, what, key, x, z, r)
 	end
 	if not canBuild(d) then
 		return { ok = false, reason = "가게를 임대하면 꾸밀 수 있어요" }
+	end
+	-- UI 세션 형식 (claude/ui-story-cloth-1203): ("cloth", key) = 정보, ("clothSet", key, 색) = 바꾸기, ("clothBuy", key, 색) = 사고 바로 바꾸기
+	if what == "clothSet" then
+		what = "cloth"
+	elseif what == "clothBuy" then
+		local kind = type(x) == "string" and G.clothKind(x)
+		local owned = kind and ((kind.price or 0) <= 0 or (type(d.clothOwned) == "table" and d.clothOwned[kind.id] == true))
+		if kind and not owned then
+			local r1 = action(player, "buyCloth", kind.id)
+			if not r1.ok then
+				return r1
+			end
+			d = Data.get(player)
+		end
+		what = "cloth"
+	end
+	if what == "cloth" and x == nil and type(key) == "string" then
+		local id = tonumber(key:match("^f(%d+)$"))
+		local cur = nil
+		for _, ff in ipairs(d.furniture or {}) do
+			if ff.id == id and ff.k == "table3" then
+				cur = ff.cloth or G.ShopCloth.defaultKind
+			end
+		end
+		if not cur then
+			return { ok = false, reason = "테이블보 진열 테이블만 바꿀 수 있어요" }
+		end
+		return { ok = true, colors = clothList(d), current = cur, price = (G.ShopCloth.kinds[2] or {}).price or 200 }
 	end
 	-- 테이블보 색 사기 (1203): BuildAction("buyCloth", 색 id). 색마다 한 번
 	if what == "buyCloth" then

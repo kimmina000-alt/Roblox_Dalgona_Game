@@ -526,12 +526,12 @@ G.ShopCloth = {
 	clothParts = { "table3_Cloth", "Cube.075" },
 	defaultKind = "pink",
 	kinds = {
-		{ id = "pink", name = "분홍", tex = "rbxassetid://106713575629473", price = 0 },
-		{ id = "mint", name = "민트", tex = "rbxassetid://81209160361693", price = 200 },
-		{ id = "butter", name = "버터", tex = "rbxassetid://79970301453183", price = 200 },
-		{ id = "sky", name = "하늘", tex = "rbxassetid://106479948084353", price = 200 },
-		{ id = "lilac", name = "라일락", tex = "rbxassetid://90903283931334", price = 200 },
-		{ id = "red", name = "빨강", tex = "rbxassetid://131483796669442", price = 200 },
+		{ id = "pink", name = "분홍", tex = "rbxassetid://106713575629473", color = Color3.fromRGB(255, 182, 206), price = 0 },
+		{ id = "mint", name = "민트", tex = "rbxassetid://81209160361693", color = Color3.fromRGB(160, 226, 200), price = 200 },
+		{ id = "butter", name = "버터", tex = "rbxassetid://79970301453183", color = Color3.fromRGB(255, 226, 140), price = 200 },
+		{ id = "sky", name = "하늘", tex = "rbxassetid://106479948084353", color = Color3.fromRGB(150, 200, 245), price = 200 },
+		{ id = "lilac", name = "라일락", tex = "rbxassetid://90903283931334", color = Color3.fromRGB(200, 170, 235), price = 200 },
+		{ id = "red", name = "빨강", tex = "rbxassetid://131483796669442", color = Color3.fromRGB(230, 90, 90), price = 200 },
 	},
 }
 function G.clothKind(id)
