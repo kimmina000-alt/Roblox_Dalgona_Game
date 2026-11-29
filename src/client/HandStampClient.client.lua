@@ -79,13 +79,10 @@ local function syncPlot(plot)
 		return
 	end
 	local cards = plot:FindFirstChild("CardNames", true)
-	for i = 1, (G.Sales and G.Sales.shelfSlots) or 70 do
-		local slot = shelf:FindFirstChild("Slot" .. i)
-		if not slot then
-			if i > 80 then
-				break
-			end
-		else
+	-- 칸 = Slot<번호> 부품 (1~73 진열장 단계, 81~86 작업대 앞 진열 D59, 101~ 가구 진열)
+	for _, slot in ipairs(shelf:GetChildren()) do
+		local i = tonumber(slot.Name:match("^Slot(%d+)$"))
+		if i then
 			local hand = slot:GetAttribute("Hand") == true
 			local look = hand and lookOf(shelf, i) or nil
 			local bb = stamps[slot]

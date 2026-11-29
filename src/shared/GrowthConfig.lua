@@ -17,7 +17,7 @@ G.Save = {
 }
 
 -- 스키마 버전. 데이터 모양을 바꾸면 올리고 PlayerDataService.MIGRATIONS[새 버전]에 옮기는 함수를 넣는다.
-G.SchemaVersion = 19 -- v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
+G.SchemaVersion = 20 -- v20 (2026-12-02 D59): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
 
 -- 새 플레이어 기본 데이터 (빠진 칸은 불러올 때 여기서 채움)
 G.DefaultData = {
@@ -413,7 +413,7 @@ G.Build = {
 	frontZ = -18, -- 이 안쪽은 건물 벽 안(|x| ≤ wallHalf)만 걸음
 	wallHalf = 21,
 	-- 고정물 (바닥을 차지하는 것): 손 작업대(가게 안, 화면 1/2 크기), 공장 문 (앞 3스터드 비움)
-	fixedNames = { "Workstation", "FactoryDoor" },
+	fixedNames = { "Workstation", "FactoryDoor", "WorkbenchDisplay" }, -- WorkbenchDisplay = 작업대 앞 고정 진열 (D59, 작업대와 한 몸)
 	fixedPad = { FactoryDoor = 3 },
 	fixedScale = { Workstation = 0.5 },
 	fixedRoles = {},
@@ -443,12 +443,15 @@ G.Build = {
 --   max = 한 가게에 살 수 있는 수
 G.FurnitureShop = {
 	refund = 0.5, -- [팔기] 돌려받는 몫
-	slotBase = 101, -- 미니 카운터 진열 칸 번호 시작 (73칸 뒤, 기존 칸 번호와 안 겹치게)
-	slotsEach = 8, -- 미니 카운터 하나에 칸 수 (4 × 2)
+	slotBase = 101, -- 진열 가구 칸 번호 시작 (73칸·작업대 앞 81~86 뒤, 기존 칸 번호와 안 겹치게)
+	slotsEach = 10, -- 진열 가구 하나에 칸 번호 몫 (미니 카운터 4 × 2 = 8칸, 테이블보 진열 테이블 3 × 3 = 9칸). v20에서 8 → 10 (저장 칸 번호를 옮김)
 	items = {
 		{ key = "table1", name = "진열 테이블 1", asset = "table1", price = 600, max = 4 },
 		{ key = "table2", name = "진열 테이블 2", asset = "table2", price = 800, max = 4 },
-		{ key = "table3", name = "진열 테이블 3 (테이블보)", asset = "table3", price = 1000, max = 4 },
+		-- 테이블보 진열 테이블 (D59, GDD 19장 ②, 2026-11-29 확정): 진열 9칸(3 × 3), 최대 4개, 몇 번째냐에 따라 해금 레벨·값이 오름.
+		-- 놓을 때 입구 → 이 테이블·계산대 앞까지 손님 길(폭 4)을 검사 (pathCheck). 테이블보 메시(table3_Cloth)는 3D 세션
+		{ key = "table3", name = "테이블보 진열 테이블", asset = "table3", price = 2000, max = 4, display = { cols = 3, rows = 3 }, pathCheck = true,
+			tiers = { { level = 6, price = 2000 }, { level = 10, price = 5000 }, { level = 15, price = 12000 }, { level = 20, price = 25000 } } },
 		{ key = "table4", name = "진열 테이블 4", asset = "table4", price = 900, max = 4 },
 		{ key = "miniCounter", name = "미니 카운터", asset = "miniCounter", price = 2500, max = 3, display = { cols = 4, rows = 2 } },
 		{ key = "counter", name = "카운터", asset = "counter", price = 3000, max = 2 },
@@ -466,6 +469,35 @@ G.FurnitureShop = {
 		{ stage = 3, key = "tent", name = "천막", asset = "tent", price = 2500 },
 	},
 }
+-- 다음에 살 가구 값·해금 레벨 (tiers가 있으면 몇 번째로 사느냐에 따라, D59). 반환 price, level, 다 샀으면 nil
+function G.furnitureNext(d, cat)
+	local n = 0
+	for _, f in ipairs(d and d.furniture or {}) do
+		if f.k == cat.key then
+			n += 1
+		end
+	end
+	if n >= (cat.max or 99) then
+		return nil
+	end
+	local t = cat.tiers and cat.tiers[n + 1]
+	if t then
+		return t.price, t.level
+	end
+	return cat.price, 1
+end
+-- 이 가구 하나를 팔 때 돌려받는 코인 (tiers가 있으면 가장 비싸게 산 것 기준)
+function G.furnitureRefund(d, cat)
+	local n = 0
+	for _, f in ipairs(d and d.furniture or {}) do
+		if f.k == cat.key then
+			n += 1
+		end
+	end
+	local t = cat.tiers and cat.tiers[math.max(1, n)]
+	return math.floor((t and t.price or cat.price or 0) * G.FurnitureShop.refund)
+end
+
 function G.furnitureItem(key)
 	for _, it in ipairs(G.FurnitureShop.items) do
 		if it.key == key then
@@ -715,7 +747,6 @@ G.Shop = {
 	rentAmount = 60, -- 월세 (분당 6). 오프라인일 때는 안 냄
 	buyLevel = 15, -- 가게 매입
 	buyPrice = 50000, -- 보증금은 빼 줌 → 실제 49,000
-	stallSlots = 5, -- 노점(또는 문 닫힘) 쟁반 진열 칸
 	autoShelveHelpers = true, -- 알바생이 만든 것은 빈 칸에 저절로 진열 (가게 직원이라). 손으로 만든 것은 들고 가서 놓음
 	-- 노점·문 닫힘에서 막히는 것: 국자 확장, 알바생 고용, 작업대 업그레이드 (화로·누르개는 됨)
 	lockedWhenStall = { train = true, hire = true, table = true, machine = true },
@@ -863,12 +894,36 @@ function G.displayTier(d)
 	return math.clamp(math.floor(tonumber(d and d.displayTier) or 0), 0, #G.Display - 1)
 end
 
--- 진열 칸: 가게가 열려 있으면 산 진열장 단계만큼, 아니면 노점 쟁반 5칸
-function G.shelfSlots(d)
-	if not G.shopOpen(d) then
-		return G.Shop.stallSlots
+-- 작업대 앞 고정 진열 (D59, GDD 19장 ①, 2026-11-29 확정): Lv1부터 무료 6칸, 노점 쟁반 5칸을 대신함. D57 단계와 따로 셈.
+-- 칸 번호 first ~ first + slots - 1 (81~86: 73칸 뒤·가구 칸 101 앞). 모양 = Assets.Furniture.<asset>를 손 작업대 앞(골목 쪽)에 놓음 (SalesService).
+-- 다 만든 손 제작품이 먼저 여기로 (빈 칸이 없으면 지금처럼 들고 가서 놓음), 진열 알바도 여기부터 채움. 꾸미기 모드에서는 안 옮김 (작업대와 한 몸)
+G.WorkbenchDisplay = {
+	slots = 6,
+	first = 81,
+	asset = "miniCounter",
+	gap = 0.4, -- 작업대(화면에 보이는 크기) 앞 가장자리와 사이
+	standOut = 1.6, -- 노점 손님이 서는 곳: 진열장 앞에서 이만큼
+}
+function G.workbenchSlots()
+	local W = G.WorkbenchDisplay
+	local out = {}
+	for k = 0, W.slots - 1 do
+		out[k + 1] = W.first + k
 	end
-	return math.min(G.Display[G.displayTier(d) + 1].slots, G.Sales.shelfSlots) + #G.furnSlots(d)
+	return out
+end
+function G.isWorkbenchSlot(i)
+	local W = G.WorkbenchDisplay
+	return type(i) == "number" and i >= W.first and i < W.first + W.slots
+end
+
+-- 진열 칸 수: 작업대 앞 6칸 + (가게가 열려 있으면) 산 진열장 단계만큼 + 진열 가구
+function G.shelfSlots(d)
+	local n = G.WorkbenchDisplay.slots
+	if not G.shopOpen(d) then
+		return n
+	end
+	return n + math.min(G.Display[G.displayTier(d) + 1].slots, G.Sales.shelfSlots) + #G.furnSlots(d)
 end
 
 -- 가구 상점에서 산 진열 가구(미니 카운터) 칸 번호: slotBase + (가구 번호 - 1) × slotsEach + k. 가구 번호로 정해서 다른 가구를 팔아도 안 바뀜
@@ -910,17 +965,16 @@ function G.openSlotsForTier(tier)
 	return out
 end
 
--- 지금 열린 칸 번호 목록 (채우는 순서). 노점이면 쟁반 1~5
+-- 지금 열린 칸 번호 목록 (채우는 순서): 작업대 앞 81~86 먼저, 가게가 열려 있으면 진열장 단계 칸 → 진열 가구 칸
 function G.openSlots(d)
+	local out = G.workbenchSlots()
 	if not G.shopOpen(d) then
-		local out = {}
-		for i = 1, G.Shop.stallSlots do
-			out[i] = i
-		end
 		return out
 	end
-	local out = G.openSlotsForTier(G.displayTier(d))
-	for _, k in ipairs(G.furnSlots(d)) do -- 미니 카운터 칸은 산 만큼 열림 (진열장 단계와 따로)
+	for _, k in ipairs(G.openSlotsForTier(G.displayTier(d))) do
+		table.insert(out, k)
+	end
+	for _, k in ipairs(G.furnSlots(d)) do -- 진열 가구 칸은 산 만큼 열림 (진열장 단계와 따로)
 		table.insert(out, k)
 	end
 	return out

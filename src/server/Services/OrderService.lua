@@ -183,8 +183,8 @@ end
 local function showGuest(player, plot, i, o)
 	removeGuest(plot)
 	Sales = Sales or require(script.Parent:WaitForChild("SalesService"))
-	local cf = Sales.orderSeat(i)
-	local m = cf and Sales.buildGuest(cf, o.cust)
+	local cf, seated = Sales.orderSeat(i) -- 손님 의자(가구 상점 stool)·OrderSeat면 앉음 (D59)
+	local m = cf and Sales.buildGuest(cf, o.cust, seated)
 	if m then
 		m.Name = "OrderGuest"
 		m:SetAttribute("OrderGuest", true)
