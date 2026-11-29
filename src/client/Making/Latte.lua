@@ -17,7 +17,15 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 
 local Latte = {}
 
-Latte.GOOD_TOL = 0.05 -- 목표선에서 이만큼 안이면 "딱 맞음" (서버 G.Dessert.goodTol과 같게)
+Latte.GOOD_TOL = 0.05 -- 목표선에서 이만큼 안이면 "딱 맞음" (서버 GrowthConfig G.Desserts.goodTol이 있으면 그 값)
+do
+	local ok, G = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
+	end)
+	if ok and type(G) == "table" and type(G.Desserts) == "table" and tonumber(G.Desserts.goodTol) then
+		Latte.GOOD_TOL = tonumber(G.Desserts.goodTol)
+	end
+end
 local COFFEE = 0.3 -- 처음 커피 높이 (컵 안 높이 비율)
 local FOAM = 0.1 -- 거품 높이
 local RATE0, RATE1, RAMP = 0.16, 0.42, 1.6 -- 붓는 빠르기 (초당 비율): 누른 직후 → RAMP초 뒤

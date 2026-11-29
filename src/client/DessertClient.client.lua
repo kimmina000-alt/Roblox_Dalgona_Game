@@ -4,6 +4,7 @@
 --   Remotes.DessertAction:InvokeServer("start", menu) → { ok, id, target(0~1), reason }   (재료 확인·차감은 서버)
 --   Making/Latte 미니게임 (5~8초)
 --   Remotes.DessertAction:InvokeServer("finish", id, { level, t }) → { ok, good, coins, reason }   (good·×1.2는 서버가 다시 판정)
+--   못 끝내면 ("cancel", id) — 재료는 finish 때 차감이라 안 사라짐 (서버 feat/order-1204 6f6d253, DessertService)
 -- 미니게임 동안은 걷기를 멈춤. Studio에서만 _G.LatteTest(target)으로 서버 없이 한 판.
 
 local Players = game:GetService("Players")
@@ -71,9 +72,19 @@ local function make(menu)
 	hold(true)
 	local r = Latte.play({ target = s.target })
 	hold(false)
-	local ok2, f = pcall(function()
-		return rf:InvokeServer("finish", s.id, { level = r.level, t = r.t })
-	end)
+	local id = s.id or s.token
+	local ok2, f = false, nil
+	if not r.quit then
+		ok2, f = pcall(function()
+			return rf:InvokeServer("finish", id, { level = r.level, t = r.t })
+		end)
+	end
+	if not (ok2 and type(f) == "table" and f.ok) then
+		-- 못 끝냄(창이 닫힘·너무 빠름·오류): 손님·재료가 묶여 있지 않게 취소
+		pcall(function()
+			rf:InvokeServer("cancel", id)
+		end)
+	end
 	busy = false
 	if ok2 and type(f) == "table" and f.ok then
 		if f.coins then
