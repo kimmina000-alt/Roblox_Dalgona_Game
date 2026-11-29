@@ -1,11 +1,12 @@
 -- 대량 납품 화면 (D47, 묶음 1201, GDD 14장): 공장 제어대 [납품] 탭 · 성장 창 공장 탭 요약 · 출고장 칠판이 같이 씀
 --   주문 3칸: 주문처 · 도안 · 최소 품질 · 수량 · 포장 필요 · 상자 진행 n/N (상자 1개 = 25개) · 예상 보상
 --   버튼: [이 주문 만들기] [보관함에서 넣기], 다 차면 [출고!]. 빈 칸은 다음 주문까지 남은 시간.
--- 서버 형식 (저장·부지 세션이 정하면 맞춤, 지금은 가정): PlayerState.growth.factory.delivery =
---   { box = 25, orders = { { id, client, icon, shape | shapes = {id, id}, minQ, qty, filled, pack, reward, active }
---                          | { empty = true, nextAt = 서버 시각 } × 3 } }
---   Remotes.DeliveryAction:InvokeServer("make" | "fill" | "ship", 주문 id) → { ok, reason, msg }
--- 서버 데이터가 없으면 Studio에서만 예시 주문을 보여 줌 (화면 확인용, sample = true)
+-- 서버 (판매 세션 feat/delivery-1201 4f7dbd7): Remotes.DeliveryAction:InvokeServer(what, a)
+--   "get" → { ok, unlocked, reason?, active(0~3), boxSize, orders = { [1..3] = { slot, empty, nextAt } 또는
+--            { slot, id, client, clientName, shapes = { {id, name} }, minQ, pack, n, got, boxes, boxesNeed, coins, total, ready, active, expiresAt } } }
+--   "pick", k (0 = 멈춤) / "fromStorage", k / "ship", k → { ok, reason?, msg, … }. 0.4초 안 다시 부르면 "천천히!" ("get"은 제한 없음)
+-- 화면 안에서는 주문을 { id = slot, client = 이름, icon, shapes = {id…}, minQ, qty, filled, pack, reward, active, ready } 로 바꿔 씀.
+-- Remote가 없으면 Studio에서만 예시 주문 (sample = true)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -48,21 +49,85 @@ local function sample()
 	return SAMPLE
 end
 
--- 지금 납품 데이터 (없으면 Studio에서만 예시, 아니면 nil)
-function M.data(state)
-	local f = state and state.growth and state.growth.factory
-	local d = f and f.delivery
-	if type(d) == "table" then
-		return d
+local ICON = { school = "✏️", festival = "🎪", dept = "🏬", park = "🎡" }
+
+local function remote()
+	local r = ReplicatedStorage:FindFirstChild("Remotes")
+	return r and r:FindFirstChild("DeliveryAction")
+end
+
+-- 서버 주문 → 화면 주문
+local function norm(o)
+	if o.empty then
+		return { empty = true, nextAt = o.nextAt or 0, id = o.slot }
 	end
-	if RunService:IsStudio() then
-		return sample()
+	local ids = {}
+	for _, sh in ipairs(o.shapes or {}) do
+		table.insert(ids, type(sh) == "table" and sh.id or sh)
 	end
-	return nil
+	return {
+		id = o.slot,
+		client = o.clientName or o.client,
+		icon = ICON[o.client] or "📦",
+		shapes = ids,
+		minQ = o.minQ,
+		qty = o.n,
+		filled = o.got or 0,
+		pack = o.pack,
+		reward = (o.total and o.total > 0) and o.total or nil,
+		coins = o.coins,
+		active = o.active,
+		ready = o.ready,
+		expiresAt = o.expiresAt,
+	}
+end
+
+local cache, cacheAt, fetching = nil, 0, false
+-- 서버에서 다시 받음 (막힘, 돌려줌)
+function M.fetch()
+	local r = remote()
+	if not r then
+		cache = RunService:IsStudio() and sample() or nil
+		return cache
+	end
+	fetching = true
+	local ok, res = pcall(function()
+		return r:InvokeServer("get")
+	end)
+	fetching = false
+	cacheAt = os.clock()
+	if ok and type(res) == "table" then
+		if res.unlocked == false or res.ok == false then
+			cache = { locked = true, reason = res.reason or "공장(Lv25)을 사면 납품 주문이 열려요", orders = {} }
+		else
+			local orders = {}
+			for k = 1, 3 do
+				local o = res.orders and res.orders[k]
+				orders[k] = o and norm(o) or { empty = true, nextAt = 0, id = k }
+			end
+			cache = { box = res.boxSize or BOX, active = res.active, orders = orders }
+		end
+	end
+	return cache
+end
+
+-- 지금 납품 데이터 (받아 둔 것, 2초 지나면 뒤에서 다시 받음). state는 안 씀 (예전 호출과 맞추려고 받기만)
+function M.data(_state)
+	if not cache or (os.clock() - cacheAt > 2 and not fetching) then
+		if cache then
+			task.spawn(M.fetch)
+		else
+			M.fetch()
+		end
+	end
+	return cache
 end
 
 local function shapeNames(o)
 	local ids = o.shapes or { o.shape }
+	if #ids == 0 then
+		ids = { o.shape }
+	end
 	local names = {}
 	for _, id in ipairs(ids) do
 		local e = ShapeCatalog.get(id or "")
@@ -114,7 +179,7 @@ function M.summary(o, box)
 	local names = shapeNames(o)
 	local full, total = boxes(o, box)
 	local title = string.format("%s %s · %s %d개", o.icon or "📦", o.client or "주문", names, o.qty or 0)
-	local state = (o.filled or 0) >= (o.qty or 1) and "✅ 출고할 수 있어요!" or string.format("상자 %d/%d (%d/%d개)", full, total, o.filled or 0, o.qty or 0)
+	local state = (o.ready or (o.filled or 0) >= (o.qty or 1)) and "✅ 출고할 수 있어요!" or string.format("상자 %d/%d (%d/%d개)", full, total, o.filled or 0, o.qty or 0)
 	local sub = string.format("%s 이상%s · %s · 약 %s코인%s", Q_KO[o.minQ] or tostring(o.minQ), o.pack and " · 🎁 포장" or "", state, comma(M.reward(o)), o.active and " · 만드는 중" or "")
 	return title, sub
 end
@@ -128,6 +193,7 @@ function M.mountTab(page, opts)
 	})
 	local sampleTag = UI.text({ Text = "예시 주문 (서버 전)", Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, -26), Size = UDim2.fromOffset(160, 20), TextSize = 13, TextColor3 = C.white, Outline = C.bad, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 16, Parent = page })
 	local timers = {} -- 빈 칸 남은 시간 글씨 { label, nextAt }
+	local api = {}
 	local busy = false
 
 	local function act(what, id)
@@ -145,10 +211,12 @@ function M.mountTab(page, opts)
 			return
 		end
 		busy = true
+		local serverWhat = ({ make = "pick", fill = "fromStorage", ship = "ship", stop = "pick" })[what] or what
 		local ok, res = pcall(function()
-			return r:InvokeServer(what, id)
+			return r:InvokeServer(serverWhat, what == "stop" and 0 or id)
 		end)
 		busy = false
+		M.fetch()
 		local good = ok and type(res) == "table" and res.ok
 		if good and what == "ship" then
 			UI.coinSound()
@@ -158,6 +226,8 @@ function M.mountTab(page, opts)
 		end
 		if opts.refresh then
 			task.spawn(opts.refresh)
+		elseif api then
+			api.render()
 		end
 	end
 
@@ -197,18 +267,16 @@ function M.mountTab(page, opts)
 		coinIcon.Position = UDim2.new(0.5, -40, 0, 112)
 		UI.text({ Text = string.format("약 %s (+%d%%)", comma(M.reward(o)), math.floor(BONUS * 100 + 0.5)), TextSize = 15, FontFace = UI.F.round, TextColor3 = C.ink, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, -36, 0, 112), Size = UDim2.new(0.5, 30, 0, 20), ZIndex = 14, Parent = c })
 		-- 버튼
-		local done = (o.filled or 0) >= (o.qty or 1)
+		local done = o.ready or (o.filled or 0) >= (o.qty or 1)
 		if done then
 			local ship = UI.button({ Text = "🚚 출고!", Color = C.red, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 56), TextSize = 22, ZIndex = 14, Parent = c })
 			ship.Activated:Connect(function()
 				act("ship", o.id)
 			end)
 		else
-			local make = UI.button({ Text = o.active and "✓ 만드는 중" or "이 주문 만들기", Color = o.active and C.green or C.yellow, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -52), Size = UDim2.new(1, -16, 0, 40), TextSize = 16, ZIndex = 14, Parent = c })
+			local make = UI.button({ Text = o.active and "✓ 만드는 중 (멈추기)" or "이 주문 만들기", Color = o.active and C.green or C.yellow, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -52), Size = UDim2.new(1, -16, 0, 40), TextSize = 16, ZIndex = 14, Parent = c })
 			make.Activated:Connect(function()
-				if not o.active then
-					act("make", o.id)
-				end
+				act(o.active and "stop" or "make", o.id)
 			end)
 			local fillBtn = UI.button({ Text = "보관함에서 넣기", Color = C.cyan, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 40), TextSize = 16, ZIndex = 14, Parent = c })
 			fillBtn.Activated:Connect(function()
@@ -217,7 +285,6 @@ function M.mountTab(page, opts)
 		end
 	end
 
-	local api = {}
 	function api.render(state)
 		for _, ch in ipairs(holder:GetChildren()) do
 			if ch:IsA("GuiObject") then
@@ -227,6 +294,10 @@ function M.mountTab(page, opts)
 		table.clear(timers)
 		local d = M.data(state)
 		sampleTag.Visible = d ~= nil and d.sample == true
+		if d and d.locked then
+			UI.text({ Text = "🔒 " .. tostring(d.reason), TextSize = 20, TextColor3 = C.cream, Outline = C.woodDark, TextWrapped = true, Size = UDim2.new(1, 0, 0, 60), ZIndex = 13, Parent = holder })
+			return
+		end
 		if not d then
 			UI.text({ Text = "납품 주문을 불러오는 중이에요", TextSize = 18, TextColor3 = C.cream, Outline = C.woodDark, Size = UDim2.new(1, 0, 0, 30), ZIndex = 13, Parent = holder })
 			return
@@ -244,10 +315,28 @@ function M.mountTab(page, opts)
 		end
 	end
 	-- 남은 시간은 1초마다 (탭이 보일 때만)
+	-- 탭이 보이는 동안 1초마다 남은 시간, 2초마다 서버에서 다시 받아 바뀌었으면 다시 그림
+	local function sig(d)
+		local t = {}
+		for _, o in ipairs(d and d.orders or {}) do
+			table.insert(t, string.format("%s:%s:%s:%s:%s", tostring(o.id), tostring(o.filled), tostring(o.active), tostring(o.ready), tostring(o.empty)))
+		end
+		return table.concat(t, ",") .. tostring(d and d.locked)
+	end
 	task.spawn(function()
+		local last, n = nil, 0
 		while page.Parent do
 			task.wait(1)
-			if page.Visible then
+			n += 1
+			if page.Visible and page:FindFirstAncestorWhichIsA("LayerCollector") and page:FindFirstAncestorWhichIsA("LayerCollector").Enabled then
+				if n % 2 == 0 then
+					local d = M.fetch()
+					local s = sig(d)
+					if s ~= last then
+						last = s
+						api.render()
+					end
+				end
 				api.tick()
 			end
 		end
