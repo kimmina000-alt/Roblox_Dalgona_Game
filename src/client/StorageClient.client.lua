@@ -124,6 +124,12 @@ local function build(group)
 		end
 	end
 	haveText, buyButtons = {}, {}
+	-- 칸 너비 = 재료 수에 맞춤 (서랍장 5개: 포장지·나무젓가락·빵끈·연탄·커피, 묶음 1204)
+	local layout = grid:FindFirstChildOfClass("UIGridLayout")
+	if layout then
+		local n = math.max(4, #group.ids)
+		layout.CellSize = UDim2.new(1 / n, -8, 1, -4)
+	end
 	for i, id in ipairs(group.ids) do
 		local ing = ING[id]
 		if ing then

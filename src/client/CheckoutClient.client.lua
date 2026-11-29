@@ -159,6 +159,7 @@ end)
 ---------------------------------------------------------------- 손님 찾기 · 매 프레임 갱신
 local customers = {} -- [model] = true (줄 속성을 볼 손님들)
 
+local dessertBubbles = {} -- [model] = BillboardGui (디저트 주문 말풍선, 아래)
 local function watch(m)
 	if not (m:IsA("Model") and m.Name == "Customer") or customers[m] then
 		return
@@ -168,6 +169,10 @@ local function watch(m)
 		if not parent then
 			customers[m] = nil
 			removeBar(m)
+			if dessertBubbles[m] then
+				dessertBubbles[m]:Destroy()
+				dessertBubbles[m] = nil
+			end
 		end
 	end)
 end
@@ -190,6 +195,24 @@ local function queueCount(plot)
 	return n
 end
 
+-- 디저트 주문 손님 말풍선 (묶음 1204, 서버 G.Desserts.menu[id] = { name, icon })
+local function dessertBubble(m, id)
+	local menu = G.Desserts and G.Desserts.menu and G.Desserts.menu[id]
+	local name = menu and menu.name or (id == "latte" and "달고나 라테" or id)
+	local icon = menu and menu.icon or "☕"
+	local head = headOf(m)
+	if not head then
+		return nil
+	end
+	local bb = new("BillboardGui", { Name = "DessertBubble", Adornee = head, Size = UDim2.fromOffset(150, 64), StudsOffsetWorldSpace = Vector3.new(0, 3, 0), LightInfluence = 0, MaxDistance = 70, ResetOnSpawn = false, Parent = gui })
+	bb:SetAttribute("Dessert", id)
+	local card = new("Frame", { Size = UDim2.new(1, 0, 1, -10), BackgroundColor3 = C.cream, Parent = bb }, { UI.corner(14), UI.stroke(C.woodDark, 3) })
+	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(14, 14), Rotation = 45, BackgroundColor3 = C.cream, ZIndex = 0, Parent = bb }, { UI.stroke(C.woodDark, 3) })
+	UI.text({ Text = icon, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(0, 34, 1, 0), Parent = card })
+	UI.text({ Text = name, TextSize = 15, TextWrapped = true, Position = UDim2.fromOffset(38, 2), Size = UDim2.new(1, -42, 1, -4), Parent = card })
+	return bb
+end
+
 local acc = 0
 RunService.Heartbeat:Connect(function(dt)
 	acc += dt
@@ -199,7 +222,7 @@ RunService.Heartbeat:Connect(function(dt)
 	acc = 0
 	local now = workspace:GetServerTimeNow()
 	local plot = myPlot()
-	local newFront = nil
+	local newFront, frontQ = nil, math.huge
 	-- 꾸미기 화면 동안은 인내 막대를 숨김 (아래 큰 버튼과 겹치지 않게)
 	local bui = playerGui:FindFirstChild("BuildUi")
 	local hide = bui ~= nil and bui.Enabled
@@ -217,11 +240,32 @@ RunService.Heartbeat:Connect(function(dt)
 			b.fill.BackgroundColor3 = k > 0.5 and C.green or (k > 0.2 and C.yellow or C.red)
 			local fa = m:GetAttribute("FrontAt")
 			b.tipL.Visible = q == 1 and type(fa) == "number" and now - fa <= FAST
-			if q == 1 and plot and m:IsDescendantOf(plot) then
-				newFront = m
+			-- [계산]은 디저트 주문 손님(속성 Dessert)을 건너뛰고 그다음 진열 손님에게 (서버 Checkout도 건너뜀, 묶음 1204)
+			if plot and m:GetAttribute("Dessert") == nil and q < frontQ and m:IsDescendantOf(plot) then
+				newFront, frontQ = m, q
 			end
 		elseif bars[m] then
 			removeBar(m)
+		end
+	end
+	-- 디저트 주문 말풍선 (☕ 달고나 라테): 속성 Dessert가 있는 손님 머리 위, 건네면 서버가 nil로
+	for m in pairs(customers) do
+		local id = m:GetAttribute("Dessert")
+		local bb = dessertBubbles[m]
+		if type(id) == "string" then
+			if not bb or bb:GetAttribute("Dessert") ~= id then
+				if bb then
+					bb:Destroy()
+				end
+				dessertBubbles[m] = dessertBubble(m, id)
+				bb = dessertBubbles[m]
+			end
+			if bb then
+				bb.Enabled = not hide
+			end
+		elseif bb then
+			bb:Destroy()
+			dessertBubbles[m] = nil
 		end
 	end
 	if newFront ~= front then

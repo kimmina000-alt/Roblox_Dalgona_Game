@@ -52,38 +52,46 @@ local levelText = label({ Name = "Level", Text = "1", FontFace = UI.F.round, Tex
 local ingBar = new("Frame", {
 	Name = "Ingredients",
 	Position = UDim2.fromOffset(10, 142), -- 코인·보관함 알약 아래 (2026-11-24 사용자 요청), 2026-11-25: 왼쪽 선 = 코인 동그라미 왼쪽(10), 살짝 아래로
-	Size = UDim2.fromOffset(0, 36),
-	AutomaticSize = Enum.AutomaticSize.X,
+	Size = UDim2.fromOffset(0, 0),
+	AutomaticSize = Enum.AutomaticSize.XY,
 	BackgroundColor3 = C.pill,
 	BackgroundTransparency = 0.25,
 	Parent = panel,
 }, {
-	UI.corner("round"),
+	UI.corner(16),
 	UI.stroke(C.woodDark, 2),
-	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }),
+	-- 재료가 8개(묶음 1204: 우유·커피)라 한 줄 4칸씩 접음
+	new("UIGridLayout", { CellSize = UDim2.fromOffset(78, 28), CellPadding = UDim2.fromOffset(4, 2), FillDirectionMaxCells = 4, SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local ingText = {}
 local function ingPrefix(ing) -- 연탄은 이모지 대신 그린 아이콘을 앞에 따로 둠
 	return ing.id == "coal" and "" or (ing.icon .. " ")
 end
 for i, ing in ipairs(G.Ingredients) do
+	-- 재료 한 칸 (연탄은 그린 아이콘 + 숫자)
+	local cell = new("Frame", { Name = ing.id, LayoutOrder = i, BackgroundTransparency = 1, Parent = ingBar })
+	local tx = 0
 	if ing.id == "coal" then
-		UI.coal(ingBar, 20, 2).LayoutOrder = i * 2 - 1
+		local ic = UI.coal(cell, 20, 2)
+		ic.AnchorPoint = Vector2.new(0, 0.5)
+		ic.Position = UDim2.new(0, 0, 0.5, 0)
+		tx = 24
 	end
 	ingText[ing.id] = label({
-		Name = ing.id,
-		LayoutOrder = i * 2,
+		Name = "Value",
 		Text = ingPrefix(ing) .. "0",
 		FontFace = UI.F.round,
-		TextSize = 18,
+		TextSize = 17,
 		TextColor3 = C.white,
-		Size = UDim2.fromOffset(0, 30),
-		AutomaticSize = Enum.AutomaticSize.X,
-		Parent = ingBar,
+		Position = UDim2.fromOffset(tx, 0),
+		Size = UDim2.new(1, -tx, 1, 0),
+		TextScaled = true,
+		Parent = cell,
 	})
+	new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11, Parent = ingText[ing.id] })
 end
-local saveWarn = label({ Name = "SaveWarn", Position = UDim2.fromOffset(10, 186), Size = UDim2.fromOffset(300, 20), TextSize = 14, TextColor3 = C.white, Outline = C.bad, Text = "⚠ 저장 안 됨 (DataStore 꺼짐)", Visible = false, Parent = panel })
+local saveWarn = label({ Name = "SaveWarn", Position = UDim2.fromOffset(10, 212), Size = UDim2.fromOffset(300, 20), TextSize = 14, TextColor3 = C.white, Outline = C.bad, Text = "⚠ 저장 안 됨 (DataStore 꺼짐)", Visible = false, Parent = panel })
 
 ---------------------------------------------------------------- 레벨 아래: 코인 · 달고나 보관함 알약 (2026-11-24 사용자 요청: 레벨 밑으로, 가운데 화면을 비움)
 local top = new("Frame", {
