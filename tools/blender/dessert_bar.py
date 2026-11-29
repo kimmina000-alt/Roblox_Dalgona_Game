@@ -189,7 +189,7 @@ arc_tube(j, [(JX + 0.5, 0, 1.25), (JX + 0.85, 0, 1.15), (JX + 0.9, 0, 0.75), (JX
 
 
 # ── 아이스크림·토스트 미니게임 메시 (묶음 1209, 제작 화면 세션, ReplicatedStorage.Assets.Dessert) — x +20부터 ──
-#   색을 바꿔 쓰는 부품(IceBall·Toast_Crumb)은 흰 칸으로 칠해 둠: 코드가 TextureID = "" 로 지우고 Color로 맛·굽기 색을 넣음
+#   색을 바꿔 쓰는 부품(IceBall·ToastBread_Crumb)은 흰 칸으로 칠해 둠: 코드가 TextureID = "" 로 지우고 Color로 맛·굽기 색을 넣음
 IX = 20.0
 t_ = part("IceTub", "미니게임 아이스크림 통 (지름 2.4, 높이 1.4, 안쪽 아이스크림 윗면 높이 1.26). 원점 = 바닥 가운데 (Blender x 20)")
 lathe(t_, [(0, 0), (1.1, 0), (1.2, 0.1), (1.2, 1.4), (1.12, 1.4), (1.12, 1.3), (0, 1.3)], WHITE, seg=28, c=(IX, 0, 0))
@@ -207,7 +207,7 @@ ball(bl, (26.5, 0, 0.45), 0.42, WHITE, seg=(18, 12))
 for k in range(8):   # 아래 테두리 울퉁불퉁 (퍼 낸 모양)
     a = math.radians(k * 45)
     ball(bl, (26.5 + math.cos(a) * 0.36, math.sin(a) * 0.36, 0.2), 0.12, WHITE, seg=(8, 6))
-# 식빵: 속(Toast_Crumb, 색 바꿈) + 테두리(Toast_Crust)
+# 식빵 ToastBread: 속(ToastBread_Crumb, 색 바꿈) + 테두리(ToastBread_Crust)
 BX = 29.0
 tc = part("ToastBread_Crumb", "미니게임 식빵 속 (Studio Model ToastBread 안, 피벗 = 아래 가운데) (앞뒤 넓은 면, 1.7 × 1.8 × 0.22). 흰 칸 → 코드가 Color로 굽기 단계 색. 원점 = 빵 가운데 (Blender x 29)")
 crumb_pts = [(-0.8, -0.85), (0.8, -0.85), (0.8, 0.45), (0.65, 0.75), (0.3, 0.9), (-0.3, 0.9), (-0.65, 0.75), (-0.8, 0.45)]
