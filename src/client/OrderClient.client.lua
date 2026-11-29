@@ -178,13 +178,15 @@ local function buildBubble(plot)
 	local q = plot:GetAttribute("OrderMinQ") or "Normal"
 	local countL = UI.text({ Text = "", Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 26), TextSize = 19, TextColor3 = gr and gr.color or C.ink, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, Parent = btn })
 	UI.text({ Text = string.rep("★", STARS[q] or 1) .. string.rep("☆", 3 - math.min(3, STARS[q] or 1)) .. (plot:GetAttribute("OrderPack") and "  🎁" or ""), Position = UDim2.fromOffset(8, 30), Size = UDim2.new(1, -16, 0, 24), TextSize = 20, TextColor3 = C.gold, Outline = Color3.fromRGB(150, 100, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
-	local _, fill, label = UI.bar({ Position = UDim2.fromOffset(12, 60), Size = UDim2.new(1, -24, 0, 18), Color = C.green, TextSize = 13, Parent = btn })
+	local barBack, fill, label = UI.bar({ Position = UDim2.fromOffset(12, 60), Size = UDim2.new(1, -24, 0, 18), Color = C.green, TextSize = 13, Parent = btn })
 	UI.text({ Text = mine and "탭해서 팔기" or "주문 손님", Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 16), TextSize = 12, FontFace = UI.F.bold, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
 	if mine then
 		btn.Activated:Connect(openPicker)
 	end
 	local untilT = plot:GetAttribute("OrderUntil")
 	local total = type(untilT) == "number" and math.max(1, untilT - workspace:GetServerTimeNow()) or 1
+	-- 2026-12-04 (서버 feat/order-1204): 주문 손님은 시간 제한 없음 → OrderUntil = nil이면 시계 막대를 숨김
+	barBack.Visible = type(untilT) == "number"
 	bubbles[plot] = { bb = bb, fill = fill, label = label, countL = countL, total = total, name = e and e.name or "?" }
 end
 
@@ -251,6 +253,7 @@ RunService.Heartbeat:Connect(function()
 	for plot, b in pairs(bubbles) do
 		b.bb.Enabled = not hide
 		local untilT = plot:GetAttribute("OrderUntil")
+		b.fill.Parent.Visible = type(untilT) == "number" -- 시간 제한이 없으면(nil) 막대 숨김
 		if type(untilT) == "number" then
 			local left = math.max(0, untilT - now)
 			local k = math.clamp(left / b.total, 0, 1)
