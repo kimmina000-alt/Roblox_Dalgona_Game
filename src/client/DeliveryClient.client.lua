@@ -13,12 +13,14 @@
 --   그 안 표시 부품 (안 보임): DockDoor(셔터 문, LookVector = 뒷길 쪽), DockRoller(상자 → 셔터, 길이 = 부품 Z, LookVector = 셔터 쪽),
 --     DockBoxPile(상자 더미 바닥 가운데), TruckStop(트럭 멈추는 자리, LookVector = 트럭 앞), TruckSpawn·TruckExit(뒷길 양 끝, LookVector = 가는 쪽),
 --     ObjectValue BackShutter = 가게 3D의 "공장 뒤 셔터"(Role) 부품 (뒷벽 전체 그림, 36 × 27)
---   Remotes.DeliveryAction:InvokeServer("get") → { orders = { {slot, ready, …} } } / ("ship", k) → { ok, reason }
+--   Remotes.DeliveryAction:InvokeServer("ship") → { ok, reason, coins, exp, boxes } (다 찬 주문)
+--   (서버는 Factory<i> 속성 DeliveryBoxes 등과 Remotes.DeliveryShipped도 보내지만, 두 번 재생되지 않게 여기서는 Plot<i>.Delivery만 씀)
 --   부지 속성 OwnerUserId = 주인
 -- 3D (3D 세션 tools/blender/delivery.py, 레퍼런스/delivery/dalgona_delivery_parts.txt): ReplicatedStorage.Assets.Delivery
---   Shutter (판 Shutter_Slat01 맨 아래 ~ 12, 각 높이 2.29, 원점 = 문 아래 가운데 벽면) — 있으면 BackShutter 그림 대신 이걸 세움 (내 화면)
---   Truck (원점 = 바닥 가운데, 앞 = -Z, 뒷문 Truck_DoorL/R 경첩 x ∓3.45 z 8.6 바깥으로 약 100°, 바퀴 Truck_Wheel_* 축 = X, 짐칸 바닥 2.6)
---   Box (DeliveryBox + 앞면 스티커 판 DeliveryBox_Sticker, 원점 = 바닥 가운데, 앞 = -Z)
+--   Shutter (판 Shutter_Slat01 맨 아래 ~ 08 각 높이 1.25 + 감는 통 Shutter_Box, 원점 = 문 아래 가운데 벽면) → DockDoor(10 × 10) 자리에 세움
+--   Truck (길이 15 × 폭 7, 원점 = 바닥 가운데, 앞 = -Z, 짐칸 문 한 장 CargoDoor 위 모서리 경첩 z +7.3 → 바깥으로 들어 올림,
+--     바퀴 Truck_Wheel_* 축 = X, 짐칸 바닥 2.6) — 뒷문 두 짝 Truck_DoorL/R이어도 됨
+--   Box (1.6 × 1.2 × 1.6, 에셋 피벗 = 가운데, 앞 = -Z 비움 → 코드가 앞면에 도안 그림. DeliveryBox_Sticker 판이 있으면 그 위)
 --   Roller (Roller_Frame·Roller_Rollers, 길이 12, 윗면 2.6, 원점 = 바닥 가운데, 상자는 -Z 끝으로) — DockRoller 자리에 늘 세움 (공장이 있을 때)
 -- 에셋이 없으면 Part 임시 모양.
 
@@ -150,6 +152,11 @@ local function floorY(pos, fallback)
 	return r and r.Position.Y or fallback
 end
 
+local function flat(v)
+	v = Vector3.new(v.X, 0, v.Z)
+	return v.Magnitude > 1e-4 and v.Unit or Vector3.zAxis
+end
+
 -- 부품의 세계 위아래 반 높이 (돌아가 있어도)
 local function halfHeight(p)
 	local cf, s = p.CFrame, p.Size / 2
@@ -162,14 +169,22 @@ localRoot.Parent = workspace
 
 ---------------------------------------------------------------- 상자
 
-local BOX_SIZE = Vector3.new(2.42, 1.62, 2.44) -- 3D 상자 크기 (임시 상자도 같게)
+local BOX_SIZE = Vector3.new(1.6, 1.2, 1.6) -- 3D 상자 크기 (에셋이 있으면 거기서 잼, 임시 상자도 같게)
+local boxMeasured = false
 
--- 피벗 = 바닥 가운데, 앞 = -Z (3D와 같음)
+-- 여기서 쓰는 상자 피벗 = 바닥 가운데, 앞 = -Z (3D 에셋 피벗은 가운데라 바닥으로 옮김)
 local function makeBox(parent, shape, cf)
 	local src = asset("Box")
 	local box
 	if src then
 		box = cloneStatic(src, parent)
+		box:PivotTo(CFrame.new())
+		local bcf, size = box:GetBoundingBox()
+		if not boxMeasured then
+			boxMeasured = true
+			BOX_SIZE = size
+		end
+		box.WorldPivot = CFrame.new(bcf.X, bcf.Y - size.Y / 2, bcf.Z)
 		box:PivotTo(CFrame.new())
 	else
 		box = Instance.new("Model")
@@ -192,7 +207,8 @@ local function makeBox(parent, shape, cf)
 					d.CastShadow = false
 				end
 			end
-			local at = plate and plate:IsA("BasePart") and plate.Position or Vector3.new(0, BOX_SIZE.Y * 0.45, -BOX_SIZE.Z / 2)
+			-- 스티커 판이 없으면 앞(-Z) 면 가운데
+			local at = plate and plate:IsA("BasePart") and plate.Position or Vector3.new(0, BOX_SIZE.Y * 0.5, -BOX_SIZE.Z / 2)
 			-- 세운 그림의 면은 +Z → 180° 돌려 상자 앞(-Z)을 보게
 			look:PivotTo(CFrame.new(at.X, at.Y, at.Z - 0.04) * CFrame.Angles(0, math.pi, 0))
 			look.Parent = box
@@ -280,7 +296,6 @@ end
 
 -- 셔터: 3D 셔터가 있으면 BackShutter 그림 자리에 세우고 그림은 내 화면에서 숨김.
 -- 없으면 BackShutter 그림 부품 자체를 올리고, 그것도 없으면 DockDoor 자리에 임시 판.
-local SLAT_H = 2.29
 local function buildShutter(rec)
 	if rec.shutter and (rec.shutter.model == nil or rec.shutter.model.Parent) then
 		return rec.shutter
@@ -289,60 +304,55 @@ local function buildShutter(rec)
 	local door = dock(f, "DockDoor")
 	local ref = f:FindFirstChild("BackShutter")
 	local back = ref and ref:IsA("ObjectValue") and ref.Value
-	if not (door or back) then
-		return nil
-	end
-	local out = (door and door.CFrame.LookVector) or Vector3.zAxis
-	out = Vector3.new(out.X, 0, out.Z).Unit
 	local sh = { parts = {} }
-	local src = asset("Shutter")
-	if src and back and back:IsA("BasePart") then
-		local bottom = back.Position - Vector3.new(0, halfHeight(back), 0)
-		local m = cloneStatic(src, rec.folder)
-		m.Name = "DeliveryShutter"
-		-- 원점 = 문 아래 가운데 벽면. 감는 통(-Z 쪽)이 공장 안쪽에 오게: 모델 -Z = 안쪽
-		m:PivotTo(CFrame.lookAt(bottom, bottom - out))
-		back.LocalTransparencyModifier = 1
-		sh.hidden = back
-		sh.model = m
-		local topY = -math.huge
-		for _, d in ipairs(m:GetDescendants()) do
-			if d:IsA("BasePart") and d.Name:match("^Shutter_Slat%d+") then
-				table.insert(sh.parts, { p = d, cf = d.CFrame })
-			elseif d:IsA("BasePart") and d.Name == "Shutter_Box" then
-				topY = d.Position.Y - d.Size.Y * 0.3
+	if door then
+		-- 셔터 = DockDoor(트럭 문, 10 × 10) 자리. 원점 = 문 아래 가운데 벽면, 감는 통(-Z 쪽)이 공장 안쪽
+		local out = flat(door.CFrame.LookVector)
+		local bottom = door.Position - Vector3.new(0, halfHeight(door), 0)
+		local src = asset("Shutter")
+		local m
+		local topY
+		if src then
+			m = cloneStatic(src, rec.folder)
+			m:PivotTo(CFrame.lookAt(bottom, bottom - out))
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") and d.Name:match("^Shutter_Slat%d+") then
+					table.insert(sh.parts, { p = d, cf = d.CFrame })
+				elseif d:IsA("BasePart") and d.Name == "Shutter_Box" then
+					topY = d.Position.Y - d.Size.Y * 0.3
+				end
 			end
+		else
+			-- 임시: 가로 판 8장 + 감는 통
+			m = Instance.new("Model")
+			m.Parent = rec.folder
+			local H, W = door.Size.Y, door.Size.X
+			local base = CFrame.lookAt(bottom, bottom + out)
+			for k = 1, 8 do
+				local p = part(m, "Shutter_Slat", Vector3.new(W, H / 8 * 0.92, 0.18), base * CFrame.new(0, H / 8 * (k - 0.5), 0), C.shutter, Enum.Material.Metal)
+				table.insert(sh.parts, { p = p, cf = p.CFrame })
+			end
+			part(m, "Shutter_Box", Vector3.new(W + 0.6, 0.9, 0.9), base * CFrame.new(0, H + 0.45, 0.3), C.frame, Enum.Material.Metal)
 		end
-		if topY == -math.huge then
-			topY = bottom.Y + SLAT_H * 12
+		m.Name = "DeliveryShutter"
+		sh.model = m
+		local maxTop = -math.huge
+		for _, e in ipairs(sh.parts) do
+			maxTop = math.max(maxTop, e.cf.Position.Y + e.p.Size.Y / 2)
 		end
-		sh.topY = topY
-		sh.height = topY - bottom.Y
+		sh.topY = topY or maxTop
+		sh.height = math.max(sh.topY - bottom.Y, 1)
+		sh.at = door.Position
 	elseif back and back:IsA("BasePart") then
-		-- 임시: 뒷벽 그림 판 통째로 올림 (위로 갈수록 투명)
+		-- 문 표시가 없으면: 뒷벽 그림 판 통째로 올림 (위로 갈수록 투명)
 		sh.parts = { { p = back, cf = back.CFrame } }
 		sh.height = halfHeight(back) * 2
 		sh.topY = back.Position.Y + sh.height
 		sh.whole = true
-	elseif door then
-		local m = Instance.new("Model")
-		m.Name = "DeliveryShutter"
-		m.Parent = rec.folder
-		local H, W = door.Size.Y, door.Size.X
-		local bottom = door.Position - Vector3.new(0, H / 2, 0)
-		local base = CFrame.lookAt(bottom, bottom + out)
-		for k = 1, 8 do
-			local p = part(m, "Shutter_Slat", Vector3.new(W, H / 8 * 0.92, 0.18), base * CFrame.new(0, H / 8 * (k - 0.5), 0), C.shutter, Enum.Material.Metal)
-			table.insert(sh.parts, { p = p, cf = p.CFrame })
-		end
-		part(m, "Shutter_Box", Vector3.new(W + 0.6, 0.9, 0.9), base * CFrame.new(0, H + 0.45, 0.3), C.frame, Enum.Material.Metal)
-		sh.model = m
-		sh.topY = bottom.Y + H
-		sh.height = H
+		sh.at = back.Position
 	else
 		return nil
 	end
-	sh.at = (door and door.Position) or back.Position
 	rec.shutter = sh
 	return sh
 end
@@ -403,18 +413,7 @@ local function shipButton(rec, show)
 		busy = true
 		label.Text = "…"
 		local ok, r = pcall(function()
-			local g = rf:InvokeServer("get")
-			local k = nil
-			for _, o in ipairs(type(g) == "table" and g.orders or {}) do
-				if type(o) == "table" and o.ready then
-					k = o.slot
-					break
-				end
-			end
-			if not k then
-				return { ok = false, reason = "다 찬 주문이 없어요" }
-			end
-			return rf:InvokeServer("ship", k)
+			return rf:InvokeServer("ship") -- 인자 없으면 서버가 다 찬 주문을 출고 (feat/delivery-1201 18cee5a)
 		end)
 		busy = false
 		if label.Parent then
@@ -494,11 +493,11 @@ local function makeTruck(parent)
 		m.Parent = parent
 		local root = part(m, "Root", Vector3.new(0.2, 0.2, 0.2), CFrame.new(), C.mint, nil, { Transparency = 1 })
 		m.PrimaryPart = root
-		part(m, "Chassis", Vector3.new(6.4, 0.7, 17), CFrame.new(0, 1.75, 0), C.frame, Enum.Material.Metal)
-		part(m, "Cab", Vector3.new(7, 4.6, 4.6), CFrame.new(0, 4.4, -6), C.mint)
-		part(m, "Truck_Glass", Vector3.new(6.2, 1.6, 0.1), CFrame.new(0, 5.4, -8.32), C.glass, Enum.Material.Glass, { Transparency = 0.4 })
-		part(m, "Bumper", Vector3.new(7.2, 0.7, 0.5), CFrame.new(0, 1.9, -8.55), C.cream)
-		local cargo = part(m, "Cargo", Vector3.new(7.4, 5.8, 12.4), CFrame.new(0, 5.5, 2.3), C.pink)
+		part(m, "Chassis", Vector3.new(6, 0.7, 14.6), CFrame.new(0, 1.75, 0), C.frame, Enum.Material.Metal)
+		part(m, "Cab", Vector3.new(6.6, 4.4, 4.2), CFrame.new(0, 4.3, -5.2), C.mint)
+		part(m, "Truck_Glass", Vector3.new(5.8, 1.6, 0.1), CFrame.new(0, 5.3, -7.32), C.glass, Enum.Material.Glass, { Transparency = 0.4 })
+		part(m, "Bumper", Vector3.new(6.8, 0.7, 0.5), CFrame.new(0, 1.9, -7.4), C.cream)
+		local cargo = part(m, "Cargo", Vector3.new(7, 5.8, 10.2), CFrame.new(0, 5.5, 2.1), C.pink)
 		for _, face in ipairs({ Enum.NormalId.Left, Enum.NormalId.Right }) do
 			local g = Instance.new("SurfaceGui")
 			g.Face = face
@@ -516,28 +515,33 @@ local function makeTruck(parent)
 			t.TextColor3 = Color3.fromRGB(150, 70, 100)
 			t.Parent = g
 		end
+		part(m, "CargoDoor", Vector3.new(6.8, 5.5, 0.15), CFrame.new(0, 5.6, 7.3), C.cream)
 		for _, sx in ipairs({ -1, 1 }) do
-			local d = part(m, sx < 0 and "Truck_DoorL" or "Truck_DoorR", Vector3.new(3.4, 5.5, 0.15), CFrame.new(sx * 1.75, 5.6, 8.6), C.cream)
-			d.Name = sx < 0 and "Truck_DoorL" or "Truck_DoorR"
-			for _, z in ipairs({ -5.6, 5.3 }) do
-				local w = part(m, "Truck_Wheel_" .. (z < 0 and "F" or "R") .. (sx < 0 and "L" or "R"), Vector3.new(0.96, 2.6, 2.6), CFrame.new(sx * 3.13, 1.3, z), C.tire)
+			for _, z in ipairs({ -4.6, 4.4 }) do
+				local w = part(m, "Truck_Wheel_" .. (z < 0 and "F" or "R") .. (sx < 0 and "L" or "R"), Vector3.new(0.96, 2.6, 2.6), CFrame.new(sx * 3.0, 1.3, z), C.tire)
 				w.Shape = Enum.PartType.Cylinder
 			end
 		end
 		m.WorldPivot = CFrame.new()
 	end
 	m.Name = "DeliveryTruck"
-	local tr = { model = m, doors = {}, wheels = {}, spin = 0 }
+	local tr = { model = m, doors = {}, wheels = {}, spin = 0, rearZ = 7.3 }
 	local pv = m:GetPivot()
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
 			local rel = pv:ToObjectSpace(d.CFrame)
-			if d.Name == "Truck_DoorL" or d.Name == "Truck_DoorR" then
+			if d.Name == "CargoDoor" then
+				-- 한 장짜리 짐칸 문: 위 모서리 경첩, 바깥(+Z)으로 들어 올림
+				local hinge = CFrame.new(rel.Position.X, rel.Position.Y + d.Size.Y / 2, rel.Position.Z)
+				table.insert(tr.doors, { p = d, hinge = hinge, off = hinge:ToObjectSpace(rel), lift = true })
+				tr.rearZ = rel.Position.Z
+			elseif d.Name == "Truck_DoorL" or d.Name == "Truck_DoorR" then
 				local left = d.Name == "Truck_DoorL"
 				-- 경첩 = 문 바깥 세로 끝 (L = -X 끝, R = +X 끝)
 				local hingeX = rel.Position.X + (left and -1 or 1) * d.Size.X / 2
 				local hinge = CFrame.new(hingeX, rel.Position.Y, rel.Position.Z)
 				table.insert(tr.doors, { p = d, hinge = hinge, off = hinge:ToObjectSpace(rel), sign = left and -1 or 1 })
+				tr.rearZ = rel.Position.Z
 			elseif d.Name:match("^Truck_Wheel") then
 				table.insert(tr.wheels, { p = d, rel = rel, r = math.max(d.Size.Y, d.Size.Z) / 2 })
 			end
@@ -560,7 +564,8 @@ local function placeTruck(tr, cf, doorK)
 		w.p.CFrame = cf * w.rel * CFrame.Angles(-tr.spin, 0, 0)
 	end
 	for _, d in ipairs(tr.doors) do
-		d.p.CFrame = cf * d.hinge * CFrame.Angles(0, math.rad(DOOR_DEG * doorK) * d.sign, 0) * d.off
+		local rot = d.lift and CFrame.Angles(-math.rad(DOOR_DEG * doorK), 0, 0) or CFrame.Angles(0, math.rad(DOOR_DEG * doorK) * d.sign, 0)
+		d.p.CFrame = cf * d.hinge * rot * d.off
 	end
 end
 
@@ -571,11 +576,6 @@ local function bez(a, b, c, t)
 	local v = (b - a) * 2 * u + (c - b) * 2 * t
 	return p, v
 end
-local function flat(v)
-	v = Vector3.new(v.X, 0, v.Z)
-	return v.Magnitude > 1e-4 and v.Unit or Vector3.zAxis
-end
-
 ---------------------------------------------------------------- 코인 → HUD
 
 local function coinTarget()
@@ -742,8 +742,8 @@ local function play(rec, info)
 	local top = Vector3.new(0, ROLLER_TOP, 0)
 	local rollStart = (rollCF * CFrame.new(0, 0, rollLen / 2)).Position + top
 	local rollEnd = (rollCF * CFrame.new(0, 0, -rollLen / 2)).Position + top
-	local inTruck1 = (stopCF * CFrame.new(0, ROLLER_TOP, 7.6)).Position
-	local inTruck2 = (stopCF * CFrame.new(0, ROLLER_TOP, 1.5)).Position
+	local inTruck1 = (stopCF * CFrame.new(0, ROLLER_TOP, truck.rearZ - 0.9)).Position
+	local inTruck2 = (stopCF * CFrame.new(0, ROLLER_TOP, truck.rearZ - 5.5)).Position
 	local boxLook = flat(rollEnd - rollStart)
 	local path = { rollStart, rollEnd, inTruck1, inTruck2 }
 	local segLen, total = {}, 0
@@ -924,7 +924,7 @@ local function play(rec, info)
 			carrier = porter(rec, info.owner, stage) or false
 			if carrier and pile0 then
 				carrier.from = pile0.Position + flat(rollStart - pile0.Position) * -2.2
-				carrier.to = (stopCF * CFrame.new(2.6, 0, 9.8)).Position
+				carrier.to = (stopCF * CFrame.new(2.6, 0, truck.rearZ + 1.4)).Position
 				carrier.to = Vector3.new(carrier.to.X, carrier.from.Y, carrier.to.Z)
 			elseif carrier then
 				carrier = false
