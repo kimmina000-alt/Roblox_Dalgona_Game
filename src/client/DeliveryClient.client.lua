@@ -279,6 +279,22 @@ local function buildRoller(rec)
 	local m
 	if src then
 		m = cloneStatic(src, rec.folder)
+		-- 에셋 길이(Z)를 DockRoller 길이에 맞춤 (2026-11-29: 공장 라인 끝 → 셔터, 12보다 짧음). 원점 = 바닥 가운데라 Z만 늘이고 줄임
+		local _, asz = m:GetBoundingBox()
+		local k = (asz.Z > 0.1) and (len / asz.Z) or 1
+		if math.abs(k - 1) > 0.01 then
+			local pv = m:GetPivot()
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") then
+					local l = pv:ToObjectSpace(d.CFrame)
+					-- 부품 축 중 모델 Z에 가까운 쪽을 늘임
+					local sx, sy, sz = math.abs(l.RightVector.Z), math.abs(l.UpVector.Z), math.abs(l.LookVector.Z)
+					local s = d.Size
+					d.Size = Vector3.new(s.X * (1 + (k - 1) * sx), s.Y * (1 + (k - 1) * sy), s.Z * (1 + (k - 1) * sz))
+					d.CFrame = pv * (CFrame.new(l.X, l.Y, l.Z * k) * l.Rotation)
+				end
+			end
+		end
 		m:PivotTo(cf)
 	else
 		m = Instance.new("Model")
@@ -337,6 +353,15 @@ local function buildShutter(rec)
 		end
 		m.Name = "DeliveryShutter"
 		sh.model = m
+		-- 셔터가 뒷벽 철판 전체 크기라 (2026-11-29) 철판 벽 그림(Role "공장 뒤 셔터")은 내 화면에서 숨김: 셔터가 올라가면 뚫린 문으로 보이게
+		local plotM = f.Parent
+		if plotM then
+			for _, d in ipairs(plotM:GetDescendants()) do
+				if d:IsA("BasePart") and d:GetAttribute("Role") == "공장 뒤 셔터" then
+					d.LocalTransparencyModifier = 1
+				end
+			end
+		end
 		local maxTop = -math.huge
 		for _, e in ipairs(sh.parts) do
 			maxTop = math.max(maxTop, e.cf.Position.Y + e.p.Size.Y / 2)
