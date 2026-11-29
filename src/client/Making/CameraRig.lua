@@ -24,8 +24,9 @@ local POSES = {
 	melt = { Vector2.new(-5.9, 0.0), 16.2 }, -- 국자 (CameraRig.track으로 국자를 따라가며 화면 가운데에 둠)
 	soda = { Vector2.new(-4.4, 0.0), 16.4 }, -- 국자 + 소다 통 (게이지 위로). 통에 담가 휘저으니 통이 화면 안쪽에 오게 (2026-11-19)
 	-- 붓기: 항공샷 그대로 (2026-11-19). 기울여 붓는 동안 국자는 화면 위로 올라간 것처럼 사라지고 떨어지는 반죽만 보임 (Pour.lua)
-	pour = { Vector2.new(5.8, -0.5), 12.4, 0.55 }, -- 2026-11-20: 막대 꽂을 때(누르기)와 같은 화면. 철판 + 오른쪽 분홍 버튼
-	press = { Vector2.new(5.8, -0.5), 12.4, 0.55 }, -- 앞쪽에서 비스듬히: 반죽 두께(옆면)가 보이게 (2026-11-19) -- 철판 + 오른쪽 뒤로 비킨 누름판
+	-- 2026-11-30 (묶음 1212): 기울기 0.55 → 0.4. 카메라가 화로(플레이어 쪽) 위로 덜 넘어가서 화면 아래 화로가 덜 크게 보임
+	pour = { Vector2.new(5.8, -0.5), 12.4, 0.4 }, -- 2026-11-20: 막대 꽂을 때(누르기)와 같은 화면. 철판 + 오른쪽 분홍 버튼
+	press = { Vector2.new(5.8, -0.5), 12.4, 0.4 }, -- 앞쪽에서 비스듬히: 반죽 두께(옆면)가 보이게 (2026-11-19) -- 철판 + 오른쪽 뒤로 비킨 누름판
 	stamp = { Vector2.new(5.0, 0.8), 14.1 }, -- 철판 + 오른쪽 모양 틀
 	result = { Vector2.new(6.7, 0.2), 12.2 }, -- 달고나는 왼쪽 (오른쪽은 결과 창)
 }
@@ -81,7 +82,9 @@ local function counterCenter(key)
 		end
 	elseif key == "pour" or key == "press" then
 		if plate then
-			return plate + Vector2.new(0.7, 0.9) -- 2026-11-21 사용자: 시선을 내려 테이블이 화면 위쪽으로 (누름판 아래 모양 틀까지 보이게)
+			-- 2026-11-30 (묶음 1212, 사용자 "철판이 화면 가운데에"): 예전엔 plate + (0.7, 0.9)에 SHIFT까지 빼서 철판이 왼쪽 위로 치우치고
+			-- 아래로 화로가 크게 보였음. 철판 가운데를 그대로 화면 가운데에 (SHIFT 안 뺌)
+			return plate, true
 		end
 	elseif key == "stamp" then
 		local cu = localXZ(ws:FindFirstChild("Cutter"))
@@ -114,7 +117,8 @@ function CameraRig.poseFor(key)
 	end
 	local p = POSES[STEP_POSE[key] or key] or POSES.sugar
 	local c, y = p[1], p[2]
-	c = counterCenter(STEP_POSE[key] or key) or c
+	local cc, noShift = counterCenter(STEP_POSE[key] or key)
+	c = cc or c
 	local tilt = p[3] or TILT
 	-- 세로 화면은 옆이 좁으니 더 높이 올라감
 	local vp = workspace.CurrentCamera.ViewportSize
@@ -126,7 +130,9 @@ function CameraRig.poseFor(key)
 		c += Vector2.new(1.9, 0)
 	end
 	local h = y - TABLE_TOP
-	c -= Vector2.new(0, h * SHIFT)
+	if not noShift then
+		c -= Vector2.new(0, h * SHIFT)
+	end
 	local look = origin:PointToWorldSpace(Vector3.new(c.X, TABLE_TOP, c.Y))
 	local pos = origin:PointToWorldSpace(Vector3.new(c.X, y, c.Y + h * tilt))
 	-- 화면 위쪽 = 테이블 안쪽(-Z)
