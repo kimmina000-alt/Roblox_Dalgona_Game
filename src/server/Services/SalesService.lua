@@ -673,7 +673,25 @@ local function workbenchCF(shop)
 		wbSize = sz or Vector3.new(4.8, 1.2, 1.5)
 	end
 	local z = c.Z - half.Z - G.WorkbenchDisplay.gap - wbSize.Z / 2
-	return pcf * CFrame.new(c.X, floorY, z)
+	-- 가게 입구 자리(G.Build.entry, 몸 2 × 2칸 = 4 × 4)를 막으면 옆(X)으로 비켜 놓음 (2026-12-02 시험: 가게 안 작업대 바로 앞이 입구라
+	-- 진열장이 입구를 1스터드 막아 손님 길 검사가 늘 실패하고 사람도 못 지나감)
+	local x = c.X
+	local B = G.Build
+	if B and B.entry and B.walk then
+		local cell = B.cell or 2
+		local ex0 = B.walk.x0 + math.floor((B.entry.X - B.walk.x0) / cell) * cell
+		local ez0 = B.walk.z0 + math.floor((B.entry.Z - B.walk.z0) / cell) * cell
+		local ex1, ez1 = ex0 + cell * 2, ez0 + cell * 2
+		local hx, hz = wbSize.X / 2, wbSize.Z / 2
+		if z - hz < ez1 and z + hz > ez0 and x - hx < ex1 and x + hx > ex0 then
+			if x >= (ex0 + ex1) / 2 then
+				x = ex1 + hx + 0.2
+			else
+				x = ex0 - hx - 0.2
+			end
+		end
+	end
+	return pcf * CFrame.new(x, floorY, z)
 end
 
 -- 진열장 놓기·옮기기·치우기. 옮겼으면 true (칸 자리를 다시 놓아야 함)
