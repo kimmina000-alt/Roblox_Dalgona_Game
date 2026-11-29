@@ -277,6 +277,37 @@ end
 ---------------------------------------------------------------- 단계 보여 주기
 
 local current = 0
+local makeStep = false
+
+-- 3단계 작은 판 자리: 평소 아래 가운데, 도안 고르기 창(picker)이 있으면 그 창 위 빈 곳에 (높이도 빈 곳에 맞춤)
+local function placeMakePanel(picker)
+	local mp = T.makePanel
+	local w = math.min(mp.width * S, gui.AbsoluteSize.X * mp.maxWidthScale)
+	local h = mp.height * S
+	if picker then
+		local top = picker.AbsolutePosition.Y - gui.AbsolutePosition.Y
+		local free = top - 8
+		if free >= 34 then
+			h = math.min(h, free - 4)
+			w = math.min(mp.width * S * 1.25, gui.AbsoluteSize.X * 0.7) -- 낮아진 만큼 넓게
+			panel.AnchorPoint = Vector2.new(0.5, 0)
+			panel.Position = UDim2.fromOffset(gui.AbsoluteSize.X / 2, math.max(4, (free - h) / 2))
+			panel.Size = UDim2.fromOffset(w, h)
+			body.TextSize = math.clamp(math.floor(h * 0.32), 11, 15 * S)
+			body.Position = UDim2.fromOffset(14 * S, 4)
+			body.Size = UDim2.new(1, -28 * S, 1, -8)
+			count.Visible = false -- 낮은 판이라 "3 / 6"이 글씨와 겹침
+			return
+		end
+	end
+	count.Visible = true
+	panel.AnchorPoint = Vector2.new(0.5, 1)
+	panel.Size = UDim2.fromOffset(w, h)
+	panel.Position = UDim2.new(0.5, 0, 1, -mp.bottom * S)
+	body.Position = UDim2.fromOffset(14 * S, 16 * S)
+	body.Size = UDim2.new(1, -28 * S, 1, -20 * S)
+	body.TextSize = 15 * S
+end
 
 local function stepText(n)
 	local st = T.steps[n]
@@ -285,6 +316,11 @@ local function stepText(n)
 	end
 	local s2 = STORY and STORY.steps and st.key and STORY.steps[st.key]
 	if s2 then
+		-- 1212: 노점(가게 열기 전, 부지 속성 ShopOpen = false)이면 노점 글 (손님이 작업대 앞 진열 칸 앞에 섬)
+		local plot = myPlot()
+		if s2.stallText and plot and plot:GetAttribute("ShopOpen") == false then
+			return (touch and s2.stallTouchText) or s2.stallText
+		end
 		return (touch and s2.touchText) or s2.text or st.text
 	end
 	return (touch and st.touchText) or st.text
@@ -306,18 +342,13 @@ local function show(n)
 	gui.Enabled = true
 	-- 만드는 동안(3단계): 아래 가운데에 작게, 건너뛰기 없이, 입력을 막지 않게 (누르기·찍기는 화면 어디를 눌러도 되는 단계)
 	panel.AnchorPoint = Vector2.new(0.5, 1)
-	if st.key == "make" then
-		local mp = T.makePanel
-		local w = math.min(mp.width * S, gui.AbsoluteSize.X * mp.maxWidthScale)
-		panel.Size = UDim2.fromOffset(w, mp.height * S)
-		panel.Position = UDim2.new(0.5, 0, 1, -mp.bottom * S)
+	makeStep = st.key == "make"
+	if makeStep then
+		placeMakePanel(nil)
 		panel.Active = false
 		skip.Visible = false
-		-- 작은 판: 글씨를 판 전체 폭으로
-		body.Position = UDim2.fromOffset(14 * S, 16 * S)
-		body.Size = UDim2.new(1, -28 * S, 1, -20 * S)
-		body.TextSize = 15 * S
 	else
+		count.Visible = true
 		panel.Size = UDim2.fromOffset(PANEL_W * S, PANEL_H * S)
 		panel.Position = UDim2.new(0.5, 0, 1, -16 * S)
 		skip.Visible = true
@@ -383,6 +414,7 @@ skip.Activated:Connect(function()
 end)
 
 -- 매 프레임: 화살표 통통, 1단계 거리, 6단계 상점 열림, 상점 버튼 화살표 위치
+local lastPickerCheck = 0
 local sentNear, sentShop = false, false
 local lastMaking = 0
 local t = 0
@@ -405,6 +437,22 @@ RunService.RenderStepped:Connect(function(dt)
 				remote:FireServer("near")
 			end
 		end
+	end
+	-- 1212: 3단계 도안 고르기 창이 떠 있으면 안내 판을 창 위 빈 곳으로 (모바일 가로에서 둘째 줄 카드를 가리던 것)
+	if os.clock() - lastPickerCheck > 0.15 then
+		lastPickerCheck = os.clock()
+		local ms = playerGui:FindFirstChild("MakingScreen")
+		local on = ms and ms.Enabled
+		if makeStep then
+			local picker = on and ms:FindFirstChild("CutterPicker", true)
+			placeMakePanel(picker and picker:IsA("GuiObject") and picker.Visible and picker or nil)
+		end
+		-- 1212 사용자: 완성 창(등급·완성도·뽑기 도전/포장 묻기, 결과 창)이 뜨면 안내 판을 제작 화면 아래로 (버튼을 가리지 않게)
+		local function shown(name)
+			local f = on and ms:FindFirstChild(name, true)
+			return f ~= nil and f:IsA("GuiObject") and f.Visible
+		end
+		gui.DisplayOrder = (shown("Ask") or shown("Result")) and (ms.DisplayOrder - 1) or 50
 	end
 	if current > 0 and current <= 2 then
 		local ms = playerGui:FindFirstChild("MakingScreen")
