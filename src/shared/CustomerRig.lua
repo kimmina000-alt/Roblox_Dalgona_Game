@@ -9,32 +9,32 @@
 return {
 	order = { "Ppogeuli", "Kkuldanji", "Mochi", "Godeungeo", "Dotori", "Owl", "Pongpong" },
 	types = {
-		Ppogeuli = { -- tools/blender/npc_customers.py (레퍼런스/NPC.glb, 2026-11-28)
+		Ppogeuli = { -- tools/blender/npc_retopo.py (레퍼런스/npc/강아지.glb, 사용자 리토폴로지 2026-11-29)
 			label = "뽀글이",
 			height = 3.700,
 			mouth = Vector3.new(-0.000, 2.389, -0.885),
-			hand = Vector3.new(1.329, 0.922, 0.229),
+			hand = Vector3.new(1.330, 1.062, 0.227),
 			parts = {
 				Head = { center = Vector3.new(-0.007, 2.796, -0.052), size = Vector3.new(2.125, 1.809, 1.585), joint = Vector3.new(-0.000, 2.036, 0.000) },
-				Body = { center = Vector3.new(-0.014, 1.266, -0.035), size = Vector3.new(1.382, 1.592, 1.340), joint = Vector3.new(-0.000, 0.736, 0.000) },
-				ArmL = { center = Vector3.new(-0.845, 1.354, -0.137), size = Vector3.new(1.075, 0.974, 0.695), joint = Vector3.new(-0.443, 1.841, -0.137) },
-				ArmR = { center = Vector3.new(0.771, 1.453, 0.115), size = Vector3.new(1.171, 1.113, 0.653), joint = Vector3.new(0.415, 1.881, 0.115) },
-				LegL = { center = Vector3.new(-0.306, 0.423, -0.054), size = Vector3.new(0.564, 0.814, 0.628), joint = Vector3.new(-0.295, 0.732, -0.032) },
-				LegR = { center = Vector3.new(0.323, 0.433, 0.028), size = Vector3.new(0.529, 0.866, 0.680), joint = Vector3.new(0.316, 0.762, 0.031) },
+				Body = { center = Vector3.new(-0.014, 1.270, -0.032), size = Vector3.new(1.356, 1.535, 1.296), joint = Vector3.new(-0.000, 0.736, 0.000) },
+				ArmL = { center = Vector3.new(-0.852, 1.488, -0.133), size = Vector3.new(0.908, 0.894, 0.675), joint = Vector3.new(-0.398, 1.711, -0.133) },
+				ArmR = { center = Vector3.new(0.850, 1.491, 0.157), size = Vector3.new(1.005, 0.923, 0.556), joint = Vector3.new(0.370, 1.722, 0.157) },
+				LegL = { center = Vector3.new(-0.306, 0.422, -0.058), size = Vector3.new(0.550, 0.809, 0.613), joint = Vector3.new(-0.281, 0.729, -0.030) },
+				LegR = { center = Vector3.new(0.323, 0.434, 0.028), size = Vector3.new(0.517, 0.863, 0.680), joint = Vector3.new(0.326, 0.762, 0.033) },
 			},
 		},
-		Kkuldanji = { -- 곰돌 모델 = 꿀단지 (2026-11-28 사용자). tools/blender/gomdol.py (레퍼런스/npc/곰돌.glb)
+		Kkuldanji = { -- tools/blender/npc_retopo.py (레퍼런스/npc/곰.glb, 사용자 리토폴로지 2026-11-29)
 			label = "꿀단지",
 			height = 3.800,
 			mouth = Vector3.new(-0.000, 2.296, -0.972),
-			hand = Vector3.new(1.197, 0.985, -0.088),
+			hand = Vector3.new(1.193, 0.988, -0.040),
 			parts = {
 				Head = { center = Vector3.new(-0.000, 2.763, -0.152), size = Vector3.new(1.941, 2.075, 1.540), joint = Vector3.new(-0.000, 1.891, 0.000) },
-				Body = { center = Vector3.new(-0.003, 1.210, 0.000), size = Vector3.new(1.357, 1.319, 1.390), joint = Vector3.new(-0.000, 0.807, 0.000) },
-				ArmL = { center = Vector3.new(-0.842, 1.327, -0.122), size = Vector3.new(0.780, 0.719, 0.581), joint = Vector3.new(-0.543, 1.696, -0.122) },
-				ArmR = { center = Vector3.new(0.766, 1.371, -0.023), size = Vector3.new(0.914, 0.859, 0.484), joint = Vector3.new(0.537, 1.690, -0.023) },
-				LegL = { center = Vector3.new(-0.352, 0.485, -0.026), size = Vector3.new(0.492, 0.928, 0.618), joint = Vector3.new(-0.441, 0.838, -0.014) },
-				LegR = { center = Vector3.new(0.298, 0.472, 0.000), size = Vector3.new(0.601, 0.944, 0.679), joint = Vector3.new(0.339, 0.831, -0.035) },
+				Body = { center = Vector3.new(-0.004, 1.210, 0.000), size = Vector3.new(1.343, 1.310, 1.375), joint = Vector3.new(-0.000, 0.807, 0.000) },
+				ArmL = { center = Vector3.new(-0.845, 1.353, -0.125), size = Vector3.new(0.755, 0.750, 0.568), joint = Vector3.new(-0.493, 1.541, -0.125) },
+				ArmR = { center = Vector3.new(0.850, 1.340, -0.020), size = Vector3.new(0.731, 0.780, 0.470), joint = Vector3.new(0.485, 1.534, -0.020) },
+				LegL = { center = Vector3.new(-0.352, 0.485, -0.026), size = Vector3.new(0.492, 0.928, 0.618), joint = Vector3.new(-0.439, 0.838, -0.001) },
+				LegR = { center = Vector3.new(0.298, 0.472, 0.000), size = Vector3.new(0.601, 0.944, 0.679), joint = Vector3.new(0.331, 0.831, -0.021) },
 			},
 		},
 		Mochi = { -- tools/blender/npc_customers.py (레퍼런스/NPC.glb, 2026-11-28)
@@ -65,18 +65,18 @@ return {
 				LegR = { center = Vector3.new(0.393, 0.682, -0.000), size = Vector3.new(0.765, 1.365, 1.055), joint = Vector3.new(0.356, 1.201, 0.027) },
 			},
 		},
-		Dotori = { -- tools/blender/npc_customers.py (레퍼런스/NPC.glb, 2026-11-28)
+		Dotori = { -- tools/blender/npc_retopo.py (레퍼런스/npc/다람쥐.glb, 사용자 리토폴로지 2026-11-29)
 			label = "도토리",
 			height = 3.700,
 			mouth = Vector3.new(-0.000, 2.360, -0.903),
 			hand = Vector3.new(1.067, 1.089, -0.032),
 			parts = {
 				Head = { center = Vector3.new(-0.000, 2.776, -0.223), size = Vector3.new(1.435, 1.848, 1.486), joint = Vector3.new(-0.000, 2.000, 0.000) },
-				Body = { center = Vector3.new(-0.000, 1.739, 0.876), size = Vector3.new(1.204, 2.328, 3.112), joint = Vector3.new(-0.000, 0.888, 0.000) },
-				ArmL = { center = Vector3.new(-0.633, 1.469, -0.037), size = Vector3.new(0.897, 0.827, 0.402), joint = Vector3.new(-0.408, 1.799, -0.037) },
-				ArmR = { center = Vector3.new(0.676, 1.433, -0.037), size = Vector3.new(0.811, 0.755, 0.402), joint = Vector3.new(0.408, 1.799, -0.037) },
-				LegL = { center = Vector3.new(-0.309, 0.522, -0.000), size = Vector3.new(0.382, 1.045, 0.412), joint = Vector3.new(-0.318, 0.919, 0.014) },
-				LegR = { center = Vector3.new(0.309, 0.518, -0.000), size = Vector3.new(0.382, 1.035, 0.412), joint = Vector3.new(0.318, 0.911, 0.014) },
+				Body = { center = Vector3.new(-0.000, 1.739, 0.876), size = Vector3.new(1.204, 2.328, 3.112), joint = Vector3.new(-0.000, 0.882, 0.000) },
+				ArmL = { center = Vector3.new(-0.633, 1.469, -0.037), size = Vector3.new(0.897, 0.827, 0.402), joint = Vector3.new(-0.270, 1.676, -0.037) },
+				ArmR = { center = Vector3.new(0.676, 1.433, -0.037), size = Vector3.new(0.811, 0.755, 0.402), joint = Vector3.new(0.270, 1.621, -0.037) },
+				LegL = { center = Vector3.new(-0.311, 0.521, 0.000), size = Vector3.new(0.362, 1.035, 0.396), joint = Vector3.new(-0.287, 0.914, 0.018) },
+				LegR = { center = Vector3.new(0.311, 0.521, 0.000), size = Vector3.new(0.362, 1.035, 0.396), joint = Vector3.new(0.287, 0.914, 0.018) },
 			},
 		},
 		Owl = { -- tools/blender/npc_customers.py (레퍼런스/NPC.glb, 2026-11-28)
