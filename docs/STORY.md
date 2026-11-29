@@ -96,7 +96,7 @@
 | go | 어서 와! 여기가 네 노점이란다… 가 보렴 | 여기가 내 노점이에요! 반짝이는 작업대로 가 보세요 |
 | press | …만들 수 있어 | 작업대 앞에서 E를 누르면 달고나를 만들 수 있어요 (폰: 손 모양 버튼) |
 | make | …찍어 보렴 | 모양을 고르고, 설탕을 녹이고, 소다로 부풀린 다음 붓고 눌러서 찍어 보세요 |
-| place | 잘했다! …놓아 보렴 | 잘했어요! 진열장이나 벽 걸이판을 눌러 달고나를 놓아 보세요 |
+| place | 잘했다! …놓아 보렴 | 잘했어요! 다 만든 달고나는 작업대 앞 진열 칸에 바로 놓여요 (D59, UI 세션이 고침) |
 | sale | …팔아 보렴 | 곧 손님이 와서 골라 카운터 앞에 줄을 서요. 손님 위 [계산]을 눌러 팔아 보세요 |
 | shop | 첫 장사 축하한다! …눌러 보렴 | 첫 장사 성공! 재료가 떨어지면 골목 슈퍼에서 사 와요. [슈퍼 가기]를 눌러 보세요 |
 | done | 이제 혼자서도 잘하겠구나… 팔아라! | 이제 혼자서도 할 수 있어요. 맛있는 달고나 많이 팔아요! |
@@ -122,7 +122,7 @@ StoryText는 글만 들고 있어서, 연결하기 전에는 게임이 바뀌지
 
 | 넣을 곳 | 파일 | 할 일 | 담당 |
 |---|---|---|---|
-| 첫 안내 말투 | `src/shared/GrowthConfig.lua` `G.Tutorial` | steps 글·doneText를 `StoryText.Tutorial`에서 읽거나 글을 바꿔 넣기 | 저장·가게 부지/서버 |
+| 첫 안내 말투 | `TutorialClient` ← `StoryText.Tutorial` | **연결함** (UI, `claude/ui-story-cloth-1203` 37a5260) | UI |
 | 할아버지 흔적 지우기 | `src/client/TutorialClient.client.lua` | 숨긴 👴·이름 리본·buildNpc 정리 (선택) | UI |
 | 손님 말풍선 | `src/server/Services/SalesService.lua` `say(...)` 자리 6곳 | `StoryText.line(c.ctype.id, "browse")` 식으로 바꾸기 | 저장·가게 부지/서버 |
 | 먹기 말 | `GrowthConfig` 먹기 `lines`·`lastLine` → SalesService | `line(id, "eat")` / `"eatDone"` | 저장·가게 부지/서버 |
