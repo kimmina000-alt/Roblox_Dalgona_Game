@@ -961,9 +961,11 @@ end
 G.WorkbenchDisplay = {
 	slots = 6,
 	first = 81,
-	asset = "miniCounter",
+	-- 2026-11-29 사용자 "손 작업대만 있을 때 쓰는 거 진열 테이블 1로 교체": 미니 카운터 → 진열 테이블 1 (아크릴 받침 3 × 2, 가구 table1과 같은 칸 배치)
+	asset = "table1",
+	display = { cols = 3, rows = 2, lift = { 0.12, 0.5 }, stand = "acrylic" }, -- 없으면 예전처럼 한 줄 slots칸
 	gap = 0.4, -- 작업대(화면에 보이는 크기) 앞 가장자리와 사이
-	lookSize = 0.72, -- 세워 꽂는 달고나 지름 (폭 4.7을 6등분, 다른 진열은 G.Sales.lookSize 1.15)
+	lookSize = 0.9, -- 세워 꽂는 달고나 지름 (진열 테이블 1과 같음. 예전 미니 카운터 한 줄 6칸은 0.72)
 	standOut = 1.6, -- 노점 손님이 서는 곳: 진열장 앞에서 이만큼
 }
 function G.workbenchSlots()

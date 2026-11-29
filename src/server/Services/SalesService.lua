@@ -279,6 +279,16 @@ local function furnitureSlot(shop, i, item)
 		local W = G.WorkbenchDisplay
 		local cf, size = wm:GetBoundingBox()
 		local k = i - W.first
+		local disp = W.display
+		if disp then -- 진열 테이블 1 (2026-11-29): 가구 진열 칸과 같은 배치 (폭을 cols등분, 앞줄부터, 뒷줄은 lift만큼 높게)
+			local col, row = k % disp.cols, k // disp.cols
+			local wD = math.max(0.2, size.Z / 2 - 0.3)
+			local lx = -size.X / 2 + (col + 0.5) * size.X / disp.cols
+			local lz = -wD + (row + 0.5) * (2 * wD / disp.rows)
+			local lift = disp.lift and disp.lift[row + 1] or 0
+			local pos = cf * Vector3.new(lx, size.Y / 2 + 0.02 + lift, lz)
+			return CFrame.lookAt(pos, pos + cf.LookVector)
+		end
 		-- 폭을 6등분 (달고나는 W.lookSize로 작게, 칸 간격 약 0.79라 안 겹침)
 		local pos = cf * Vector3.new(-size.X / 2 + (k + 0.5) * size.X / W.slots, size.Y / 2 + 0.02, 0)
 		return CFrame.lookAt(pos, pos + cf.LookVector)
@@ -567,11 +577,18 @@ end
 local ACRYLIC = Color3.fromRGB(225, 240, 250)
 local function acrylicStand(shop, k, scf)
 	local FS = G.FurnitureShop
-	if k < FS.slotBase or not scf then
+	if not scf then
 		return nil
 	end
-	local fm = shop.plotModel and shop.plotModel:FindFirstChild("Furn_" .. ((k - FS.slotBase) // FS.slotsEach + 1))
-	local cat = fm and G.furnitureItem(fm:GetAttribute("FurnitureKey") or "")
+	local fm, cat
+	if G.isWorkbenchSlot(k) then -- 작업대 앞 진열 = 진열 테이블 1 (2026-11-29)
+		local W = G.WorkbenchDisplay
+		fm = W.display and W.display.stand == "acrylic" and shop.plotModel and shop.plotModel:FindFirstChild("WorkbenchDisplay")
+		cat = fm and { display = { stand = "acrylic", lookSize = W.lookSize } }
+	elseif k >= FS.slotBase then
+		fm = shop.plotModel and shop.plotModel:FindFirstChild("Furn_" .. ((k - FS.slotBase) // FS.slotsEach + 1))
+		cat = fm and G.furnitureItem(fm:GetAttribute("FurnitureKey") or "")
+	end
 	if not (cat and cat.display and cat.display.stand == "acrylic") then
 		return nil
 	end
