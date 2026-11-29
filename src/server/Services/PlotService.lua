@@ -163,6 +163,19 @@ function PlotService.applyChild(plotModel, child)
 	end
 end
 
+-- 부지 번호의 방향 (buildPlot과 같은 계산): 남쪽 줄은 180° (앞 = 세계 +Z), 북쪽 줄은 0°
+local function plotRotation(index)
+	local slot = P.slots and P.slots[index]
+	if slot and slot[2] == "N" then
+		return CFrame.new()
+	end
+	return CFrame.Angles(0, math.pi, 0)
+end
+-- 작업대 틀이 그려진 가게(1번)의 방향
+local function templatePlotRotation()
+	return plotRotation(1)
+end
+
 local function buildPlot(index, parent)
 	local cf
 	local slot = P.slots and P.slots[index]
@@ -489,8 +502,10 @@ local function buildWorkstation(i, player)
 		end
 	end
 	local c = (mn + mx) / 2
-	-- 틀 바닥 = y 0, 방향 = 자리 표시 기본 방향(부지 방향에서 90° 돈 것)
-	local f0 = CFrame.new(c.X, 0, c.Z) * plot.cframe.Rotation * CFrame.Angles(0, math.pi * 0.5, 0)
+	-- 틀 바닥 = y 0, 방향 = 자리 표시 기본 방향(부지 방향에서 90° 돈 것).
+	-- 2026-11-30 (묶음 1212): 틀(WorkstationLayout)은 1번 가게 자리에 그 가게 방향으로 그려 둔 것이라 기준 방향은 1번 가게 것.
+	-- 예전엔 이 가게(plot.cframe) 방향을 써서 모든 가게 작업대가 세계 기준 같은 방향이 됨 → 북쪽 줄(앞이 -Z)은 앞뒤가 뒤집혔음
+	local f0 = CFrame.new(c.X, 0, c.Z) * templatePlotRotation() * CFrame.Angles(0, math.pi * 0.5, 0)
 	ws:SetAttribute("SpotRel", f0:ToObjectSpace(ws:GetPivot()))
 	placeWorkstation(i, true) -- 처음 놓기 (알바생 미니미는 아직 없음)
 	WorkstationBuilder.setCoal(ws, 1) -- 연탄은 작업대마다 (CoalLeft)
