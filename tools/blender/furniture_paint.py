@@ -1,7 +1,8 @@
-# 사용자 가구 3개 색칠 (2026-11-29, 사용자 결정 PM 전달): 모양은 사용자 것 그대로, 가게 가구 색(나무·크림·분홍)으로.
+# 사용자 가구 3개 색칠 (2026-11-29): 모양은 사용자 것 그대로. 사용자 "모두 나무 재질로 통일, 테이블보만 깅엄으로 플레이어가 종류별로 선택"
+#   → 가구는 나무 세 가지 톤만 (Studio Material = Wood), 테이블보는 따로 텍스처(깅엄 한 장, 0~1 전체)라 코드가 TextureID만 바꿔 종류를 고름.
 #   원본 = 레퍼런스/store 1128.glb (Studio ServerStorage.Assets.Furniture의 출처)
-#     stool       = Cylinder   (둥근 의자)          → 방석 윗면·옆 분홍, 다리 짙은 나무
-#     miniCounter = Cube.057   (손 작업대 앞 긴 진열장) → 윗판 크림, 몸통 나무, 앞 들어간 판 분홍
+#     stool       = Cylinder   (둥근 의자)          → 방석 밝은 나무, 다리 짙은 나무
+#     miniCounter = Cube.057   (손 작업대 앞 긴 진열장) → 윗판·앞 들어간 판 밝은 나무, 몸통 짙은 나무
 #     table3      = Cube.023 (탁자, 나무) + Cube.064 (천) → 천은 깅엄(흰 바탕 + 분홍 체크) 테이블보
 #   텍스처 = 512 × 256 한 장 공용: 왼쪽 256² = 단색 칸 4×4, 오른쪽 256² = 깅엄 8×8 체크 (천 한 장에 한 번 펼침, 체크 약 0.4칸).
 #   좌표·방향은 원본 그대로 (각 MeshPart 가운데 = 원본과 같음) → Studio에서 새 MeshPart.CFrame = 예전 MeshPart.CFrame 으로 바꾸면 그대로 맞음.
@@ -19,6 +20,7 @@ from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 SRC, OUT = argv[0], os.path.abspath(argv[1])
+GINGHAM = os.path.abspath(argv[2]) if len(argv) > 2 else os.path.join(OUT, "gingham_pink.png")   # 기본 천 = 분홍 깅엄 (tools/gingham.py로 만든 것)
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
@@ -101,7 +103,7 @@ def stool_rule(f, lo, hi):
     c = f.calc_center_median()
     seat0 = hi.z - 0.33                 # 방석 두께 (원본 z 1.33~1.64)
     if c.z > seat0:
-        return PINK if f.normal.z > 0.7 else PINK_D
+        return WOOD_L if f.normal.z > 0.7 else WOOD
     return WOOD_D
 
 
@@ -109,14 +111,14 @@ def counter_rule(f, lo, hi):
     c = f.calc_center_median()
     n = f.normal
     if c.z > hi.z - 0.45:               # 윗판 (튀어나온 판)
-        return CREAM if n.z > 0.5 else WOOD_L
+        return WOOD_L if n.z > 0.5 else WOOD
     # 앞(-Y)면 들어간 판: 몸통 앞면보다 안쪽, 테두리 안
     if n.y < -0.8:
         front = min(v.co.y for v in f.verts)
         body_front = lo.y + 0.0
         if c.z > lo.z + 0.35 and c.z < hi.z - 0.7 and abs(c.x - (lo.x + hi.x) / 2) < (hi.x - lo.x) / 2 - 0.45:
-            return PINK
-    return WOOD
+            return WOOD_L
+    return WOOD_D
 
 
 def table_rule(f, lo, hi):
@@ -149,11 +151,19 @@ for f in bm.faces:
         else:
             a, b = (p.x - lo.x) / span, (hi.z - p.z) / span
         a, b = min(max(a, 0.0), 1.0), min(max(b, 0.0), 1.0)
-        l[uvl].uv = ((256 + 1 + a * (GW - 2)) / AW, 1 - (1 + b * (GW - 2)) / AH)
+        l[uvl].uv = (a, 1 - b)        # 천만 자기 텍스처 0~1 전체 (Studio에서 TextureID 바꿔 깅엄 종류 고름)
 me = bpy.data.meshes.new("table3_Cloth")
 bm.to_mesh(me)
 bm.free()
-me.materials.append(mat)
+gimg = bpy.data.images.load(GINGHAM)
+gimg.pack()
+cmat = bpy.data.materials.new("GinghamCloth")
+cmat.use_nodes = True
+gt = cmat.node_tree.nodes.new("ShaderNodeTexImage")
+gt.image = gimg
+gt.interpolation = "Closest"
+cmat.node_tree.links.new(gt.outputs["Color"], cmat.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+me.materials.append(cmat)
 cloth = bpy.data.objects.new("table3_Cloth", me)
 bpy.context.scene.collection.objects.link(cloth)
 
