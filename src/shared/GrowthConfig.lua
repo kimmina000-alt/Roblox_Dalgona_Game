@@ -24,7 +24,7 @@ G.DefaultData = {
 	coins = 100, -- 시작 자금 (ECONOMY_BALANCE 6장 "시작 자금 100")
 	exp = 0,
 	level = 1,
-	ingredients = { sugar = 5, soda = 5, wrapper = 5, chopsticks = 5, twistTie = 5, coal = 1, milk = 0, coffee = 0 }, -- 첫 판을 바로 해 볼 수 있게 5회분 (사용자 확정, 2026-11-20)
+	ingredients = { sugar = 5, soda = 5, wrapper = 5, chopsticks = 5, twistTie = 5, coal = 1, milk = 0, coffee = 0, iceCream = 0, cone = 0, toastBread = 0, butter = 0 }, -- 첫 판을 바로 해 볼 수 있게 5회분 (사용자 확정, 2026-11-20)
 	stock = {}, -- 만든 달고나 { id, s = 도안 id, g = 등급, q = 완성도, p = 판매가, b = 도안 가격, m = 품질 배율, pk = 포장 여부, sl = 진열대 칸(없으면 보관함) }
 	nextItemId = 1, -- 달고나 번호 (들고 다니기·진열 칸을 찾는 데 씀)
 	unlockedShapes = { "Circle", "Square", "Triangle", "Bone" }, -- Common (레벨이 오르면 GrowthService가 더함)
@@ -79,6 +79,11 @@ G.Ingredients = {
 	-- 디저트 바 재료 (D73 안 A 첫 묶음, 2026-12-04 사용자 확정, GDD 24장): 1개 값 약 2~3
 	{ id = "milk", name = "우유", icon = "🥛", pack = 10, price = 25 },
 	{ id = "coffee", name = "커피", icon = "☕", pack = 10, price = 30 },
+	-- 아이스크림·토스트 재료 (D73 둘째 묶음 1209, 사용자 결정): 값은 임시 (기획 세션이 확정해 오는 중, 우유·커피와 같은 결)
+	{ id = "iceCream", name = "아이스크림", icon = "🍨", pack = 10, price = 30 },
+	{ id = "cone", name = "콘", icon = "🍦", pack = 10, price = 20 },
+	{ id = "toastBread", name = "식빵", icon = "🍞", pack = 10, price = 25 },
+	{ id = "butter", name = "버터", icon = "🧈", pack = 10, price = 25 },
 }
 G.IngredientMax = 3000 -- 재료마다 최대 보관량 (D57부터 맨 위 단계 값. 실제 한도는 G.ingredientMax(d, id) = 냉장고·서랍장 단계)
 -- 한 번에 살 수 있는 묶음 수 (2026-11-24 사용자 "10, 50, 100 단위로"): 1·5·10팩 = 재료마다 pack × 1/5/10 (설탕 10/50/100회분, 연탄 5/25/50장). 할인 없음
@@ -86,8 +91,8 @@ G.BuyPacks = { 1, 5, 10 }
 -- 가게 냉장고·서랍장 (2026-11-24 사용자 "냉장고랑 냉장고 옆 서랍장 기능 구현", WORK_PRIORITIES 가게 기능 ②③):
 -- 가게 3D 부품 Role을 누르면 그 칸 재료를 보여 주고 바로 삼. role = 가게 모델 부품 속성 Role
 G.StorageGroups = {
-	{ key = "fridge", role = "냉장고", title = "냉장고 · 식재료", ids = { "sugar", "soda", "milk" } },
-	{ key = "drawer", role = "서랍장", title = "서랍장 · 그 밖의 재료", ids = { "wrapper", "chopsticks", "twistTie", "coal", "coffee" } },
+	{ key = "fridge", role = "냉장고", title = "냉장고 · 식재료", ids = { "sugar", "soda", "milk", "iceCream", "butter" } },
+	{ key = "drawer", role = "서랍장", title = "서랍장 · 그 밖의 재료", ids = { "wrapper", "chopsticks", "twistTie", "coal", "coffee", "cone", "toastBread" } },
 }
 
 -- 1개당 재료 (D4): 설탕은 도안 등급에 따라 1/2/3회분, 소다 1. 포장지·빵끈은 포장할 때만 (사용자 확정 2026-11-20)
@@ -572,10 +577,17 @@ G.Desserts = {
 	goodTol = 0.05,
 	minSeconds = 1.5, -- 이보다 빨리 끝내면 거절 (꾹 눌렀다 떼는 데 걸리는 최소 시간)
 	makeTimeout = 60, -- 만들기 시작하고 이 초 안에 안 끝내면 취소
+	-- 메뉴마다 game = 미니게임 형식 (제작 화면 세션), weight = 디저트 손님이 고르는 비율 (해금된 것끼리, 임시 값 — 기획 확정 전)
+	--   pour  = 라테 "우유 붓기 멈추기": start → target(0~1), finish { level, t } → |level − target| ≤ goodTol
+	--   scoop = 아이스크림 "국자로 둥글게 퍼 올리기 (원 1바퀴)": start → turns, finish { score(0~1, 원 완성도), t } → score ≥ goodScore
+	--   toast = 토스트 "알맞게 구워진 순간 탭": start → toast = { gold = { 시작, 끝 }, burn = 초 }(start부터 초), finish { t = 탭한 초 } → gold 안이면 잘함
 	menu = {
-		latte = { name = "달고나 라테", icon = "☕", level = 8, price = 35, goodMult = 1.2, use = { milk = 1, coffee = 1 } },
+		latte = { name = "달고나 라테", icon = "☕", level = 8, price = 35, goodMult = 1.2, use = { milk = 1, coffee = 1 }, game = "pour", weight = 1 },
+		-- D73 둘째 묶음 (1209, 사용자 결정): 아이스크림 Lv12 · 토스트 Lv15, 잘하면 ×1.2, 달고나 1개(아무 품질)는 라테와 같음
+		iceCream = { name = "달고나 아이스크림", icon = "🍦", level = 12, price = 45, goodMult = 1.2, use = { iceCream = 1, cone = 1 }, game = "scoop", weight = 1, turns = 1 },
+		toast = { name = "달고나 토스트", icon = "🍞", level = 15, price = 40, goodMult = 1.2, use = { toastBread = 1, butter = 1 }, game = "toast", weight = 1, gold = { 3.0, 4.6 }, goldWidth = 0.9, burn = 6.5 },
 	},
-	order = { "latte" }, -- 손님이 고르는 메뉴 (해금된 것 중)
+	order = { "latte", "iceCream", "toast" }, -- 손님이 고르는 메뉴 (해금된 것 중, weight 비율)
 }
 
 -- 계산 (D56, GDD 16장, 2026-11-25 확정 안 A): 손님은 진열대에서 고른 것을 찜하고 카운터 앞(CustomerSpot)에 줄,

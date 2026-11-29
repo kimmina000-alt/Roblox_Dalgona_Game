@@ -1799,14 +1799,29 @@ function SalesService.rollDessert(od)
 	if not hasBar or math.random() >= D.chance then
 		return nil
 	end
-	local list = {}
+	-- 해금된 메뉴 중 weight 비율로 (1209: 아이스크림 Lv12 · 토스트 Lv15)
+	local list, total = {}, 0
 	for _, id in ipairs(D.order) do
 		local m = D.menu[id]
 		if m and (od.level or 1) >= (m.level or 1) then
-			table.insert(list, id)
+			local w = tonumber(m.weight) or 1
+			if w > 0 then
+				table.insert(list, { id = id, w = w })
+				total += w
+			end
 		end
 	end
-	return #list > 0 and list[math.random(#list)] or nil
+	if total <= 0 then
+		return nil
+	end
+	local r = math.random() * total
+	for _, e in ipairs(list) do
+		r -= e.w
+		if r <= 0 then
+			return e.id
+		end
+	end
+	return list[#list].id
 end
 
 -- 줄에서 디저트를 기다리는 맨 앞 손님 (만드는 중이 아닌). 반환 손님 표 | nil
