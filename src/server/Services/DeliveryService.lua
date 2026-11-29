@@ -726,10 +726,13 @@ function DeliveryService.init(dataService, economyService, plotService)
 	Factory.deliverySnapshot = DeliveryService.snapshot -- 성장 상태 growth.factory.delivery (UI 세션)
 	local last = {}
 	fn.OnServerInvoke = function(player, what, a)
-		if what ~= "get" and last[player] and os.clock() - last[player] < 0.4 then
-			return { ok = false, reason = "천천히!" }
+		-- 연타 막기는 바꾸는 동작끼리만 ("get"은 화면이 자주 부르므로 시간도 안 남김 — 남기면 버튼을 처음 눌러도 "천천히!")
+		if what ~= "get" then
+			if last[player] and os.clock() - last[player] < 0.4 then
+				return { ok = false, reason = "천천히!" }
+			end
+			last[player] = os.clock()
 		end
-		last[player] = os.clock()
 		local ok, res = pcall(DeliveryService.action, player, what, a)
 		if not ok then
 			warn("[Delivery]", res)
