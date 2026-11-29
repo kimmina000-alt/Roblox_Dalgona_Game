@@ -14,6 +14,49 @@ local CFG = G.Helper.minime
 
 local Minime = {}
 
+-- 충돌 그룹 (묶음 1208, 사용자 "걸어 다닐 때 알바생과 부딪히지 않고 지나가게"): 부품마다 CanCollide = false여도
+-- R15 Humanoid가 몸통·머리 충돌을 다시 켤 수 있어서, 알바생은 "Helpers", 플레이어 캐릭터는 "PlayerChars" 그룹으로 나누고
+-- 두 그룹끼리만 안 부딪히게 함 (바닥·벽 등 Default 그룹과는 그대로 부딪힘)
+local PhysicsService = game:GetService("PhysicsService")
+local HELPERS, CHARS = "Helpers", "PlayerChars"
+pcall(function()
+	for _, g in ipairs({ HELPERS, CHARS }) do
+		if not PhysicsService:IsCollisionGroupRegistered(g) then
+			PhysicsService:RegisterCollisionGroup(g)
+		end
+	end
+	PhysicsService:CollisionGroupSetCollidable(HELPERS, CHARS, false)
+end)
+Minime.HELPERS = HELPERS
+
+local function setGroup(root, group)
+	local function one(d)
+		if d:IsA("BasePart") then
+			d.CollisionGroup = group
+		end
+	end
+	one(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		one(d)
+	end
+	root.DescendantAdded:Connect(one) -- 앞치마·모자·국자·공정 옷처럼 나중에 붙는 부품도
+end
+Minime.setGroup = setGroup
+
+local function hookCharacter(player)
+	local function onChar(char)
+		setGroup(char, CHARS)
+	end
+	player.CharacterAdded:Connect(onChar)
+	if player.Character then
+		onChar(player.Character)
+	end
+end
+Players.PlayerAdded:Connect(hookCharacter)
+for _, p in ipairs(Players:GetPlayers()) do
+	hookCharacter(p)
+end
+
 local descCache = {} -- [userId] = HumanoidDescription (원본, 쓸 때 Clone)
 
 local function ownerDescription(player)
@@ -202,6 +245,7 @@ function Minime.build(player, parent, footCF, index, skill)
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	end)
 	model:SetAttribute("Minime", true)
+	setGroup(model, HELPERS)
 	model:SetAttribute("HelperIndex", index)
 	model:SetAttribute("OwnerUserId", player.UserId)
 	model.Parent = parent

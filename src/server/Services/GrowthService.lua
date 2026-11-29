@@ -1132,6 +1132,9 @@ local function syncHelpers(player, d)
 					return
 				end
 				m = m or helperModel(player, plot, i, foot)
+				if Minime.setGroup and not m:GetAttribute("Minime") then
+					Minime.setGroup(m, Minime.HELPERS) -- 부품 인형도 플레이어와 안 부딪히게 (묶음 1208)
+				end
 				m.Name = helperName(post, i)
 				m:SetAttribute("Post", post or "")
 				m:SetAttribute("StationKey", post and STATION_KEY[post] or nil)
