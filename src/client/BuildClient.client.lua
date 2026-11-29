@@ -191,7 +191,7 @@ local function refresh()
 	end
 	UI.setButton(rotateBtn, { Enabled = selected ~= nil })
 	storeBtn.Visible = selected ~= nil and selected.furn ~= nil
-	clothBtn.Visible = selected ~= nil and type(selected.key) == "string" and selected.key:match("^table3") ~= nil
+	clothBtn.Visible = selected ~= nil and selected.furn == "table3" -- 테이블보 진열 테이블 (get items[key].furn)
 	UI.setButton(storeBtn, { Enabled = selected ~= nil })
 end
 
@@ -835,9 +835,10 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------- 테이블보 깅엄 색 고르기 (묶음 1203)
--- 6색 중 고르기, 안 산 색은 [200코인] 사기. 서버 형식(저장·부지 세션이 보내 주면 맞춤, 지금은 가정):
---   BuildAction("cloth", key) → { ok, colors = { { id, name, color = Color3, owned } }, current = id, price = 200 }
---   BuildAction("clothSet", key, id) → { ok, reason } (산 색으로 바꿈) / BuildAction("clothBuy", key, id) → { ok, reason } (사고 바로 씀)
+-- 6색 중 고르기, 안 산 색은 [200코인] 사고 바로 씀. 서버 (저장·부지 세션 feat/cloth-1203 3de4bd5):
+--   BuildAction("get") → { …, cloth = { { id, name, tex, price, owned } × 6 }, items["f<번호>"].cloth = 지금 색 (table3만) }
+--   BuildAction("buyCloth", 색 id) → { ok, kind, name, cloth = 새 목록 } / BuildAction("cloth", "f<번호>", 색 id) → { ok, key, kind }
+--   색 정보는 G.ShopCloth.kinds (분홍 기본 무료, 나머지 200)
 local CLOTH_FALLBACK = {
 	{ id = "red", name = "빨강", color = Color3.fromRGB(220, 70, 70) },
 	{ id = "blue", name = "파랑", color = Color3.fromRGB(70, 120, 220) },
@@ -881,15 +882,16 @@ local function openCloth(key)
 			c:Destroy()
 		end
 	end
-	local res = buildAction("cloth", key)
-	local colors, current, price = CLOTH_FALLBACK, nil, 200
-	local serverReady = type(res) == "table" and res.ok and type(res.colors) == "table"
-	if serverReady then
-		colors, current, price = res.colors, res.current, res.price or 200
+	local res = buildAction("get")
+	if not (type(res) == "table" and res.ok and type(res.cloth) == "table") then
+		clothSay("테이블보 서버가 아직 없어요")
+		return
 	end
+	local item = res.items and res.items[key]
+	local current = (item and item.cloth) or (G.ShopCloth and G.ShopCloth.defaultKind) or "pink"
 	clothWin.Visible = true
-	for i, c in ipairs(colors) do
-		local owned = serverReady and (c.owned == true) or (not serverReady and i == 1)
+	for i, c in ipairs(res.cloth) do
+		local owned = c.owned == true or (c.price or 0) <= 0
 		local on = c.id == current
 		local card = UI.card({ LayoutOrder = i, ZIndex = 32, Parent = clothGrid })
 		if on then
@@ -897,26 +899,37 @@ local function openCloth(key)
 			st.Color = C.green
 			st.Thickness = 4
 		end
-		gingham(card, typeof(c.color) == "Color3" and c.color or C.red, 33)
-		local label = on and "✓ 쓰는 중" or (owned and "이 색 쓰기" or string.format("%d코인", price))
+		-- 견본: 서버 tex 그림 (없으면 색 띠 깅엄)
+		if c.tex then
+			new("ImageLabel", { Image = c.tex, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(64, 64), Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 33, Parent = card }, { UI.corner(10), UI.stroke(C.woodDark, 2) })
+		else
+			local fb = CLOTH_FALLBACK[i]
+			gingham(card, fb and fb.color or C.red, 33)
+		end
+		local label = on and "✓ 쓰는 중" or (owned and "이 색 쓰기" or string.format("%d코인", c.price or 200))
 		local b = UI.button({ Text = (c.name and (c.name .. " · ") or "") .. label, Color = on and C.green or (owned and C.yellow or C.cyan), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 42), TextSize = 15, ZIndex = 33, Parent = card })
 		b.Activated:Connect(function()
 			if on then
 				return
 			end
-			if not serverReady then
-				clothSay("테이블보 서버가 아직 없어요")
-				return
-			end
-			local r = buildAction(owned and "clothSet" or "clothBuy", key, c.id)
-			if type(r) == "table" and r.ok then
-				if not owned then
-					UI.coinSound()
+			if not owned then
+				local r = buildAction("buyCloth", c.id)
+				if not (type(r) == "table" and r.ok) then
+					clothSay(type(r) == "table" and (r.reason or "살 수 없어요") or "살 수 없어요")
+					return
 				end
-				clothSay(r.msg or "테이블보를 바꿨어요!")
-				openCloth(key) -- 다시 그림
+				UI.coinSound()
+				task.wait(0.45) -- 서버 연달아 부르기 제한
+			end
+			local r = buildAction("cloth", key, c.id)
+			if type(r) == "table" and r.ok then
+				clothSay(string.format("테이블보를 %s(으)로 바꿨어요!", c.name or c.id))
+				if selected and selected.key == key then
+					selected.cloth = c.id
+				end
+				openCloth(key)
 			else
-				clothSay(type(r) == "table" and (r.reason or r.msg) or "바꿀 수 없어요")
+				clothSay(type(r) == "table" and (r.reason or "바꿀 수 없어요") or "바꿀 수 없어요")
 			end
 		end)
 	end
