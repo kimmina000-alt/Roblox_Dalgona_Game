@@ -244,7 +244,64 @@ for i, ing in ipairs(G.Ingredients) do
 	end
 end
 
+---------------------------------------------------------------- 도구 칸 (D77, 묶음 1214): 슈퍼 계산대 장보기 창 맨 위 "🧰 도구" 줄
+-- 누름판 → 모양틀 기본 묶음(Common 6종). 한 번 사면 계속 씀. 전화 주문 창에서는 숨김.
+-- 서버: PlayerState.tools = { presser = bool, cutters = bool } (없으면 이 줄을 안 보임 = 서버 준비 전),
+--       사기 = Remotes.GrowthAction:InvokeServer("buyTool", id) → { ok, reason }. 값 = G.Tools[id].price
+local TOOLS = G.Tools or { presser = { price = 1000 }, cutters = { price = 3750, needs = "presser" } }
+local TOOL_LIST = {
+	{ id = "presser", icon = "🥞", name = "누름판", desc = "납작하게 눌러 민짜 달고나를 만들어요" },
+	{ id = "cutters", icon = "⭐", name = "모양틀 기본 묶음", desc = "원·네모·세모·뼈다귀·초승달·물방울 6종" },
+}
+local toolRow = new("Frame", { Name = "Tools", LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 108), BackgroundTransparency = 1, Visible = false, ZIndex = 13, Parent = grid }, {
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local toolCards = {}
+for i, t in ipairs(TOOL_LIST) do
+	local card = UI.card({ Name = "Tool_" .. t.id, LayoutOrder = i, Size = UDim2.new(0.5, -4, 1, 0), BackgroundColor3 = Color3.fromRGB(255, 236, 200), ZIndex = 13, Parent = toolRow })
+	local iconBox = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = C.tan, ZIndex = 14, Parent = card }, { UI.corner(12), UI.stroke(C.line, 2) })
+	UI.text({ Text = t.icon, TextSize = 34, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 15, Parent = iconBox })
+	label({ Text = "🧰 " .. t.name, Position = UDim2.fromOffset(76, 8), Size = UDim2.new(1, -84, 0, 26), TextSize = 20, TextScaled = true, ZIndex = 14, Parent = card })
+	local desc = label({ Text = t.desc, Position = UDim2.fromOffset(76, 34), Size = UDim2.new(1, -84, 0, 20), TextSize = 14, FontFace = UI.F.bold, TextColor3 = C.soft, TextScaled = true, ZIndex = 14, Parent = card })
+	new("UITextSizeConstraint", { MaxTextSize = 14, Parent = desc })
+	local b = UI.button({ Name = "BuyTool_" .. t.id, Text = UI.won((TOOLS[t.id] or {}).price or 0), Color = C.yellow, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 76, 1, -8), Size = UDim2.new(1, -84, 0, 42), TextSize = 18, ZIndex = 15, Parent = card })
+	toolCards[t.id] = { card = card, button = b }
+	b.Activated:Connect(function()
+		if busy or not b:GetAttribute("Enabled") then
+			return
+		end
+		busy = true
+		local ok, res = pcall(function()
+			return Remotes:WaitForChild("GrowthAction", 2):InvokeServer("buyTool", t.id)
+		end)
+		if ok and type(res) == "table" and res.ok then
+			UI.coinSound()
+			setMsg(string.format("%s을(를) 샀어요! (-%s)", t.name, UI.won((TOOLS[t.id] or {}).price or 0)), true)
+		else
+			setMsg((ok and type(res) == "table" and (res.reason or res.msg)) or "살 수 없어요", false)
+		end
+		busy = false
+	end)
+end
+
+local function refreshTools()
+	local tools = state and state.tools
+	toolRow.Visible = shopMode == "market" and type(tools) == "table"
+	if not toolRow.Visible then
+		return
+	end
+	for _, t in ipairs(TOOL_LIST) do
+		local info = TOOLS[t.id] or {}
+		local price = info.price or 0
+		local owned = tools[t.id] == true
+		local needOk = not info.needs or tools[info.needs] == true
+		local text = owned and "✓ 가지고 있어요" or (not needOk and "🔒 누름판 먼저") or UI.won(price)
+		UI.setButton(toolCards[t.id].button, { Text = text, Enabled = not owned and needOk and (state.coins or 0) >= price })
+	end
+end
+
 local function refreshButtons()
+	refreshTools()
 	for _, info in ipairs(buyButtons) do
 		info.price = shopMode == "phone" and math.ceil(info.base * (1 + PHONE_FEE)) or info.base
 		info.label.Text = UI.won(info.price)
