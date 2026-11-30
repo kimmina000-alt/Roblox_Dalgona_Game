@@ -132,7 +132,7 @@ function FactoryService.buySkill(dd, key)
 		return false, st.name .. " 손재주는 이미 최고예요"
 	end
 	if dd.coins < cost then
-		return false, string.format("코인이 모자라요 (%d코인 필요)", cost)
+		return false, string.format("돈이 모자라요 (%s 필요)", G.won(cost))
 	end
 	dd.coins -= cost
 	dd.factorySkill = type(dd.factorySkill) == "table" and dd.factorySkill or {}
@@ -316,7 +316,7 @@ function FactoryService.door(player)
 		return
 	end
 	if not d.factory.unlocked then
-		Economy.notify(player, string.format("공장은 Lv%d에 %d코인으로 지어요 (연속 생산 설비 필요)", F.level, F.price))
+		Economy.notify(player, string.format("공장은 Lv%d에 %s으로 지어요 (연속 생산 설비 필요)", F.level, G.won(F.price)))
 	else
 		Economy.notify(player, "뒷문으로 걸어 들어가 제어대에서 생산을 설정해요")
 	end
@@ -443,7 +443,7 @@ function FactoryService.buy(d)
 		return false, string.format("공장은 Lv%d부터예요", F.level)
 	end
 	if d.coins < F.price then
-		return false, string.format("%d코인이 필요해요", F.price)
+		return false, string.format("%s이 필요해요", G.won(F.price))
 	end
 	d.coins -= F.price
 	d.factory.unlocked = true
@@ -510,7 +510,7 @@ function FactoryService.upgrade(d, key)
 		return false, u.name .. "은(는) 다 샀어요"
 	end
 	if d.coins < cost then
-		return false, string.format("%d코인이 필요해요", cost)
+		return false, string.format("%s이 필요해요", G.won(cost))
 	end
 	d.coins -= cost
 	d.factory.ups[key] = cur + 1
@@ -548,7 +548,7 @@ function FactoryService.hire(d, key)
 	end
 	local cost = G.HireCost[n + 1]
 	if d.coins < cost then
-		return false, string.format("%d코인이 필요해요", cost)
+		return false, string.format("%s이 필요해요", G.won(cost))
 	end
 	d.coins -= cost
 	table.insert(d.partTimers, { skill = 0, post = "f_" .. key })
@@ -689,7 +689,7 @@ local function beginJob(dd, k)
 		end
 	end
 	if dd.coins < coins then
-		return "코인 부족"
+		return "돈 부족"
 	end
 	for id, n in pairs(need) do
 		dd.ingredients[id] -= n

@@ -738,7 +738,7 @@ local function action(player, what, key, x, z, r)
 			return { ok = false, reason = "노점 꾸미기를 다 샀어요" }
 		end
 		if d.coins < def.price then
-			return { ok = false, reason = string.format("%d코인이 필요해요", def.price) }
+			return { ok = false, reason = string.format("%s이 필요해요", G.won(def.price)) }
 		end
 		Data.update(player, function(dd)
 			dd.coins -= def.price
@@ -777,7 +777,7 @@ local function action(player, what, key, x, z, r)
 		if not cur then
 			return { ok = false, reason = "테이블보 진열 테이블만 바꿀 수 있어요" }
 		end
-		return { ok = true, colors = clothList(d), current = cur, price = (G.ShopCloth.kinds[2] or {}).price or 200 }
+		return { ok = true, colors = clothList(d), current = cur, price = (G.ShopCloth.kinds[2] or {}).price or 5000 }
 	end
 	-- 테이블보 색 사기 (1203): BuildAction("buyCloth", 색 id). 색마다 한 번
 	if what == "buyCloth" then
@@ -789,7 +789,7 @@ local function action(player, what, key, x, z, r)
 			return { ok = false, reason = "이미 있는 색이에요" }
 		end
 		if d.coins < kind.price then
-			return { ok = false, reason = string.format("%d코인이 필요해요", kind.price) }
+			return { ok = false, reason = string.format("%s이 필요해요", G.won(kind.price)) }
 		end
 		Data.update(player, function(dd)
 			dd.coins -= kind.price
@@ -817,7 +817,7 @@ local function action(player, what, key, x, z, r)
 		end
 		local owned = (kind.price or 0) <= 0 or (type(d.clothOwned) == "table" and d.clothOwned[kind.id] == true)
 		if not owned then
-			return { ok = false, reason = string.format("%s 테이블보를 먼저 사요 (%d코인)", kind.name, kind.price) }
+			return { ok = false, reason = string.format("%s 테이블보를 먼저 사요 (%s)", kind.name, G.won(kind.price)) }
 		end
 		Data.update(player, function(dd)
 			for _, ff in ipairs(dd.furniture or {}) do
@@ -853,7 +853,7 @@ local function action(player, what, key, x, z, r)
 			return { ok = false, reason = string.format("%s %d번째는 Lv%d부터 살 수 있어요", cat.name, n + 1, needLv) }
 		end
 		if d.coins < price then
-			return { ok = false, reason = string.format("%d코인이 필요해요", price) }
+			return { ok = false, reason = string.format("%s이 필요해요", G.won(price)) }
 		end
 		local info = capture(i)
 		local f = { id = d.nextFurnId or 1, k = cat.key }

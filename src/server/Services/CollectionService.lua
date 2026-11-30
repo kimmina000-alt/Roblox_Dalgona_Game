@@ -169,14 +169,14 @@ function CollectionService.onMade(d, shape, result)
 		c.ex = true
 		local coins = price * R.excellentMult
 		d.coins += coins
-		table.insert(notes, { title = "도감 갱신!", text = shape.name .. " · 처음 Excellent", reward = "+" .. coins .. " 코인", icon = "✨" })
+		table.insert(notes, { title = "도감 갱신!", text = shape.name .. " · 처음 Excellent", reward = "+" .. G.won(coins), icon = "✨" })
 	end
 	local newTitles, gold = {}, false
 	if result.grade == "Perfect" and not c.pf then
 		c.pf = true
 		local coins = price * R.perfectMult
 		d.coins += coins
-		table.insert(notes, { title = "금별!", text = shape.name .. " · 처음 Perfect", reward = "+" .. coins .. " 코인", icon = "⭐" })
+		table.insert(notes, { title = "금별!", text = shape.name .. " · 처음 Perfect", reward = "+" .. G.won(coins), icon = "⭐" })
 		newTitles, gold = checkShapeTitles(d)
 	end
 	return notes, ups, newTitles, gold
@@ -223,7 +223,7 @@ function CollectionService.onCustomerMet(player, id)
 		first = true
 	end)
 	if first then
-		notify(player, { title = "새 손님!", text = customerName(id) .. " · 처음 만남", reward = "+" .. R.meetCoins .. " 코인", icon = "👋" })
+		notify(player, { title = "새 손님!", text = customerName(id) .. " · 처음 만남", reward = "+" .. G.won(R.meetCoins), icon = "👋" })
 	end
 end
 
@@ -253,10 +253,10 @@ function CollectionService.onCustomerSold(player, id, n)
 					-- 단골 둘: 좋아하는 도안 공개
 					local fav = d.custFav and d.custFav[id]
 					local favName = fav and ShapeCatalog.get(fav) and ShapeCatalog.get(fav).name or nil
-					table.insert(notes, { title = "하트 2", text = name .. (favName and (" · 좋아하는 도안: " .. favName) or ""), reward = "+" .. R.heart2Coins .. " 코인", icon = "💞" })
+					table.insert(notes, { title = "하트 2", text = name .. (favName and (" · 좋아하는 도안: " .. favName) or ""), reward = "+" .. G.won(R.heart2Coins), icon = "💞" })
 				else
 					-- 나머지 5종: 이제부터 그 손님 팁 +5% (G.heartTip)
-					table.insert(notes, { title = "하트 2", text = name .. " · 우리 가게 단골이 됐어요", reward = "+" .. R.heart2Coins .. " 코인 · 팁 +" .. math.floor(R.heart2Tip * 100 + 0.5) .. "%", icon = "💞" })
+					table.insert(notes, { title = "하트 2", text = name .. " · 우리 가게 단골이 됐어요", reward = "+" .. G.won(R.heart2Coins) .. " · 팁 +" .. math.floor(R.heart2Tip * 100 + 0.5) .. "%", icon = "💞" })
 				end
 			else
 				local t = name .. "네 단골집"

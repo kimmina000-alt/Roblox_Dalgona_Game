@@ -317,6 +317,47 @@ PlayerDataService.MIGRATIONS = {
 			end
 		end
 	end,
+	[21] = function(data)
+		-- v20 → v21 (2026-12-14 D77·D78, 묶음 1214, GDD 25-5·25-7 ③)
+		-- 처음 온 플레이어는 빈 데이터({})가 v0부터 모든 단계를 지나므로 건드리지 않음 (기본값: 1,000원, 도구 없음, 인트로 봄)
+		if data.coins == nil then
+			return
+		end
+		-- ① 돈 단위 = 원: 가진 돈과 저장 안에 돈으로 적힌 값 × 25 (EXP·개수·시간은 그대로)
+		local k = G.MoneyScale or 25
+		local function scale(t, key)
+			if type(t) == "table" and type(t[key]) == "number" then
+				t[key] = math.floor(t[key] * k + 0.5)
+			end
+		end
+		scale(data, "coins")
+		-- 보관함·진열 달고나: 기본값 b, 판매가 p
+		for _, it in ipairs(type(data.stock) == "table" and data.stock or {}) do
+			scale(it, "b")
+			scale(it, "p")
+		end
+		-- 대량 납품 상자: 담은 것 도매가 합 coins
+		local dl = type(data.delivery) == "table" and data.delivery
+		for _, o in pairs(dl and type(dl.orders) == "table" and dl.orders or {}) do
+			scale(o, "coins")
+		end
+		-- 통계 (번 돈·낸 급여)
+		scale(data.stats, "coinsEarned")
+		scale(data.stats, "wagesPaid")
+		-- 오늘 목표 "판매로 N 벌기": 목표·진행 × 25, 글은 새 모양으로
+		local daily = type(data.daily) == "table" and data.daily
+		for _, g in ipairs(daily and type(daily.goals) == "table" and daily.goals or {}) do
+			if type(g) == "table" and g.kind == "earn" then
+				scale(g, "n")
+				scale(g, "p")
+				g.text = string.format("판매로 %s 벌기", G.won(g.n or 0))
+			end
+		end
+		-- ② 도구·인트로 (D77): 이전 저장은 레벨·돈과 상관없이 누름판·모양틀을 다 가진 것으로, 인트로·새 안내는 안 봄 (재료·돈 안 건드림)
+		data.tools = { presser = true, cutters = true }
+		data.introDone = true
+		data.tutorialDone = true
+	end,
 }
 
 local JOB_ID = (game.JobId ~= "" and game.JobId) or ("studio-" .. HttpService:GenerateGUID(false))

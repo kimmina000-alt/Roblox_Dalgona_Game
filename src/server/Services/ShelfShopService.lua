@@ -6,6 +6,9 @@
 --   누르기 = 물건마다 ClickDetector (컴퓨터 마우스·폰 터치 둘 다). 가까이(clickDistance) 있어야 눌림, 서버에서도 거리를 다시 확인.
 --   화면에 보이는 것: 물건에 마우스를 올리면 이름·값 (ClickDetector 커서), 사면 알림(Remotes.Notify)
 --   Workspace.Alley 속성 ShelfRestockAt = 다음 채우는 서버 시각 (workspace:GetServerTimeNow 기준)
+--   도구 (D77, 묶음 1214): 슈퍼 선반 ItemId = "presser" | "cutters" (3D ServerStorage.Assets.Shelf.ShelfPresser / ShelfCutterSet) → EconomyService.buyTool.
+--     재고 없이 늘 있음. 골목에 아직 없으면 시작 때 슈퍼 계산대(MarketCounter) 윗면에 하나씩 놓음 (3D 세션이 선반 자리로 옮기면 그대로 씀).
+--     선반의 Uncommon 이상 모양틀은 모양틀 기본 묶음(cutters)을 산 뒤에만 팜
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -59,6 +62,10 @@ local function buyCutter(player, p)
 		notify(player, entry.name .. " 모양틀은 벌써 있어요")
 		return false
 	end
+	if not G.hasTool(d, "cutters") then
+		notify(player, string.format("%s을(를) 먼저 사요 (누름판 다음)", G.Tools.cutters.name))
+		return false
+	end
 	local need = G.UnlockLevel[entry.grade]
 	local price = cutterPrice(entry)
 	if not (need and price) then
@@ -71,7 +78,7 @@ local function buyCutter(player, p)
 		return false
 	end
 	if d.coins < price then
-		notify(player, string.format("코인이 모자라요 (%d코인 필요)", price))
+		notify(player, string.format("돈이 모자라요 (%s 필요)", G.won(price)))
 		return false
 	end
 	Data.update(player, function(dd)
@@ -79,7 +86,7 @@ local function buyCutter(player, p)
 		table.insert(dd.unlockedShapes, id)
 	end)
 	player:SetAttribute("UnlockedShapes", table.concat(Data.get(player).unlockedShapes, ","))
-	notify(player, string.format("%s 모양틀을 샀어요! (-%d코인)", entry.name, price))
+	notify(player, string.format("%s 모양틀을 샀어요! (-%s)", entry.name, G.won(price)))
 	return true
 end
 
@@ -97,11 +104,17 @@ local function onClick(player, p)
 	local item = p:GetAttribute("ItemId")
 	if item == "cutter" then
 		ok = buyCutter(player, p)
+	elseif G.Tools[item] then
+		-- 도구 (D77): 재고 없이 늘 있음 → 사도 선반에서 안 빠짐
+		local r = Economy.buyTool(player, item, true)
+		if not r.ok and r.reason then
+			notify(player, r.reason)
+		end
 	elseif ING[item] then
 		local r = Economy.shelfBuy(player, item)
 		ok = r and r.ok
 		if ok then
-			notify(player, string.format("%s %d개를 봉지에 담았어요 (-%d코인)", ING[item].name, r.amount, r.cost))
+			notify(player, string.format("%s %d개를 샀어요 (-%s)", ING[item].name, r.amount, G.won(r.cost)))
 		elseif r and r.reason then
 			notify(player, r.reason)
 		end
@@ -131,12 +144,63 @@ local function hook(p)
 	if item == "cutter" then
 		local entry = ShapeCatalog.get(p:GetAttribute("ShapeId") or "")
 		local need = entry and G.UnlockLevel[entry.grade]
-		local what = cutterPrice(entry) and (cutterPrice(entry) .. "코인") or (need and string.format("Lv%d 기본", need)) or "도감 보상"
+		local what = cutterPrice(entry) and G.won(cutterPrice(entry)) or (need and string.format("Lv%d 기본", need)) or "도감 보상"
 		p:SetAttribute("ShelfLabel", entry and string.format("%s 모양틀 · %s", entry.name, what))
 	elseif ING[item] then
-		p:SetAttribute("ShelfLabel", string.format("%s %d개 · %d코인", ING[item].name, ING[item].pack, ING[item].price))
+		p:SetAttribute("ShelfLabel", string.format("%s %d개 · %s", ING[item].name, ING[item].pack, G.won(ING[item].price)))
+	elseif G.Tools[item] then
+		p:SetAttribute("ShelfLabel", string.format("%s · %s", G.Tools[item].name, G.won(G.Tools[item].price)))
 	end
 	setStock(p, true)
+end
+
+-- 도구 상품 (D77): 골목에 ItemId presser·cutters가 없으면 Assets.Shelf의 3D를 슈퍼 계산대 윗면에 놓음. 3D가 없으면 건너뜀
+local TOOL_ASSET = { presser = "ShelfPresser", cutters = "ShelfCutterSet" }
+local function placeTools(alley)
+	local have = {}
+	for _, d in ipairs(alley:GetDescendants()) do
+		local id = d:GetAttribute("ItemId")
+		if id and G.Tools[id] then
+			have[id] = true
+		end
+	end
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
+	local shelf = assets and assets:FindFirstChild("Shelf")
+	local market = alley:FindFirstChild("AlleyMarket")
+	local counter = market and market:FindFirstChild("MarketCounter", true)
+	if not (shelf and counter and counter:IsA("BasePart")) then
+		return
+	end
+	local k = 0
+	for _, id in ipairs(G.ToolOrder or { "presser", "cutters" }) do
+		local tpl = shelf:FindFirstChild(TOOL_ASSET[id])
+		if tpl and not have[id] then
+			k += 1
+			local c = tpl:Clone()
+			c.Name = "Tool_" .. id
+			local cf, size
+			if c:IsA("Model") then
+				cf, size = c:GetBoundingBox()
+			else
+				cf, size = c.CFrame, c.Size
+			end
+			-- 계산대 윗면, 가운데에서 옆으로 나란히 (presser 왼쪽, cutters 오른쪽)
+			local top = counter.CFrame * CFrame.new((k - 1.5) * 2.2, counter.Size.Y / 2 + size.Y / 2, 0)
+			local parts = c:IsA("Model") and c:GetDescendants() or { c }
+			for _, d in ipairs(parts) do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d:SetAttribute("ItemId", id)
+				end
+			end
+			if c:IsA("Model") then
+				c:PivotTo(top * cf:ToObjectSpace(c:GetPivot()))
+			else
+				c.CFrame = top
+			end
+			c.Parent = market
+		end
+	end
 end
 
 local function scan()
@@ -144,6 +208,7 @@ local function scan()
 	if not alley then
 		return 0
 	end
+	pcall(placeTools, alley)
 	for _, d in ipairs(alley:GetDescendants()) do
 		if d:IsA("BasePart") and d:GetAttribute("ItemId") then
 			hook(d)

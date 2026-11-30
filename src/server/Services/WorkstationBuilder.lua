@@ -1171,4 +1171,181 @@ function Builder.counterLayout(ws)
 	ws:SetAttribute("CounterLayout", true)
 end
 
+-- ── 도구에 따른 노점 작업대 모습 (D77, GDD 25-1·25-6, 묶음 1214) ──
+-- 도구가 없는 새 계정 = "낡은" 작업대: 낡은 화로(Assets.WornBrazierMesh, 없으면 지금 화로)·어두운 국자·그을린 철판·바랜 탁상,
+-- 노점 옆 쓰레기 더미(Assets.JunkPile, 없으면 건너뜀). 누름판을 사면 원래 모습으로 (GDD 25-6에 정해진 게 없어 PM 기본안).
+-- 누름판(Presser)은 누름판을 산 뒤, 모양틀(Cutter·틀 쟁반 Stage1Decor.Tray*)은 모양틀 묶음을 산 뒤에만 보임.
+-- 서버에서 바꾸므로 모두에게 보임. 원래 값은 부품 속성 Orig*에 두고 되돌림. 같은 상태로 다시 불러도 아무것도 안 함
+local WORN_PLATE = Color3.fromRGB(70, 66, 62) -- 그을린 철
+local WORN_WOOD = Color3.fromRGB(150, 140, 128) -- 바랜 나무 쪽으로
+local WORN_WOOD_MIX = 0.45
+local WORN_LADLE = Color3.fromRGB(150, 96, 64) -- 국자 CopperShine (214, 132, 72) → 어둡게 (3D 세션 노트)
+local WOOD_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableLeg = true, HandTable = true }
+
+local function setColor(p, worn, wornColor)
+	if p:GetAttribute("OrigColor") == nil then
+		p:SetAttribute("OrigColor", p.Color)
+	end
+	local orig = p:GetAttribute("OrigColor")
+	p.Color = worn and wornColor(orig) or orig
+end
+
+local function setShown(root, shown)
+	if not root then
+		return
+	end
+	local list = root:IsA("BasePart") and { root } or root:GetDescendants()
+	for _, p in ipairs(list) do
+		if p:IsA("BasePart") then
+			if p:GetAttribute("OrigT") == nil then
+				p:SetAttribute("OrigT", p.Transparency)
+			end
+			p.Transparency = shown and p:GetAttribute("OrigT") or 1
+		elseif p:IsA("Decal") or p:IsA("Texture") then
+			if p:GetAttribute("OrigT") == nil then
+				p:SetAttribute("OrigT", p.Transparency)
+			end
+			p.Transparency = shown and p:GetAttribute("OrigT") or 1
+		end
+	end
+end
+
+local function wornBrazier(ws, worn)
+	local b = ws:FindFirstChild("Brazier")
+	local body = b and b:FindFirstChild("Body")
+	if not (body and body:IsA("BasePart")) then
+		return
+	end
+	local old = b:FindFirstChild("WornBody")
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
+	local tpl = assets and assets:FindFirstChild("WornBrazierMesh")
+	if worn and tpl and tpl:IsA("BasePart") then
+		if not old then
+			local base = assets:FindFirstChild("BrazierMesh")
+			local k = (base and base:IsA("BasePart") and base.Size.Y > 0) and (body.Size.Y / base.Size.Y) or (body.Size.Y / math.max(tpl.Size.Y, 0.01))
+			old = tpl:Clone()
+			old.Name = "WornBody"
+			old.Anchored = true
+			old.CanCollide = false
+			old.Size = tpl.Size * k
+			old.CFrame = body.CFrame
+			old.Parent = b
+		end
+		setShown(body, false)
+	else
+		if old then
+			old:Destroy()
+		end
+		setShown(body, true)
+	end
+end
+
+local function wornLadle(ws, worn)
+	local ladle = ws:FindFirstChild("Ladle")
+	local mesh = ladle and ladle:FindFirstChild("Mesh")
+	if not mesh then
+		return
+	end
+	local sa = mesh:FindFirstChildWhichIsA("SurfaceAppearance")
+	if sa then
+		if sa:GetAttribute("OrigColor") == nil then
+			local ok, c = pcall(function()
+				return sa.Color
+			end)
+			if ok then
+				sa:SetAttribute("OrigColor", c)
+			end
+		end
+		local orig = sa:GetAttribute("OrigColor")
+		if orig then
+			pcall(function()
+				sa.Color = worn and WORN_LADLE or orig
+			end)
+		end
+	end
+	if mesh:IsA("BasePart") then
+		setColor(mesh, worn, function(c)
+			return c:Lerp(WORN_LADLE, 0.6)
+		end)
+	end
+end
+
+local function junkPile(ws, worn)
+	local old = ws:FindFirstChild("JunkPile")
+	if not worn then
+		if old then
+			old:Destroy()
+		end
+		return
+	end
+	if old then
+		return
+	end
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
+	local tpl = assets and assets:FindFirstChild("JunkPile")
+	local plot = ws.Parent
+	if not (tpl and plot and plot:IsA("Model")) then
+		return
+	end
+	-- 노점 작업대 끝(부지 로컬 +X, 진열 테이블 반대쪽) 바로 옆 바닥. 작업대 자식이라 내 화면 1/2 크기(ViewScale)도 같이 따라감
+	local pcf = plot:GetPivot()
+	local cf, size = ws:GetBoundingBox()
+	local lc = pcf:PointToObjectSpace(cf.Position)
+	local half = (pcf - pcf.Position):VectorToObjectSpace(cf:VectorToWorldSpace(size / 2))
+	half = Vector3.new(math.abs(half.X), math.abs(half.Y), math.abs(half.Z))
+	local m = tpl:Clone()
+	m.Name = "JunkPile"
+	local jcf, jsize = m:IsA("Model") and m:GetBoundingBox() or m.CFrame, m:IsA("Model") and select(2, m:GetBoundingBox()) or m.Size
+	local pos = pcf * Vector3.new(lc.X + half.X + jsize.X / 2 + 0.6, lc.Y - half.Y + jsize.Y / 2, lc.Z)
+	local target = CFrame.new(pos) * (pcf - pcf.Position)
+	for _, d in ipairs(m:IsA("Model") and m:GetDescendants() or { m }) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+		end
+	end
+	if m:IsA("Model") then
+		m:PivotTo(target * jcf:ToObjectSpace(m:GetPivot()))
+	else
+		m.CFrame = target
+	end
+	m.Parent = ws
+end
+
+function Builder.applyTools(ws, hasPresser, hasCutters)
+	local key = (hasPresser and "P" or "p") .. (hasCutters and "C" or "c")
+	if ws:GetAttribute("ToolsLook") == key then
+		return
+	end
+	ws:SetAttribute("ToolsLook", key)
+	local worn = not hasPresser
+	ws:SetAttribute("Worn", worn)
+	wornBrazier(ws, worn)
+	wornLadle(ws, worn)
+	local plate = ws:FindFirstChild("IronPlate")
+	if plate and plate:IsA("BasePart") then
+		setColor(plate, worn, function()
+			return WORN_PLATE
+		end)
+	end
+	for _, c in ipairs(ws:GetChildren()) do
+		if c:IsA("BasePart") and WOOD_PARTS[c.Name] then
+			setColor(c, worn, function(o)
+				return o:Lerp(WORN_WOOD, WORN_WOOD_MIX)
+			end)
+		end
+	end
+	junkPile(ws, worn)
+	setShown(ws:FindFirstChild("Presser"), hasPresser)
+	setShown(ws:FindFirstChild("Cutter"), hasCutters)
+	local decor = ws:FindFirstChild("Stage1Decor")
+	if decor then
+		for _, c in ipairs(decor:GetChildren()) do
+			if c.Name == "Tray" or c.Name == "TrayCutter" or c.Name == "TrayRim" then
+				setShown(c, hasCutters)
+			end
+		end
+	end
+end
+
 return Builder

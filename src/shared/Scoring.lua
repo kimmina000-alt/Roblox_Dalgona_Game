@@ -208,7 +208,7 @@ function Scoring.compute(records, shape)
 			or (records.stamp ~= nil and records.stamp.hold > diff(records.stamp).crackHold),
 		plain = plain,
 		bread = bread or nil,
-		price = round(basePrice * g.mult),
+		price = Growth.roundWon and Growth.roundWon(basePrice * g.mult) or round(basePrice * g.mult), -- 10원 단위 (D78)
 	}
 end
 

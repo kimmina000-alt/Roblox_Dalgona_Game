@@ -114,7 +114,7 @@ local function rollDaily(d)
 		local g = table.remove(pool, i)
 		if not usedKinds[g.kind] then
 			usedKinds[g.kind] = true
-			table.insert(goals, { kind = g.kind, n = g.n, text = string.format(g.text, g.n), p = 0, done = false })
+			table.insert(goals, { kind = g.kind, n = g.n, text = string.format(g.text, g.won and G.won(g.n) or g.n), p = 0, done = false })
 		end
 	end
 	d.daily = { day = day, goals = goals }
@@ -152,7 +152,7 @@ local function dailyEvent(player, kind, amount)
 		end
 	end)
 	for _, text in ipairs(finished) do
-		Economy.notify(player, string.format("일일 목표 완료! %s (+%d EXP, +%d 코인)", text, G.ExpDailyGoal, G.Daily.rewardCoins))
+		Economy.notify(player, string.format("일일 목표 완료! %s (+%d EXP, +%s)", text, G.ExpDailyGoal, G.won(G.Daily.rewardCoins)))
 	end
 	Economy.announceLevels(player, ups)
 	if #newShapes > 0 then
@@ -195,11 +195,11 @@ local function actionBuy(player, d, kind)
 			return false, string.format("Lv%d부터 임대할 수 있어요", G.Shop.rentLevel)
 		end
 		if d.coins < G.Shop.deposit then
-			return false, string.format("보증금 %d코인이 필요해요", G.Shop.deposit)
+			return false, string.format("보증금 %s이 필요해요", G.won(G.Shop.deposit))
 		end
 		d.coins -= G.Shop.deposit
 		d.shop = { state = "rented", rentTimer = 0, closed = false }
-		return true, string.format("가게를 임대했어요! 월세는 접속 %d분마다 %d코인", G.Shop.rentEvery // 60, G.Shop.rentAmount)
+		return true, string.format("가게를 임대했어요! 월세는 접속 %d분마다 %s", G.Shop.rentEvery // 60, G.won(G.Shop.rentAmount))
 	elseif kind == "buyShop" then
 		if d.shop.state ~= "rented" then
 			return false, d.shop.state == "owned" and "이미 내 가게예요" or "먼저 가게를 임대해요"
@@ -209,7 +209,7 @@ local function actionBuy(player, d, kind)
 		end
 		local price = G.Shop.buyPrice - G.Shop.deposit
 		if d.coins < price then
-			return false, string.format("%d코인이 필요해요 (보증금 빼고)", price)
+			return false, string.format("%s이 필요해요 (보증금 빼고)", G.won(price))
 		end
 		d.coins -= price
 		d.shop = { state = "owned", rentTimer = 0, closed = false }
@@ -226,7 +226,7 @@ local function actionBuy(player, d, kind)
 			return false, up.name .. "은(는) 최고 단계예요"
 		end
 		if d.coins < cost then
-			return false, "코인이 모자라요"
+			return false, "돈이 모자라요"
 		end
 		d.coins -= cost
 		d.upgrades[kind] = cur + 1
@@ -242,7 +242,7 @@ local function actionBuy(player, d, kind)
 		end
 		local cost = G.HireCost[n + 1]
 		if d.coins < cost then
-			return false, string.format("%d코인이 필요해요", cost)
+			return false, string.format("%s이 필요해요", G.won(cost))
 		end
 		d.coins -= cost
 		-- 빈 제작대가 있으면 바로 그 자리 (화로 → 기계 순)
@@ -282,7 +282,7 @@ local function actionTrain(d, key)
 		return false, string.format("Lv%d부터 살 수 있어요", spec.level)
 	end
 	if d.coins < spec.cost then
-		return false, string.format("%d코인이 필요해요", spec.cost)
+		return false, string.format("%s이 필요해요", G.won(spec.cost))
 	end
 	d.coins -= spec.cost
 	d.stoveUps[key] = true
@@ -321,7 +321,7 @@ local function actionDisplayUp(player, d)
 		return false, string.format("%s은(는) Lv%d부터예요", nxt.name, nxt.level)
 	end
 	if d.coins < nxt.cost then
-		return false, string.format("코인이 모자라요 (%d코인 필요)", nxt.cost)
+		return false, string.format("돈이 모자라요 (%s 필요)", G.won(nxt.cost))
 	end
 	d.coins -= nxt.cost
 	d.displayTier = tier + 1
@@ -343,7 +343,7 @@ local function actionStorageUp(d, key)
 		return false, string.format("%s은(는) Lv%d부터예요", nxt.name, nxt.level)
 	end
 	if d.coins < nxt.cost then
-		return false, string.format("코인이 모자라요 (%d코인 필요)", nxt.cost)
+		return false, string.format("돈이 모자라요 (%s 필요)", G.won(nxt.cost))
 	end
 	d.coins -= nxt.cost
 	d.storageTier = type(d.storageTier) == "table" and d.storageTier or { fridge = 0, drawer = 0 }
@@ -406,6 +406,11 @@ function GrowthService.action(player, what, a, b)
 	local d = Data.get(player)
 	if not d then
 		return { ok = false, reason = "불러오는 중이에요" }
+	end
+	-- 도구 사기 (D77, 묶음 1214 UI 약속): GrowthAction("buyTool", "presser" | "cutters") → { ok, reason }. 슈퍼 계산대 거리를 봐서 Data.update 밖에서
+	if what == "buyTool" then
+		local r = Economy.buyTool(player, a, false)
+		return { ok = r.ok, reason = r.reason, msg = r.msg }
 	end
 	-- 공장 공정 내가 직접 (D45): 위치·세션을 봐야 해서 Data.update 밖에서
 	if what == "factorySelf" and type(a) == "string" then
@@ -1298,7 +1303,7 @@ local function onHandMade(player, shape, result)
 	end)
 	Collection.after(player, notes, newTitles, gold)
 	for _, text in ipairs(finished) do
-		Economy.notify(player, string.format("일일 목표 완료! %s (+%d EXP, +%d 코인)", text, G.ExpDailyGoal, G.Daily.rewardCoins))
+		Economy.notify(player, string.format("일일 목표 완료! %s (+%d EXP, +%s)", text, G.ExpDailyGoal, G.won(G.Daily.rewardCoins)))
 	end
 	Economy.announceLevels(player, ups)
 	if #newShapes > 0 then
@@ -1367,6 +1372,19 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 			Offline.settle(player)
 		end
 		player:SetAttribute("UnlockedShapes", table.concat(d.unlockedShapes, ","))
+		-- 도구 (D77, 제작 화면 세션 약속): 속성 ToolPresser·ToolCutters (없으면 클라가 둘 다 가진 것으로 봄).
+		-- 노점 작업대 모습: 도구가 없으면 낡은 화로·국자·철판·탁상, 누름판·틀 쟁반은 산 것만 보임 (WorkstationBuilder.applyTools)
+		local hasP, hasC = G.hasTool(d, "presser"), G.hasTool(d, "cutters")
+		if player:GetAttribute("ToolPresser") ~= hasP then
+			player:SetAttribute("ToolPresser", hasP)
+		end
+		if player:GetAttribute("ToolCutters") ~= hasC then
+			player:SetAttribute("ToolCutters", hasC)
+		end
+		local tws = Plots.workstation and Plots.workstation(player)
+		if tws then
+			WorkstationBuilder.applyTools(tws, hasP, hasC)
+		end
 		-- 가게 건물 모습 (셔터·임대 문의·간판, D21)
 		local _, plotIndex = Plots.get(player)
 		if plotIndex and Plots.setShopState then
@@ -1436,7 +1454,7 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 								dd.shop.closed = false
 								dd.shop.rentTimer = 0
 							end)
-							msg = string.format("밀린 월세 %d코인을 냈어요. 가게 문이 다시 열렸어요", G.Shop.rentAmount)
+							msg = string.format("밀린 월세 %s을 냈어요. 가게 문이 다시 열렸어요", G.won(G.Shop.rentAmount))
 						end
 					else
 						shop.rentTimer = (shop.rentTimer or 0) + dt -- 저장은 자동 저장 때 같이 (매초 알리지 않음)
@@ -1446,13 +1464,13 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 									dd.coins -= G.Shop.rentAmount
 									dd.shop.rentTimer -= G.Shop.rentEvery
 								end)
-								msg = string.format("월세 %d코인을 냈어요", G.Shop.rentAmount)
+								msg = string.format("월세 %s을 냈어요", G.won(G.Shop.rentAmount))
 							else
 								Data.update(player, function(dd)
 									dd.shop.closed = true
 									dd.shop.rentTimer = G.Shop.rentEvery
 								end)
-								msg = string.format("월세 %d코인이 모자라 가게 문이 닫혔어요. 앞 노점에서는 계속 팔 수 있어요", G.Shop.rentAmount)
+								msg = string.format("월세 %s이 모자라 가게 문이 닫혔어요. 앞 노점에서는 계속 팔 수 있어요", G.won(G.Shop.rentAmount))
 							end
 						end
 					end

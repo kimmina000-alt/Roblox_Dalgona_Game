@@ -249,7 +249,7 @@ function MachineService.buy(d)
 		return false, string.format("%s은(는) Lv%d부터예요", m.name, m.level)
 	end
 	if d.coins < m.price then
-		return false, string.format("%d코인이 필요해요", m.price)
+		return false, string.format("%s이 필요해요", G.won(m.price))
 	end
 	d.coins -= m.price
 	d.machineStage = nextStage
