@@ -240,6 +240,7 @@ local function finish()
 	Pointer.enabled = false
 	Pointer.reset()
 	ui:show(false)
+	ui:setPlateView(false)
 	CameraRig.allow(false) -- 아직 도는 단계가 카메라를 다시 잡지 못하게 (X 버그 2026-11-27)
 	setControls(true)
 	setCharacterHidden(false)
@@ -421,6 +422,7 @@ local function runSession()
 		if i > 1 then
 			CameraRig.go(step.key)
 		end
+		ui:setPlateView(step.key == "pour" or step.key == "press") -- 철판 화면: 안내 문구를 위로 비킴 (묶음 1213)
 		local rec = STEP_MODULES[step.key].run(ctx)
 		if ctx.aborted or not rec then
 			return
@@ -474,6 +476,7 @@ local function runSession()
 	if ctx.aborted then
 		return
 	end
+	ui:setPlateView(false)
 	ui:setStep(#Config.Steps + 1)
 	ui:setQuality(result.Q, Config.StarCut)
 	CameraRig.go("result")

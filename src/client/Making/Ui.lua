@@ -160,23 +160,41 @@ function Ui.new(player, steps)
 		self.coach.Position = UDim2.new(0, 34, 1, -28)
 		self.heightBox.Position = UDim2.fromOffset(76, qy)
 		-- 안내 문구(검은 글씨 칸 + 아래 설명)는 위 단계 줄 바로 아래 (2026-11-20)
+		-- 붓기·누르기(철판 화면, setPlateView)에서는 안내 문구를 작게 줄여 위 단계 줄에 바짝 붙임 → 철판을 안 가림 (2026-12-01 묶음 1213)
+		local plate = self.plateView
+		local pillScale = self.pill:FindFirstChild("PlateShrink") or new("UIScale", { Name = "PlateShrink", Parent = self.pill })
+		pillScale.Scale = plate and 0.72 or 1
+		local py = plate and qy - 6 or qy
 		self.pill.AnchorPoint = Vector2.new(0.5, 0)
-		self.pill.Position = UDim2.new(0.5, 0, 0, qy)
+		self.pill.Position = UDim2.new(0.5, 0, 0, py)
 		self.sub.AnchorPoint = Vector2.new(0.5, 0)
-		self.sub.Position = UDim2.new(0.5, 0, 0, qy + 62)
+		self.sub.Position = UDim2.new(0.5, 0, 0, plate and py + 46 or qy + 62)
 		-- 누르기 두께 가로 게이지는 안내 문구 아래 (아래쪽은 누르는 손가락에 가려짐)
 		self.gauge.AnchorPoint = Vector2.new(0.5, 0)
 		self.gauge.Position = UDim2.new(0.5, 0, 0, qy + 96)
 		-- 누르기 두께 세로 막대는 철판 왼쪽 (안내 문구와 같은 높이에서 시작)
-		self.pgauge.Position = UDim2.new(0.25, 0, 0, qy + 20)
+		-- 2026-12-01 (묶음 1213 사진): 0.25면 철판 왼쪽 끝을 가림 → 더 왼쪽으로
+		self.pgauge.Position = UDim2.new(0.19, 0, 0, qy + 20)
 		if self.toastLabel then
 			self.toastLabel.Position = UDim2.new(0.5, 0, 0, qy + 162)
 		end
 		root.Size = UDim2.fromOffset(v.X / s, v.Y / s)
 	end
+	self._rescale = rescale
 	rescale()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 	return self
+end
+
+-- 철판 화면(붓기·누르기)인지: 안내 문구를 작게 위로 붙여 철판을 비킴 (2026-12-01 묶음 1213)
+function Ui:setPlateView(on)
+	on = on and true or false
+	if self.plateView ~= on then
+		self.plateView = on
+		if self._rescale then
+			self._rescale()
+		end
+	end
 end
 
 function Ui:_buildChips()
