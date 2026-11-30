@@ -1403,13 +1403,13 @@ function Ui:showResult(res, shape, handlers)
 	self.resGrade.Text = res.grade
 	self.resGrade.BackgroundColor3 = GradeColor[res.grade] or INK
 	self.resLine.Text = string.format("%s 달고나 · 완성도 %d%%", shape.name, res.Q)
-	self.resPrice.Text = string.format("한 개 %s부터 · Perfect면 %s", UI.won(shape.price * 0.2), UI.won(shape.price * 1.7))
+	self.resPrice.Text = string.format("한 개 %d코인부터 · Perfect면 %d코인", math.floor(shape.price * 0.2 + 0.5), math.floor(shape.price * 1.7 + 0.5))
 	-- 뽑기 결과 (15번)
 	local pp = res.ppopgi
 	self.resPp.Visible = false
 	self.resDex.Visible = false
 	if pp then
-		local priceTxt = pp.price and string.format(" → %s", UI.won(pp.price)) or ""
+		local priceTxt = pp.price and string.format(" → %d코인", pp.price) or ""
 		if pp.broken then
 			self.resPrice.Text = "뽑다가 쪼개졌어요 · 팔 수 없어요"
 			self.resPp.Text = "쪼개짐"
