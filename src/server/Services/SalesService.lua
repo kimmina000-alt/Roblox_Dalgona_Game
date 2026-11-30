@@ -690,9 +690,16 @@ local function workbenchCF(shop)
 		wbSize = sz or Vector3.new(4.8, 1.2, 1.5)
 	end
 	local z = c.Z - half.Z - G.WorkbenchDisplay.gap - wbSize.Z / 2
+	local x = c.X
+	if not inside then
+		-- 노점: 작업대 오른쪽 옆 (손님이 길에서 보면 오른쪽 = 부지 -X, 가게 입구 쪽). 앞 가장자리를 작업대 앞과 맞춰
+		-- 손님은 길에서 닿고, 뒤로는 작업대보다 안 나와 만드는 사람 자리(작업대와 셔터 사이)를 안 막음
+		-- (2026-11-30 묶음 1213 사용자: 예전엔 작업대 앞 + 입구 비켜서 왼쪽 앞 모서리에 붙어 있었음)
+		x = c.X - half.X - G.WorkbenchDisplay.gap - wbSize.X / 2
+		z = c.Z - half.Z + wbSize.Z / 2
+	end
 	-- 가게 입구 자리(G.Build.entry, 몸 2 × 2칸 = 4 × 4)를 막으면 옆(X)으로 비켜 놓음 (2026-12-02 시험: 가게 안 작업대 바로 앞이 입구라
 	-- 진열장이 입구를 1스터드 막아 손님 길 검사가 늘 실패하고 사람도 못 지나감)
-	local x = c.X
 	local B = G.Build
 	if B and B.entry and B.walk then
 		local cell = B.cell or 2
