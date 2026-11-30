@@ -185,7 +185,7 @@ function Picker.run(ctx, currentId)
 		new("UIStroke", { Color = Color3.fromRGB(214, 150, 74), Thickness = currentId == "Bread" and 4 or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = card })
 		breadPreview(card)
 		new("TextLabel", { Text = "달고나빵", FontFace = UI.F.heavy, TextSize = 17, TextColor3 = INK, BackgroundTransparency = 1, Position = UDim2.new(0, 4, 1, -45), Size = UDim2.new(1, -8, 0, 20), ZIndex = 33, Parent = card })
-		local tag = new("TextLabel", { Text = string.format("틀 없음 · %d코인", G.BreadBasePrice or 6), FontFace = UI.F.heavy, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(214, 150, 74), Position = UDim2.new(0, 8, 1, -24), Size = UDim2.new(1, -16, 0, 19), ZIndex = 33, Parent = card })
+		local tag = new("TextLabel", { Text = "틀 없음 · " .. UI.won(G.BreadBasePrice or 6), FontFace = UI.F.heavy, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(214, 150, 74), Position = UDim2.new(0, 8, 1, -24), Size = UDim2.new(1, -16, 0, 19), ZIndex = 33, Parent = card })
 		corner(tag, 8)
 		card.Activated:Connect(function()
 			Sfx.play("pop", 0.6, 1.1)
@@ -225,7 +225,7 @@ function Picker.run(ctx, currentId)
 			Parent = card,
 		})
 		local tag = new("TextLabel", {
-			Text = string.format("%s · %d코인", g.label, entry.price),
+			Text = string.format("%s · %s", g.label, UI.won(entry.price)),
 			FontFace = UI.F.heavy,
 			TextSize = 13,
 			TextColor3 = Color3.new(1, 1, 1),

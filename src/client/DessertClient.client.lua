@@ -18,6 +18,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local UI = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle")) -- D78 돈 글씨 UI.won
 local Making = script.Parent:WaitForChild("Making")
 local Latte = require(Making:WaitForChild("Latte"))
 local NAMES = { latte = "달고나 라테", icecream = "달고나 아이스크림", toast = "달고나 토스트" }
@@ -171,7 +172,7 @@ local function make(menu)
 	busy = false
 	if ok2 and type(f) == "table" and f.ok then
 		if f.coins then
-			toast(string.format("%s 완성%s · +%d", NAMES[menuId] or "디저트", f.good and " (팁 ×1.2)" or "", f.coins))
+			toast(string.format("%s 완성%s · +%s", NAMES[menuId] or "디저트", f.good and " (팁 ×1.2)" or "", UI.won(f.coins)))
 		end
 	elseif ok2 and type(f) == "table" and f.reason then
 		toast(tostring(f.reason))

@@ -20,6 +20,11 @@ local FactoryMini = require(script.Parent:WaitForChild("FactoryMini")) -- D45 �
 FactoryMini.start()
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local UI = require(Shared:WaitForChild("UiStyle")) -- 2026-11-22 새 스타일 (나무 판 창 + 왼쪽 세로 탭 + 사탕 버튼)
+-- D78: 공장 알바 1명 30초 급여 (예전엔 글씨에 6을 적어 둠) → GrowthConfig.Factory.staff.wagePer30s
+local STAFF_WAGE = (function()
+	local ok, G = pcall(require, Shared:WaitForChild("GrowthConfig"))
+	return ok and G.Factory and G.Factory.staff and G.Factory.staff.wagePer30s or 6
+end)()
 
 local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local S = touch and 0.8 or 1
@@ -1089,7 +1094,7 @@ function render()
 	if pv then
 		-- 포장지는 자동 포장 시스템이 있을 때만 씀 (2026-11-22 사용자 확정: 없으면 preview.wrapper = nil)
 		local wrap = pv.wrapper and string.format(" · 포장지 %s", tostring(pv.wrapper)) or ""
-		previewL.Text = string.format("예상 한 판: %d초\n설탕 %s · 소다 %s%s · %s 코인", pv.seconds or 0, tostring(pv.sugar or 0), tostring(pv.soda or 0), wrap, tostring(pv.coins or 0))
+		previewL.Text = string.format("예상 한 판: %d초\n설탕 %s · 소다 %s%s · %s", pv.seconds or 0, tostring(pv.sugar or 0), tostring(pv.soda or 0), wrap, UI.won(pv.coins or 0))
 	else
 		previewL.Text = ""
 	end
@@ -1101,7 +1106,7 @@ function render()
 		local row = UI.card({ LayoutOrder = i, Size = UDim2.new(1, -10, 0, 68), ZIndex = 13, Parent = upList })
 		new("TextLabel", { Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -190, 0, 22), BackgroundTransparency = 1, FontFace = UI.F.heavy, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = BROWN, Text = u.name or u.key, ZIndex = 14, Parent = row })
 		new("TextLabel", { Position = UDim2.fromOffset(14, 32), Size = UDim2.new(1, -190, 0, 30), BackgroundTransparency = 1, FontFace = UI.F.bold, TextSize = 15, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = SOFT, Text = u.desc or "", ZIndex = 14, Parent = row })
-		local b = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(160, 48), BackgroundColor3 = u.cost and UI.C.yellow or UI.C.grey, TextSize = 18, Text = u.cost and (tostring(u.cost) .. " 코인") or "완료", ZIndex = 14, Parent = row })
+		local b = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(160, 48), BackgroundColor3 = u.cost and UI.C.yellow or UI.C.grey, TextSize = 18, Text = u.cost and UI.won(u.cost) or "완료", ZIndex = 14, Parent = row })
 		corner(b, 14)
 		candy(b)
 		b.Activated:Connect(function()
@@ -1126,7 +1131,7 @@ function render()
 		local selfBtn = (not s.hired) and (s.canSelf or mine) -- 알바 없는 자리 = [내가 하기] (서버 staff[i].canSelf)
 		local textW = selfBtn and -360 or -240 -- 버튼 두 개면 글씨 칸을 줄임
 		new("TextLabel", { Position = UDim2.fromOffset(66, 6), Size = UDim2.new(1, textW, 0, 22), BackgroundTransparency = 1, FontFace = UI.F.heavy, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = BROWN, TextTruncate = Enum.TextTruncate.AtEnd, Text = (s.name or s.key) .. (s.hired and (s.on and "  · 일하는 중" or "  · 쉬는 중") or (mine and "  · 🙋 내가 하는 중" or "")), ZIndex = 14, Parent = row })
-		new("TextLabel", { Position = UDim2.fromOffset(66, 30), Size = UDim2.new(1, textW, 0, 38), BackgroundTransparency = 1, FontFace = UI.F.bold, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = SOFT, Text = string.format("%s\n급여 30초당 6 · 이번 판 %s 코인", s.desc or "", tostring(s.wage or 0)), ZIndex = 14, Parent = row })
+		new("TextLabel", { Position = UDim2.fromOffset(66, 30), Size = UDim2.new(1, textW, 0, 38), BackgroundTransparency = 1, FontFace = UI.F.bold, TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = SOFT, Text = string.format("%s\n급여 30초당 %s · 이번 판 %s", s.desc or "", UI.won(STAFF_WAGE), UI.won(s.wage or 0)), ZIndex = 14, Parent = row })
 		local hireCost = f.staffHireCost or 10000
 		local b = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(s.hired and 170 or 160, 48), BackgroundColor3 = s.hired and RED or GREEN, TextSize = 17, Text = s.hired and "내보내기" or string.format("고용 · %d", hireCost), ZIndex = 14, Parent = row })
 		corner(b, 14)

@@ -107,18 +107,17 @@ local top = new("Frame", {
 	Size = UDim2.fromOffset(270, 44),
 	BackgroundTransparency = 1,
 	Parent = panel,
-}, { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 22), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }) })
+}, { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 18), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }) })
 -- 2026-11-24 사용자: 코인·보관함 줄 오른쪽 끝을 가게 이름판 오른쪽 끝(294)에 맞추고 작게
-local coinPill, coinText, coinHolder = UI.pill({ Name = "Coins", LayoutOrder = 1, Size = UDim2.fromOffset(138, 34), IconColor = C.gold, TextSize = 19, Parent = top })
-coinHolder.BackgroundTransparency = 1
-coinHolder:FindFirstChildOfClass("UIStroke"):Destroy()
-coinHolder:FindFirstChildOfClass("UIGradient"):Destroy()
-coinHolder.Size = UDim2.fromOffset(40, 40)
-local coinIcon = UI.coin(coinHolder, 38, 3)
-coinIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-coinIcon.Position = UDim2.fromScale(0.5, 0.5)
-coinText.Size = UDim2.new(1, -60, 1, 0)
-coinText.Position = UDim2.fromOffset(24, 0)
+-- D78 (1214 사용자 "숫자 뒤 '원'만"): 동전 그림 없이 "1,000원". 값이 × 25라 자리가 길어져서 칸을 넓히고 글씨는 넘치면 줄임
+local coinPill, coinText, coinHolder = UI.pill({ Name = "Coins", LayoutOrder = 1, Size = UDim2.fromOffset(142, 34), IconColor = C.gold, TextSize = 19, Parent = top })
+coinHolder.Visible = false
+coinText.Size = UDim2.new(1, -46, 1, -6)
+coinText.Position = UDim2.fromOffset(10, 3)
+coinText.TextScaled = true
+coinText.TextXAlignment = Enum.TextXAlignment.Center
+new("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 11, Parent = coinText })
+coinText.Text = UI.won(0)
 -- + 누르면 재료 상점
 local plusBtn = UI.button({ Name = "Plus", Text = "+", Color = C.yellow, Radius = 10, TextSize = 20, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -2, 0.5, 0), Size = UDim2.fromOffset(28, 30), ZIndex = 3, Parent = coinPill })
 plusBtn.Face.Label.FontFace = UI.F.round
@@ -208,12 +207,10 @@ for i, ing in ipairs(G.Ingredients) do
 		local units = ing.pack * packs
 		local price = ing.price * packs
 		local b = UI.button({ Name = string.format("Buy_%s_%d", ing.id, units), Text = "", Color = k == 1 and C.yellow or (k == 2 and C.green or C.cyan), LayoutOrder = k, Size = UDim2.fromOffset(150, 56), ZIndex = 15, Parent = btnRow })
-		-- 위: 몇 회분 / 아래: 동전 + 가격
+		-- 위: 몇 회분 / 아래: 가격 "750원" (D78: 동전 그림 없음)
 		UI.text({ Text = string.format("%d%s", units, ing.id == "coal" and "장" or "회분"), Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 20), TextSize = 16, TextColor3 = C.white, Outline = UI.darker(b:GetAttribute("Color"), 0.45), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 18, Parent = b.Face })
-		local coin = UI.coin(b.Face, 20, 18)
-		coin.AnchorPoint = Vector2.new(1, 0.5)
-		coin.Position = UDim2.new(0.5, -18, 0, 35)
-		local priceL = UI.text({ Text = tostring(price), FontFace = UI.F.round, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, -14, 0, 35), Size = UDim2.fromOffset(70, 22), TextSize = 19, TextColor3 = C.white, Outline = UI.darker(b:GetAttribute("Color"), 0.45), ZIndex = 18, Parent = b.Face })
+		local priceL = UI.text({ Text = UI.won(price), FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 35), Size = UDim2.new(1, -12, 0, 22), TextSize = 19, TextColor3 = C.white, Outline = UI.darker(b:GetAttribute("Color"), 0.45), ZIndex = 18, Parent = b.Face })
+		new("UITextSizeConstraint", { MaxTextSize = 19, Parent = priceL })
 		local info = { button = b, base = price, price = price, label = priceL, id = ing.id, units = units }
 		table.insert(buyButtons, info)
 		b.Activated:Connect(function()
@@ -233,11 +230,11 @@ for i, ing in ipairs(G.Ingredients) do
 				local unit = ing.id == "coal" and "장" or "회분"
 				if phone then
 					local wait = res.at and math.max(0, math.floor(res.at - workspace:GetServerTimeNow() + 0.5)) or nil
-					setMsg(string.format("%s %d%s 주문했어요 (-%d 코인)%s", ing.name, res.amount or units, unit, res.cost or info.price, wait and string.format(" · %d초 뒤 배달", wait) or ""), true)
+					setMsg(string.format("%s %d%s 주문했어요 (-%s)%s", ing.name, res.amount or units, unit, UI.won(res.cost or info.price), wait and string.format(" · %d초 뒤 배달", wait) or ""), true)
 				elseif res.bag then
-					setMsg(string.format("%s %d%s 봉지에 담았어요 (-%d 코인) · 가게에 가져가면 정리돼요", ing.name, units, unit, info.price), true)
+					setMsg(string.format("%s %d%s 봉지에 담았어요 (-%s) · 가게에 가져가면 정리돼요", ing.name, units, unit, UI.won(info.price)), true)
 				else
-					setMsg(res.msg or string.format("%s %d%s을 샀어요 (-%d 코인)", ing.name, units, unit, info.price), true)
+					setMsg(res.msg or string.format("%s %d%s을 샀어요 (-%s)", ing.name, units, unit, UI.won(info.price)), true)
 				end
 			else
 				setMsg((ok and type(res) == "table" and res.reason) or "살 수 없어요", false)
@@ -250,7 +247,7 @@ end
 local function refreshButtons()
 	for _, info in ipairs(buyButtons) do
 		info.price = shopMode == "phone" and math.ceil(info.base * (1 + PHONE_FEE)) or info.base
-		info.label.Text = tostring(info.price)
+		info.label.Text = UI.won(info.price)
 		-- 보관 한도 (D57 냉장고·서랍장): 넘치게 사는 묶음은 끔
 		local have = state and state.ingredients and state.ingredients[info.id] or 0
 		local cap = state and state.ingredientMax and state.ingredientMax[info.id] or G.IngredientMax
@@ -382,12 +379,12 @@ local function apply(s)
 	local v = Instance.new("NumberValue")
 	v.Value = from
 	v.Changed:Connect(function(x)
-		coinText.Text = tostring(math.floor(x + 0.5))
+		coinText.Text = UI.won(x)
 	end)
 	TweenService:Create(v, TweenInfo.new(prev and 0.4 or 0), { Value = to }):Play()
 	task.delay(0.5, function()
 		v:Destroy()
-		coinText.Text = tostring(to)
+		coinText.Text = UI.won(to)
 	end)
 	shownCoins = to
 

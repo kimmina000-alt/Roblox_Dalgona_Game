@@ -765,7 +765,7 @@ local function fillShop()
 	end
 	if nextStall and not res.canBuild then
 		order += 1
-		shopCard(order, "노점 " .. nextStall.name, string.format("노점 꾸미기 %d단계", nextStall.stage), string.format("%d코인", nextStall.price), (res.coins or 0) >= nextStall.price, function()
+		shopCard(order, "노점 " .. nextStall.name, string.format("노점 꾸미기 %d단계", nextStall.stage), UI.won(nextStall.price), (res.coins or 0) >= nextStall.price, function()
 			local r = buildAction("buyStall")
 			if type(r) == "table" and r.ok then
 				toast("노점에 " .. tostring(r.name) .. "을(를) 세웠어요!")
@@ -783,7 +783,7 @@ local function fillShop()
 		local sub = string.format("%d / %d개%s", it.owned, it.max or 99, kind)
 		local locked = it.locked == true
 		local can = res.canBuild and not full and not locked and (res.coins or 0) >= it.price
-		local priceText = full and "다 샀어요" or (locked and string.format("🔒 Lv%d부터", it.level or 1)) or string.format("%d코인", it.price)
+		local priceText = full and "다 샀어요" or (locked and string.format("🔒 Lv%d부터", it.level or 1)) or UI.won(it.price)
 		shopCard(order, it.name, res.canBuild and sub or "가게를 임대하면 살 수 있어요", priceText, can, function()
 			local r = buildAction("buy", it.key)
 			if type(r) == "table" and r.ok then
@@ -818,7 +818,7 @@ storeBtn.Activated:Connect(function()
 	local r = buildAction("sell", key)
 	busy = false
 	if type(r) == "table" and r.ok then
-		toast(string.format("팔았어요 (+%d코인)", r.coins or 0))
+		toast(string.format("팔았어요 (+%s)", UI.won(r.coins or 0)))
 		reloadBuild()
 	else
 		hint.Text = type(r) == "table" and (r.reason or "팔 수 없어요") or "꾸미기 서버가 아직 없어요"
@@ -906,7 +906,7 @@ local function openCloth(key)
 			local fb = CLOTH_FALLBACK[i]
 			gingham(card, fb and fb.color or C.red, 33)
 		end
-		local label = on and "✓ 쓰는 중" or (owned and "이 색 쓰기" or string.format("%d코인", c.price or 200))
+		local label = on and "✓ 쓰는 중" or (owned and "이 색 쓰기" or UI.won(c.price or 200))
 		local b = UI.button({ Text = (c.name and (c.name .. " · ") or "") .. label, Color = on and C.green or (owned and C.yellow or C.cyan), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 42), TextSize = 15, ZIndex = 33, Parent = card })
 		b.Activated:Connect(function()
 			if on then
