@@ -342,7 +342,13 @@ local function stepText(n)
 	end
 	if folded(st.key) then
 		local price = TOOLS[st.key].price or 0
-		return string.format("%s까지 %s 남았어요 (%s / %s) · 달고나를 팔아 모아요", TOOL_NAME[st.key], UIW(math.max(0, price - (money or 0))), UIW(money or 0), UIW(price))
+		-- 스토리 글 waitText (StoryText 1214) 뒤에 모은 돈 / 값
+		local w = STORY and STORY.steps and STORY.steps[st.key] and STORY.steps[st.key].waitText
+		local have = string.format("%s / %s", UIW(money or 0), UIW(price))
+		if w then
+			return w .. " (" .. have .. ")"
+		end
+		return string.format("%s까지 %s 남았어요 (%s) · 달고나를 팔아 모아요", TOOL_NAME[st.key], UIW(math.max(0, price - (money or 0))), have)
 	end
 	local s2 = STORY and STORY.steps and st.key and STORY.steps[st.key]
 	if s2 then
