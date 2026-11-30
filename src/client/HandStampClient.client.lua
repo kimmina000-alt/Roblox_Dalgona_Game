@@ -14,6 +14,8 @@ local new = UI.new
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 local folder = new("Folder", { Name = "HandStamps", Parent = playerGui })
 local MULT = G.HandMadeMult or 1.5
+-- 1213 사용자 결정 "진열대 마크만": 진열된 달고나 위 동그란 수제 도장은 안 보임 (이름표 카드 "수제 ×1.5"·판매가 ×1.5는 그대로)
+local SHELF_STAMP = false
 
 local stamps = {} -- [slot part] = BillboardGui
 local cardStamps = {} -- [card label] = TextLabel
@@ -84,7 +86,7 @@ local function syncPlot(plot)
 		local i = tonumber(slot.Name:match("^Slot(%d+)$"))
 		if i then
 			local hand = slot:GetAttribute("Hand") == true
-			local look = hand and lookOf(shelf, i) or nil
+			local look = SHELF_STAMP and hand and lookOf(shelf, i) or nil
 			local bb = stamps[slot]
 			if look then
 				if not bb or bb.Adornee ~= look then

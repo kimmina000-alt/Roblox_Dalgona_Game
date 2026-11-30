@@ -539,7 +539,16 @@ local function runSession()
 		if result.ppopgi and result.ppopgi.broken then
 			ask = { choice = 2 } -- 쪼개진 달고나는 포장 안 함
 		elseif not (stampRec and stampRec.packNow) and not packDirect then
-			ask = ui:ask(string.format("%s · 완성도 %d%%", result.grade, result.Q), "포장할까요? 비닐에 넣고 빵끈으로 묶어요", "포장하기", "그냥 두기")
+			-- 1213 사용자: 포장하면 얼마나 비싸지는지 (서버 EconomyService와 같은 계산: 손 제작 ×수제, 포장 ×PackedPriceMult)
+			local packSub = "포장할까요? 비닐에 넣고 빵끈으로 묶어요"
+			local G = GrowthConfig
+			local base = result.bread and G.BreadBasePrice or (result.plain and G.PlainBasePrice or shape.price)
+			if base and G.salePrice and G.PackedPriceMult then
+				local plainP = G.salePrice(base, result.mult or 1, G.GachaBonusDefault, false, true)
+				local packedP = G.salePrice(base, result.mult or 1, G.GachaBonusDefault, true, true)
+				packSub ..= string.format("\n포장하면 ×%s (+%d코인)", tostring(G.PackedPriceMult), math.max(0, packedP - plainP))
+			end
+			ask = ui:ask(string.format("%s · 완성도 %d%%", result.grade, result.Q), packSub, "포장하기", "그냥 두기")
 			while not ask.choice do
 				if not ctx.frame() then
 					ask.close()
