@@ -180,7 +180,7 @@ function M.summary(o, box)
 	local full, total = boxes(o, box)
 	local title = string.format("%s %s · %s %d개", o.icon or "📦", o.client or "주문", names, o.qty or 0)
 	local state = (o.ready or (o.filled or 0) >= (o.qty or 1)) and "✅ 출고할 수 있어요!" or string.format("상자 %d/%d (%d/%d개)", full, total, o.filled or 0, o.qty or 0)
-	local sub = string.format("%s 이상%s · %s · 약 %s코인%s", Q_KO[o.minQ] or tostring(o.minQ), o.pack and " · 🎁 포장" or "", state, comma(M.reward(o)), o.active and " · 만드는 중" or "")
+	local sub = string.format("%s 이상%s · %s · 약 %s%s", Q_KO[o.minQ] or tostring(o.minQ), o.pack and " · 🎁 포장" or "", state, UI.won(M.reward(o)), o.active and " · 만드는 중" or "")
 	return title, sub
 end
 
@@ -262,10 +262,8 @@ function M.mountTab(page, opts)
 		fill.Size = UDim2.fromScale(math.clamp((o.filled or 0) / math.max(1, o.qty or 1), 0, 1), 1)
 		label.Text = string.format("📦 상자 %d/%d · %d/%d개", full, total, o.filled or 0, o.qty or 0)
 		-- 예상 보상
-		local coinIcon = UI.coin(c, 16, 15)
-		coinIcon.AnchorPoint = Vector2.new(1, 0.5)
-		coinIcon.Position = UDim2.new(0.5, -40, 0, 112)
-		UI.text({ Text = string.format("약 %s (+%d%%)", comma(M.reward(o)), math.floor(BONUS * 100 + 0.5)), TextSize = 15, FontFace = UI.F.round, TextColor3 = C.ink, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, -36, 0, 112), Size = UDim2.new(0.5, 30, 0, 20), ZIndex = 14, Parent = c })
+		-- D78: 동전 그림 없이 "약 12,500원 (+20%)"
+		UI.text({ Text = string.format("약 %s (+%d%%)", UI.won(M.reward(o)), math.floor(BONUS * 100 + 0.5)), TextSize = 15, TextScaled = true, FontFace = UI.F.round, TextColor3 = C.ink, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 112), Size = UDim2.new(1, -16, 0, 20), ZIndex = 14, Parent = c })
 		-- 버튼
 		local done = o.ready or (o.filled or 0) >= (o.qty or 1)
 		if done then

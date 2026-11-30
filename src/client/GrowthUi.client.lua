@@ -299,16 +299,16 @@ local function render()
 	-- 가게 단계 (D21): 노점 → 임대 → 매입, 월세 상태
 	if shop.state == "stall" then
 		row(page, nextOrder(), "🏪 야외 노점", string.format("가게 임대: Lv%d + 보증금 %d · 월세 %d분마다 %d", SH.rentLevel, SH.deposit, SH.rentEvery // 60, SH.rentAmount),
-			state.level < SH.rentLevel and ("Lv" .. SH.rentLevel .. "부터") or (SH.deposit .. " 코인"),
+			state.level < SH.rentLevel and ("Lv" .. SH.rentLevel .. "부터") or UI.won(SH.deposit),
 			state.level >= SH.rentLevel and state.coins >= SH.deposit, function()
 				act("buy", "rent")
 			end)
 	elseif shop.state == "rented" then
-		local sub = shop.closed and string.format("월세 %d코인이 모자라 문 닫힘 (코인이 생기면 바로 열려요)", SH.rentAmount)
-			or string.format("다음 월세 %d코인까지 %d:%02d (접속 중에만)", SH.rentAmount, (shop.rentLeft or 0) // 60, (shop.rentLeft or 0) % 60)
+		local sub = shop.closed and string.format("월세 %s이 모자라 문 닫힘 (돈이 생기면 바로 열려요)", UI.won(SH.rentAmount))
+			or string.format("다음 월세 %s까지 %d:%02d (접속 중에만)", UI.won(SH.rentAmount), (shop.rentLeft or 0) // 60, (shop.rentLeft or 0) % 60)
 		local price = SH.buyPrice - SH.deposit
 		row(page, nextOrder(), shop.closed and "🏪 가게 (문 닫힘)" or "🏪 월세 가게", sub,
-			state.level < SH.buyLevel and ("매입 Lv" .. SH.buyLevel) or (price .. " 코인"),
+			state.level < SH.buyLevel and ("매입 Lv" .. SH.buyLevel) or UI.won(price),
 			state.level >= SH.buyLevel and state.coins >= price, function()
 				act("buy", "buyShop")
 			end)
@@ -322,7 +322,7 @@ local function render()
 		local cost = up.costs[lv]
 		local locked = SH.lockedWhenStall[kind] and not shopOpen
 		local can = cost and not locked and state.level >= G.UpgradeUnlockLevel and state.coins >= cost
-		local btn = not cost and "최고 단계" or (locked and lockText) or (state.level < G.UpgradeUnlockLevel and ("Lv" .. G.UpgradeUnlockLevel .. "부터")) or (cost .. " 코인")
+		local btn = not cost and "최고 단계" or (locked and lockText) or (state.level < G.UpgradeUnlockLevel and ("Lv" .. G.UpgradeUnlockLevel .. "부터")) or UI.won(cost)
 		row(page, nextOrder(), string.format("%s Lv%d / %d", up.name, lv, #up.costs + 1), up.desc, btn, can, function()
 			act("buy", kind)
 		end)
@@ -355,7 +355,7 @@ local function render()
 	local function trainRow(pg, t)
 		local have = trained[t.key] == true
 		row(pg, nextOrder(), string.format("%s %s%s", t.key == "coalCover" and "🔥" or "🎓", t.name, have and " ✓" or ""), t.text,
-			have and "배움" or (not shopOpen and lockText) or (state.level < t.level and ("Lv" .. t.level .. "부터")) or (t.cost .. " 코인"),
+			have and "배움" or (not shopOpen and lockText) or (state.level < t.level and ("Lv" .. t.level .. "부터")) or UI.won(t.cost),
 			not have and shopOpen and state.level >= t.level and state.coins >= t.cost, function()
 				act("train", t.key)
 			end)
@@ -371,7 +371,7 @@ local function render()
 		local nx = mc.next
 		row(page, nextOrder(), nx and string.format("⚙️ 다음 기계 · %s", nx.name) or "⚙️ 기계 (모두 삼)",
 			nx and string.format("Lv%d · %d초에 %d개 · 가게 안 기계 자리에 놓여요", nx.level, G.Machines[nx.stage].seconds, G.Machines[nx.stage].batch) or "공장은 공장 탭에서 (Lv25)",
-			not nx and "최고 단계" or (not shopOpen and lockText) or (state.level < nx.level and ("Lv" .. nx.level .. "부터")) or (nx.price .. " 코인"),
+			not nx and "최고 단계" or (not shopOpen and lockText) or (state.level < nx.level and ("Lv" .. nx.level .. "부터")) or UI.won(nx.price),
 			nx ~= nil and shopOpen and state.level >= nx.level and state.coins >= nx.price, function()
 				act("buy", "machine")
 			end)
@@ -397,7 +397,7 @@ local function render()
 	local nHelp = #gr.helpers
 	local maxHelp = gr.helperMax or G.HelperMax
 	local hireCost = gr.hireCost
-	row(page, nextOrder(), string.format("👤 알바생 %d / %d명", nHelp, maxHelp), hireCost and string.format("다음 고용비 %d 코인 · 역할마다 한 명 (제작대·진열·계산·공장)", hireCost) or "더 뽑을 수 없어요",
+	row(page, nextOrder(), string.format("👤 알바생 %d / %d명", nHelp, maxHelp), hireCost and string.format("다음 고용비 %s · 역할마다 한 명 (제작대·진열·계산·공장)", UI.won(hireCost)) or "더 뽑을 수 없어요",
 		(not shopOpen and lockText) or (nHelp >= maxHelp and "최대") or (hireCost and ("고용 · " .. hireCost)) or "최대",
 		shopOpen and nHelp < maxHelp and hireCost ~= nil and state.coins >= hireCost, function()
 			act("buy", "hire")
@@ -427,7 +427,7 @@ local function render()
 			trainRow(page, t) -- 기계 알바 교육 (Lv8, D46)
 		end
 	end
-	note(page, nextOrder(), string.format("💰 급여 합계: 30초에 %d 코인 (일할 때만)", wageSum))
+	note(page, nextOrder(), string.format("💰 급여 합계: 30초에 %s (일할 때만)", UI.won(wageSum)))
 
 	---------------------------------------------------------------- 3. 공장 (D50)
 	page = pages.factory
@@ -437,7 +437,7 @@ local function render()
 		-- 잠금 그림 + 여는 조건 한 줄 (아직 안 열린 탭도 보이게 해서 목표가 눈에 띄게)
 		local lock = UI.card({ LayoutOrder = nextOrder(), Size = UDim2.new(1, -10, 0, 150), BackgroundColor3 = C.tan, ZIndex = 13, Parent = page })
 		label({ Text = "🔒", TextSize = 60, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 70), ZIndex = 14, Parent = lock })
-		label({ Text = string.format("Lv%d · 연속 생산 설비 필요 · %s 코인", F.level, string.format("%d", F.price):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 0, 26), ZIndex = 14, Parent = lock })
+		label({ Text = string.format("Lv%d · 연속 생산 설비 필요 · %s", F.level, UI.won(F.price)), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 0, 26), ZIndex = 14, Parent = lock })
 		local needStage = (mc and mc.stage or 1) >= F.needStage
 		local b = UI.button({ Text = (not shopOpen and lockText) or (not needStage and "기계 4단계 필요") or (state.level < F.level and ("Lv" .. F.level .. "부터")) or "공장 사기", Color = C.yellow, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(200, 34), TextSize = 17, ZIndex = 14, Parent = lock })
 		local can = shopOpen and needStage and state.level >= F.level and state.coins >= F.price
@@ -455,7 +455,7 @@ local function render()
 		for _, u in ipairs(fc.upgrades or {}) do
 			local maxed = u.cost == nil
 			row(page, nextOrder(), string.format("  %s %d / %d", u.name, u.level or 0, u.max or 1), u.desc,
-				maxed and "최고 단계" or (u.cost .. " 코인"), not maxed and state.coins >= u.cost, function()
+				maxed and "최고 단계" or UI.won(u.cost), not maxed and state.coins >= u.cost, function()
 					act("factoryUp", u.key)
 				end)
 		end
@@ -472,7 +472,7 @@ local function render()
 			end
 			local maxed = lv >= 3
 			row(page, nextOrder(), string.format("  %s · %d / 3단계", s.name, lv), maxed and "최고 단계" or ("다음: " .. FX[lv + 1]),
-				maxed and "최고 단계" or (not serverReady and "준비 중") or ("올리기 · " .. tostring(cost)), serverReady and not maxed and cost ~= nil and state.coins >= cost, function()
+				maxed and "최고 단계" or (not serverReady and "준비 중") or ("올리기 · " .. UI.won(cost or 0)), serverReady and not maxed and cost ~= nil and state.coins >= cost, function()
 					act("factorySkill", s.key)
 				end)
 		end
@@ -501,7 +501,7 @@ local function render()
 	---------------------------------------------------------------- 4. 목표
 	page = pages.goals
 	for i, g in ipairs(gr.daily or {}) do
-		row(page, i, (g.done and "✅ " or "") .. g.text, string.format("%d / %d · 보상 %d EXP + %d 코인", g.p, g.n, G.ExpDailyGoal, G.Daily.rewardCoins))
+		row(page, i, (g.done and "✅ " or "") .. g.text, string.format("%d / %d · 보상 %d EXP + %s", g.p, g.n, G.ExpDailyGoal, UI.won(G.Daily.rewardCoins)))
 	end
 	label({ LayoutOrder = 10, Text = "목표는 날마다(UTC) 바뀌어요", Size = UDim2.new(1, -8, 0, 22), TextSize = 15, TextColor3 = C.cream, ZIndex = 13, Parent = page })
 end

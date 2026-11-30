@@ -107,7 +107,7 @@ local function refresh()
 		if nxt then
 			local lv = state and state.level or 1
 			upText.Text = string.format("지금 %s · 재료마다 %d개\n다음: %s · %d개%s · Lv%d", now.name, now.max, nxt.name, nxt.max, nxt.coal and string.format(" (연탄 %d)", nxt.coal) or "", nxt.level)
-			UI.setButton(upBtn, { Text = lv < nxt.level and ("Lv" .. nxt.level .. "부터") or ("업그레이드 · " .. nxt.cost), Enabled = state ~= nil and lv >= nxt.level and state.coins >= nxt.cost })
+			UI.setButton(upBtn, { Text = lv < nxt.level and ("Lv" .. nxt.level .. "부터") or ("업그레이드 · " .. UI.won(nxt.cost)), Enabled = state ~= nil and lv >= nxt.level and state.coins >= nxt.cost })
 		else
 			upText.Text = string.format("%s · 재료마다 %d개 (가장 큰 단계)", now.name, now.max)
 			UI.setButton(upBtn, { Text = "최고 단계", Enabled = false })
@@ -161,7 +161,7 @@ local function build(group)
 				local units, price = ing.pack * packs, ing.price * packs
 				local b = UI.button({
 					Name = string.format("Buy_%s_%d", id, units),
-					Text = string.format("+%d · %d코인", units, price),
+					Text = string.format("+%d · %s", units, UI.won(price)),
 					Color = k == 1 and C.yellow or (k == 2 and C.green or C.cyan),
 					AnchorPoint = Vector2.new(0.5, 0),
 					Position = UDim2.new(0.5, 0, 0, 110 + (k - 1) * 40),

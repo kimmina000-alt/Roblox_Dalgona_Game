@@ -278,12 +278,27 @@ end
 
 local current = 0
 local makeStep = false
+local plateStep -- 아래에서 정함 (철판 화면인지)
+local shownFold = false -- 지금 판이 접힌 모양인지 (돈이 모이면 다시 그림)
 
 -- 3단계 작은 판 자리: 평소 아래 가운데, 도안 고르기 창(picker)이 있으면 그 창 위 빈 곳에 (높이도 빈 곳에 맞춤)
+-- 1214: 철판 화면(붓기·누르기)이면 오른쪽 위 구석에 작게 (아래 가운데 판이 철판 아래 끝을 가렸음). picker = "plate"
 local function placeMakePanel(picker)
 	local mp = T.makePanel
 	local w = math.min(mp.width * S, gui.AbsoluteSize.X * mp.maxWidthScale)
 	local h = mp.height * S
+	if picker == "plate" then
+		w = math.min(300 * S, gui.AbsoluteSize.X * 0.24)
+		h = 56 * S
+		panel.AnchorPoint = Vector2.new(1, 0)
+		panel.Position = UDim2.new(1, -8, 0, 8)
+		panel.Size = UDim2.fromOffset(w, h)
+		body.TextSize = 12 * S
+		body.Position = UDim2.fromOffset(10 * S, 4)
+		body.Size = UDim2.new(1, -20 * S, 1, -8)
+		count.Visible = false
+		return
+	end
 	if picker then
 		local top = picker.AbsolutePosition.Y - gui.AbsolutePosition.Y
 		local free = top - 8
@@ -309,10 +324,45 @@ local function placeMakePanel(picker)
 	body.TextSize = 15 * S
 end
 
+-- 1214 (D77, GDD 25-4): 새 단계 글 자리 (StoryText·GrowthConfig에 아직 없을 때만)
+local FALLBACK = {
+	buy = "먼저 골목 슈퍼에서 설탕이랑 소다를 사 와요. [슈퍼 가기]를 눌러 보세요",
+	presser = "돈이 모였어요! 슈퍼에서 누름판을 사면 납작하게 눌러 팔 수 있어요",
+	cutters = "모양틀을 사면 별·하트 같은 모양을 찍을 수 있어요",
+}
+-- presser·cutters = 돈이 모일 때까지 기다리는 단계: 모자라면 판을 작게 접어 둠 (다른 일을 막지 않게)
+local TOOL_NAME = { presser = "누름판", cutters = "모양틀 묶음" }
+local TOOLS = G.Tools or { presser = { price = 1000 }, cutters = { price = 3750 } }
+local money = nil -- PlayerState.coins
+local UIW = UI.won
+local stepKey = nil
+-- 슈퍼 버튼을 가리키는 단계 (buy, 예전 shop, 돈이 모인 presser·cutters)
+local function pointsAtShop(key)
+	if key == "buy" or key == "shop" then
+		return true
+	end
+	local tool = TOOLS[key]
+	return tool ~= nil and money ~= nil and money >= (tool.price or 0)
+end
+local function folded(key)
+	local tool = TOOL_NAME[key] and TOOLS[key]
+	return tool ~= nil and not pointsAtShop(key)
+end
+
 local function stepText(n)
 	local st = T.steps[n]
 	if not st then
 		return ""
+	end
+	if folded(st.key) then
+		local price = TOOLS[st.key].price or 0
+		-- 스토리 글 waitText (StoryText 1214) 뒤에 모은 돈 / 값
+		local w = STORY and STORY.steps and STORY.steps[st.key] and STORY.steps[st.key].waitText
+		local have = string.format("%s / %s", UIW(money or 0), UIW(price))
+		if w then
+			return w .. " (" .. have .. ")"
+		end
+		return string.format("%s까지 %s 남았어요 (%s) · 달고나를 팔아 모아요", TOOL_NAME[st.key], UIW(math.max(0, price - (money or 0))), have)
 	end
 	local s2 = STORY and STORY.steps and st.key and STORY.steps[st.key]
 	if s2 then
@@ -321,15 +371,16 @@ local function stepText(n)
 		if s2.stallText and plot and plot:GetAttribute("ShopOpen") == false then
 			return (touch and s2.stallTouchText) or s2.stallText
 		end
-		return (touch and s2.touchText) or s2.text or st.text
+		return (touch and s2.touchText) or s2.text or st.text or FALLBACK[st.key] or ""
 	end
-	return (touch and st.touchText) or st.text
+	return (touch and st.touchText) or st.text or FALLBACK[st.key] or ""
 end
 local DONE_TEXT = (STORY and STORY.doneText) or T.doneText
 
 local function show(n)
 	current = n
 	local st = T.steps[n]
+	stepKey = st and st.key or nil
 	if not st then
 		gui.Enabled = false
 		highlight.Enabled = false
@@ -343,11 +394,23 @@ local function show(n)
 	-- 만드는 동안(3단계): 아래 가운데에 작게, 건너뛰기 없이, 입력을 막지 않게 (누르기·찍기는 화면 어디를 눌러도 되는 단계)
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	makeStep = st.key == "make"
+	local fold = folded(st.key)
 	if makeStep then
 		placeMakePanel(nil)
 		panel.Active = false
 		skip.Visible = false
+	elseif fold then
+		-- 접은 판: 아래 가운데 작은 띠, 건너뛰기·번호 없이, 입력을 막지 않게
+		count.Visible = false
+		skip.Visible = false
+		panel.Active = false
+		panel.Size = UDim2.fromOffset(math.min(440 * S, gui.AbsoluteSize.X * 0.6), 46 * S)
+		panel.Position = UDim2.new(0.5, 0, 1, -10 * S)
+		body.Position = UDim2.fromOffset(12 * S, 6 * S)
+		body.Size = UDim2.new(1, -24 * S, 1, -12 * S)
+		body.TextSize = 14 * S
 	else
+		panel.Active = true
 		count.Visible = true
 		panel.Size = UDim2.fromOffset(PANEL_W * S, PANEL_H * S)
 		panel.Position = UDim2.new(0.5, 0, 1, -16 * S)
@@ -370,7 +433,8 @@ local function show(n)
 		local _, size = target:GetBoundingBox()
 		arrow.StudsOffset = Vector3.new(0, size.Y / 2 + 2, 0)
 	end
-	uiArrow.Visible = st.target == "shopButton"
+	uiArrow.Visible = (st.target == "shopButton" and not fold) or pointsAtShop(st.key)
+	shownFold = fold
 end
 
 local function goodbye()
@@ -413,8 +477,37 @@ skip.Activated:Connect(function()
 	remote:FireServer("skip")
 end)
 
+-- 돈 (presser·cutters 단계가 돈이 모였는지 봄): HUD와 같은 PlayerState
+Remotes:WaitForChild("PlayerState").OnClientEvent:Connect(function(st)
+	if type(st) == "table" and type(st.coins) == "number" then
+		money = st.coins
+	end
+end)
+task.spawn(function()
+	local ok, st = pcall(function()
+		return Remotes:WaitForChild("GetPlayerState"):InvokeServer()
+	end)
+	if ok and type(st) == "table" and money == nil then
+		money = tonumber(st.coins)
+	end
+end)
+
 -- 매 프레임: 화살표 통통, 1단계 거리, 6단계 상점 열림, 상점 버튼 화살표 위치
 local lastPickerCheck = 0
+-- 제작 화면 위 단계 칩에서 지금 단계(노란 칩)가 붓기·누르기인지 (철판 화면)
+local PLATE_STEPS = { ["붓기"] = true, ["누르기"] = true }
+plateStep = function(ms)
+	local row = ms:FindFirstChild("TopRow", true)
+	if not row then
+		return false
+	end
+	for _, d in ipairs(row:GetDescendants()) do
+		if d:IsA("TextLabel") and PLATE_STEPS[d.Text] and d.BackgroundTransparency < 0.5 and d.BackgroundColor3 == UI.C.yellow then
+			return true
+		end
+	end
+	return false
+end
 local sentNear, sentShop = false, false
 local lastMaking = 0
 local t = 0
@@ -426,7 +519,7 @@ RunService.RenderStepped:Connect(function(dt)
 	if arrow.Enabled then
 		arrowText.Position = UDim2.fromOffset(0, math.abs(math.sin(t * 4)) * -12)
 	end
-	if current == 1 and not sentNear then
+	if stepKey == "go" and not sentNear then
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		local ws = targetInstance("workstation")
@@ -445,7 +538,8 @@ RunService.RenderStepped:Connect(function(dt)
 		local on = ms and ms.Enabled
 		if makeStep then
 			local picker = on and ms:FindFirstChild("CutterPicker", true)
-			placeMakePanel(picker and picker:IsA("GuiObject") and picker.Visible and picker or nil)
+			picker = picker and picker:IsA("GuiObject") and picker.Visible and picker or nil
+			placeMakePanel(picker or (on and plateStep(ms) and "plate") or nil)
 		end
 		-- 1212 사용자: 완성 창(등급·완성도·뽑기 도전/포장 묻기, 결과 창)이 뜨면 안내 판을 제작 화면 아래로 (버튼을 가리지 않게)
 		local function shown(name)
@@ -454,14 +548,22 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		gui.DisplayOrder = (shown("Ask") or shown("Result")) and (ms.DisplayOrder - 1) or 50
 	end
-	if current > 0 and current <= 2 then
+	if stepKey == "go" or stepKey == "press" then
 		local ms = playerGui:FindFirstChild("MakingScreen")
 		if ms and ms.Enabled and os.clock() - lastMaking > 1 then
 			lastMaking = os.clock()
 			remote:FireServer("making") -- 제작 화면이 열리면 3단계 (도안 고르기부터, 서버 시작은 고른 뒤)
 		end
 	end
-	if current == 6 then
+	-- 돈을 모으는 단계: 돈이 모이면 판을 펴고 슈퍼 버튼을 가리킴, 접혀 있으면 남은 돈 글씨만 고침
+	if TOOL_NAME[stepKey] then
+		if folded(stepKey) ~= shownFold then
+			show(current)
+		elseif shownFold then
+			body.Text = stepText(current)
+		end
+	end
+	if pointsAtShop(stepKey) then
 		local btn = shopButton()
 		if btn and btn.Visible and btn.AbsoluteSize.X > 0 then
 			uiArrow.Visible = true
@@ -473,7 +575,7 @@ RunService.RenderStepped:Connect(function(dt)
 		local shop = hud and hud:FindFirstChild("Shop")
 		-- D54: [슈퍼 가기]를 누르면 상점 창 대신 길 안내(workspace.MarketGuide)가 켜짐 → 그것도 이 단계 끝
 		local guideOn = workspace:FindFirstChild("MarketGuide") ~= nil and #workspace.MarketGuide:GetChildren() > 0
-		if ((shop and shop.Visible) or guideOn) and not sentShop then
+		if ((shop and shop.Visible) or guideOn) and not sentShop and (stepKey == "buy" or stepKey == "shop") then
 			sentShop = true
 			remote:FireServer("shop")
 		end

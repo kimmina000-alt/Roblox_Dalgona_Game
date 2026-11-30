@@ -61,13 +61,13 @@ local function show(r)
 	end
 	local costs = {}
 	if r.wages > 0 then
-		table.insert(costs, "알바 급여 " .. r.wages)
+		table.insert(costs, "알바 급여 " .. UI.won(r.wages))
 	end
 	if r.factoryCoins > 0 then
-		table.insert(costs, "공장 운영비 " .. r.factoryCoins)
+		table.insert(costs, "공장 운영비 " .. UI.won(r.factoryCoins))
 	end
 	if #costs > 0 then
-		table.insert(lines, "나간 코인: " .. table.concat(costs, ", "))
+		table.insert(lines, "나간 돈: " .. table.concat(costs, ", "))
 	end
 	if r.exp > 0 then
 		table.insert(lines, "EXP +" .. r.exp)

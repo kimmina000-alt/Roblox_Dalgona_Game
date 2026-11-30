@@ -480,7 +480,7 @@ function render()
 	local nx = mc.next
 	nextRow.Visible = true
 	if nx then
-		nextL.Text = string.format("다음 기계: %s\nLv%d부터 · %s 코인", nx.name or "", nx.level or 0, tostring(nx.price or 0))
+		nextL.Text = string.format("다음 기계: %s\nLv%d부터 · %s", nx.name or "", nx.level or 0, UI.won(nx.price or 0))
 		buyBtn.Visible = true
 	else
 		nextL.Text = "가게 기계는 마지막 단계예요 (다음은 공장)"

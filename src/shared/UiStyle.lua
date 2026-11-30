@@ -499,7 +499,17 @@ function UI.pill(props)
 	return pill, value, icon
 end
 
--- 금화 아이콘 (🪙 이모지는 Roblox 글꼴에 없어 네모로 나와서 직접 그림)
+-- 돈 글씨 (D78, 1214 사용자 "숫자 뒤 '원'만"): 1250 → "1,250", UI.won(1250) → "1,250원". 음수·소수도 받음 (소수는 반올림)
+function UI.comma(n)
+	n = math.floor((tonumber(n) or 0) + 0.5)
+	local s = tostring(math.abs(n)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+	return (n < 0 and "-" or "") .. s
+end
+function UI.won(n)
+	return UI.comma(n) .. "원"
+end
+
+-- 금화 아이콘 (🪙 이모지는 Roblox 글꼴에 없어 네모로 나와서 직접 그림). D78부터 돈 표시에는 안 씀 (숫자 뒤 "원")
 function UI.coin(parent, size, z)
 	local c = new("Frame", {
 		Name = "Coin",

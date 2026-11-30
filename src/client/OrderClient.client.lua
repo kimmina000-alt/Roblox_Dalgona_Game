@@ -118,7 +118,7 @@ giveBtn.Activated:Connect(function()
 		local hud = script.Parent:FindFirstChild("Hud")
 		local toast = hud and hud:FindFirstChild("Toast")
 		if toast then
-			toast:Fire(string.format("주문 %d개 팔았어요%s", r.given or 1, r.coins and string.format(" (+%d 코인)", r.coins) or ""))
+			toast:Fire(string.format("주문 %d개 팔았어요%s", r.given or 1, r.coins and string.format(" (+%s)", UI.won(r.coins)) or ""))
 		end
 		if r.done then
 			win.Visible = false

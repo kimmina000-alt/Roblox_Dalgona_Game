@@ -772,7 +772,7 @@ local function flyCoins(from3d, coins)
 	gui.Parent = playerGui
 	local target = coinTarget()
 	if coins and coins > 0 then
-		local lbl = UI.text({ Text = string.format("+%d", coins), TextSize = 34, FontFace = UI.F.round, TextColor3 = UI.C.gold, Outline = Color3.fromRGB(150, 96, 20), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(start.X, start.Y - 40), Size = UDim2.fromOffset(220, 44), Parent = gui })
+		local lbl = UI.text({ Text = "+" .. UI.won(coins), TextSize = 34, FontFace = UI.F.round, TextColor3 = UI.C.gold, Outline = Color3.fromRGB(150, 96, 20), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(start.X, start.Y - 40), Size = UDim2.fromOffset(220, 44), Parent = gui })
 		TweenService:Create(lbl, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(start.X, start.Y - 110), TextTransparency = 1 }):Play()
 	end
 	for k = 1, 8 do

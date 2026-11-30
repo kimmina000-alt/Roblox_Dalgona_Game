@@ -33,7 +33,7 @@ local function float(pos, coins)
 	local t = Instance.new("TextLabel")
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.fromScale(1, 1)
-	t.Text = string.format("+%d코인", coins)
+	t.Text = "+" .. UI.won(coins)
 	t.FontFace = UI.F.heavy
 	t.TextScaled = true
 	t.TextColor3 = UI.C.gold
