@@ -720,7 +720,7 @@ function DeliveryService.action(player, what, a)
 			if Factory and Factory.changed then
 				Factory.changed(player) -- 공장 도안을 원래대로 돌렸을 수 있음
 			end
-			Economy.notify(player, string.format("납품 완료! 상자 %d개 출고 +%d코인 · EXP +%d", res.boxes, res.coins, res.exp))
+			Economy.notify(player, string.format("납품 완료! 상자 %d개 출고 +%s · EXP +%d", res.boxes, G.won(res.coins), res.exp))
 		elseif what == "pick" and Factory then
 			Factory.changed(player)
 		end

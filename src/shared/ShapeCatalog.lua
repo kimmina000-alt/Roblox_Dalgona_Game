@@ -16,22 +16,23 @@ Catalog.Grades = {
 	{ id = "Master", label = "마스터", color = Color3.fromRGB(30, 30, 36) },
 }
 
+-- 값은 원 (D78, GDD 25-7: 예전 코인 값 × 25)
 local PRICE = {
-	Circle = 10, Square = 12, Triangle = 12, Bone = 15,
-	Heart = 18, Star = 22, Umbrella = 28,
-	Flower = 35, Fish = 40, Bird = 45,
-	Butterfly = 55, Airplane = 65, Cross = 60,
-	Sword = 80, Sailboat = 95,
-	Palace = 160, Tiger = 180, Dinosaur = 220, Octopus = 250, -- 문어: 공룡 다음 Mythic (D51, 2026-11-24)
-	Spider = 300, Sierpinski = 340, Snowflake = 380, Lotus = 420,
+	Circle = 250, Square = 300, Triangle = 300, Bone = 375,
+	Heart = 450, Star = 550, Umbrella = 700,
+	Flower = 875, Fish = 1000, Bird = 1125,
+	Butterfly = 1375, Airplane = 1625, Cross = 1500,
+	Sword = 2000, Sailboat = 2375,
+	Palace = 4000, Tiger = 4500, Dinosaur = 5500, Octopus = 6250, -- 문어: 공룡 다음 Mythic (D51, 2026-11-24)
+	Spider = 7500, Sierpinski = 8500, Snowflake = 9500, Lotus = 10500,
 	-- 새 도안 첫 묶음 (GDD 24장 D72, 2026-12-04): 같은 등급 안 기존 도안 사이 값. 해금은 등급대로 (G.UnlockLevel: Common 1 · Uncommon 3 · Rare 6)
-	Moon = 12, Drop = 14,
-	Cloud = 20, Mushroom = 26,
-	Cat = 38, Tree = 44,
+	Moon = 300, Drop = 350,
+	Cloud = 500, Mushroom = 650,
+	Cat = 950, Tree = 1100,
 	-- 둘째 묶음 (묶음 1207, D72): 열쇠 Rare · 눈사람·방패연 Epic · 복주머니·한옥 Legendary · 무궁화 Mythic(손으로만 — 자동 생산은 Legendary까지 D13이라 저절로 빠짐)
-	Key = 42, Snowman = 52, Kite = 62,
-	Pouch = 85, Hanok = 105,
-	Mugunghwa = 200,
+	Key = 1050, Snowman = 1300, Kite = 1550,
+	Pouch = 2125, Hanok = 2625,
+	Mugunghwa = 5000,
 }
 -- 계절 도안 (D72): 늘 열려 있고, 그 계절에 일일 목표·주문 손님이 더 자주 고름 (서버가 Catalog.inSeason으로 봄)
 local SEASON = { Tree = "winter", Snowman = "winter", Kite = "newyear", Pouch = "newyear" }
@@ -58,7 +59,7 @@ for order, s in ipairs(CutterShapes) do
 		name = s.name,
 		grade = grade,
 		gradeIndex = gradeIndex[grade] or 1,
-		price = PRICE[s.id] or 20,
+		price = PRICE[s.id] or 500,
 		season = SEASON[s.id],
 		data = s,
 		order = order,

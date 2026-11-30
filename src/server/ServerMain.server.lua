@@ -124,6 +124,7 @@ require(Services:WaitForChild("AlleyBuilder")).build()
 require(Services:WaitForChild("ShelfShopService")).init(PlayerDataService, EconomyService)
 ProductionService.hooks.mods = GrowthService.mods
 ProductionService.hooks.canStart = EconomyService.canMake
+ProductionService.hooks.tools = EconomyService.tools -- 도구 없이 누르기·찍기 결과 거절 (D77)
 ProductionService.hooks.onStart = EconomyService.onStart -- 나무젓가락 1쌍
 ProductionService.hooks.onResult = EconomyService.onMade
 ProductionService.hooks.coalStart = EconomyService.coalStart -- 연탄 갈아 넣기 (D44)

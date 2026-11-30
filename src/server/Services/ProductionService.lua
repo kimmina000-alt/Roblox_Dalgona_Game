@@ -195,6 +195,11 @@ function ProductionService.start(player, shapeId)
 	end
 	-- 고른 도안 (모르는 id면 기본 도안). 가격은 서버 목록에서만 가져온다
 	local shape = ShapeCatalog.get(type(shapeId) == "string" and shapeId or "") or ShapeCatalog.get(ShapeCatalog.default)
+	-- 도구 (D77, GDD 25-3): 모양틀이 없으면 달고나빵·민짜만 → 도안은 Circle만 (제작 화면 세션과 약속)
+	local tools = ProductionService.hooks.tools and ProductionService.hooks.tools(player) or nil
+	if tools and not tools.cutters and shape.id ~= "Circle" then
+		return nil, "모양틀을 사면 다른 모양을 찍을 수 있어요"
+	end
 	if ProductionService.hooks.canStart then
 		local ok, why = ProductionService.hooks.canStart(player, shape)
 		if not ok then
@@ -230,6 +235,22 @@ function ProductionService.submit(player, sessionId, raw)
 	end
 	if lastEnd > now + 1 or now - s.t0 > Config.Server.maxTotal then
 		return { ok = false, reason = "time" }
+	end
+	-- 도구 검사 (D77, GDD 25-3): 누름판 없이 누르기 결과, 모양틀 없이 모양 찍기 결과가 오면 거절 (도구 없이 높은 값 못 받게)
+	local tools = ProductionService.hooks.tools and ProductionService.hooks.tools(player) or nil
+	if tools then
+		local why = nil
+		if not tools.presser and records.press then
+			why = "no presser"
+		elseif not tools.cutters and records.stamp and (records.stamp.skipped or 0) < 0.5 then
+			why = "no cutters"
+		elseif not tools.cutters and s.shape.id ~= "Circle" then
+			why = "no cutters shape"
+		end
+		if why then
+			warn("[Production] rejected", player.Name, why)
+			return { ok = false, reason = why }
+		end
 	end
 	local result = Scoring.compute(records, s.shape)
 	result.ok = true

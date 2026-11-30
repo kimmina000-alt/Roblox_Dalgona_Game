@@ -178,7 +178,7 @@ local function phone(player, id, packs)
 		return { ok = false, reason = string.format("%s은(는) %d개까지 보관해요 (지금 %d개)", ing.name, cap, have) }
 	end
 	if d.coins < cost then
-		return { ok = false, reason = string.format("코인이 모자라요 (%d코인 필요)", cost) }
+		return { ok = false, reason = string.format("돈이 모자라요 (%s 필요)", G.won(cost)) }
 	end
 	Data.update(player, function(dd)
 		dd.coins -= cost

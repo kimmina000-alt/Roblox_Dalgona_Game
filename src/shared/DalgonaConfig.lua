@@ -18,7 +18,7 @@ C.Grades = {
 -- 별 개수 (결과 화면, QUALITY 링 아래)
 C.StarCut = { 50, 70, 85 }
 
-C.Shape = { id = "Star", name = "별", price = 22 } -- 기본 도안 (도안 목록은 ShapeCatalog)
+C.Shape = { id = "Star", name = "별", price = 550 } -- 기본 도안 (도안 목록은 ShapeCatalog)
 
 C.Steps = {
 	{ key = "sugar", label = "설탕", icon = "🥄", title = "설탕 넣기", desc = "백설탕 2스푼 + 황설탕 1/4" },

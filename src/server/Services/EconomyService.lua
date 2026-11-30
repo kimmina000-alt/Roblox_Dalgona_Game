@@ -89,6 +89,8 @@ local function snapshot(player, data)
 			return list
 		end)(),
 		stockMax = G.stockMax(data),
+		-- 도구 (D77): { presser = 누름판, cutters = 모양틀 기본 묶음 } (UI: 슈퍼 "도구" 칸·안내 판)
+		tools = { presser = G.hasTool(data, "presser"), cutters = G.hasTool(data, "cutters") },
 		plot = player:GetAttribute("PlotIndex"),
 		saving = Data.canSave(player),
 	}
@@ -123,7 +125,7 @@ end
 -- 레벨업 알림 + GrowthService(해금)에 알림
 function EconomyService.announceLevels(player, ups)
 	for _, lv in ipairs(ups) do
-		EconomyService.notify(player, string.format("레벨 업! Lv%d (+%d 코인)", lv, G.LevelCoins[lv] or 0))
+		EconomyService.notify(player, string.format("레벨 업! Lv%d (+%s)", lv, G.won(G.LevelCoins[lv] or 0)))
 		fire("levelUp", player, lv)
 	end
 end
@@ -344,7 +346,7 @@ local function buyIngredient(player, ingredientId, packs, shelf)
 		return { ok = false, reason = string.format("%s은(는) %d개까지 보관해요 (지금 %d개) · %s 키우면 더 넣어요", ing.name, cap, have, where) }
 	end
 	if data.coins < cost then
-		return { ok = false, reason = string.format("코인이 모자라요 (%d코인 필요)", cost) }
+		return { ok = false, reason = string.format("돈이 모자라요 (%s 필요)", G.won(cost)) }
 	end
 	-- 2026-11-30 (묶음 1212, 사용자 "사러 간 재료가 바로 인벤으로"): 슈퍼에서 사도 봉지에 들고 가지 않고 바로 재료(냉장고·서랍장)로
 	Data.update(player, function(d)
@@ -356,6 +358,56 @@ end
 
 function EconomyService.buy(player, ingredientId, packs)
 	return buyIngredient(player, ingredientId, packs, false)
+end
+
+-- 가진 도구 (D77): { presser, cutters } (ProductionService.hooks.tools: 도구 없이 온 결과 거절). 불러오기 전이면 nil
+function EconomyService.tools(player)
+	local data = Data.get(player)
+	if not data then
+		return nil
+	end
+	return { presser = G.hasTool(data, "presser"), cutters = G.hasTool(data, "cutters") }
+end
+
+-- 도구 사기 (D77, GDD 25-3): 누름판 → 모양틀 기본 묶음 차례. 골목 슈퍼 계산대 앞(장보기 창 "도구" 칸) 또는 선반(shelf = true).
+-- 반환 { ok, reason, msg }. 사면 d.tools[id] = true → Data.Changed로 PlayerState·속성 ToolPresser/ToolCutters·작업대 모습이 바뀜
+function EconomyService.buyTool(player, id, shelf)
+	local tool = type(id) == "string" and G.Tools[id]
+	if not tool then
+		return { ok = false, reason = "없는 도구예요" }
+	end
+	local data = Data.get(player)
+	if not data then
+		return { ok = false, reason = "가게 정보를 불러오는 중이에요" }
+	end
+	if G.hasTool(data, id) then
+		return { ok = false, reason = "이미 있어요" }
+	end
+	if tool.needs and not G.hasTool(data, tool.needs) then
+		return { ok = false, reason = G.josa(G.Tools[tool.needs].name, "을", "를") .. " 먼저 사요" }
+	end
+	if (data.level or 1) < (tool.level or 1) then
+		return { ok = false, reason = string.format("Lv%d부터 살 수 있어요", tool.level) }
+	end
+	local market = EconomyService.marketHook
+	if market and not shelf then
+		local okM, why = market.check(player)
+		if not okM then
+			return { ok = false, reason = why }
+		end
+	end
+	if data.coins < tool.price then
+		return { ok = false, reason = string.format("돈이 모자라요 (%s 필요)", G.won(tool.price)) }
+	end
+	Data.update(player, function(d)
+		d.coins -= tool.price
+		d.tools = type(d.tools) == "table" and d.tools or {}
+		d.tools[id] = true
+	end)
+	fire("toolBought", player, id)
+	local msg = string.format("%s 샀어요! (-%s)", G.josa(tool.name, "을", "를"), G.won(tool.price))
+	EconomyService.notify(player, msg)
+	return { ok = true, msg = msg, id = id }
 end
 
 -- 서버 안에서만 부름 (리모트로 열지 않음): 선반 봉지 1개 = 그 재료 1팩
@@ -594,7 +646,7 @@ function EconomyService.onMade(player, shape, result)
 	local plain = result.plain == true
 	local bread = result.bread == true -- 달고나빵 (2026-11-27): 기본값 G.BreadBasePrice, 설탕 Common 1회분
 	local need = G.recipe((plain or bread) and G.PlainSugarGrade or shape.grade)
-	local reward = { exp = G.expFor(result.grade), levelUps = {}, coins = 0 }
+	local reward = { exp = G.expFor(result.grade, bread), levelUps = {}, coins = 0 } -- 달고나빵은 G.ExpBread (D77)
 	Data.update(player, function(d)
 		for id, n in pairs(need) do
 			d.ingredients[id] = math.max(0, (d.ingredients[id] or 0) - n)
@@ -636,7 +688,15 @@ function EconomyService.onMade(player, shape, result)
 		fire("placed", player, reward.shelved) -- 작업대 앞 진열에 바로 놓임 (첫 60초 안내 "진열" 단계도 넘어감, 만들기 단계 뒤에)
 	end
 	-- 어디로 갔는지 한 번 알림 (2026-11-30 묶음 1212 사용자 "알림 띄워": 진열 칸에 가면 HUD 재고가 안 늘어서 헷갈렸음). 첫 안내 중에는 안내 판이 말해 줌
-	if reward.stocked and (player:GetAttribute("Tutorial") or 0) == 0 then
+	-- 1214: 안내가 돈 모으기(presser·cutters) 단계로 길어져서, 안내 판이 진열을 말해 주는 단계(sale까지)에서만 숨김
+	local ts = player:GetAttribute("Tutorial") or 0
+	local saleStep = 0
+	for i, st in ipairs(G.Tutorial.steps) do
+		if st.key == "sale" then
+			saleStep = i
+		end
+	end
+	if reward.stocked and (ts == 0 or ts > saleStep) then
 		EconomyService.notify(player, reward.shelved and "작업대 앞 진열 칸에 놓았어요" or "보관함에 넣었어요")
 	end
 	print(string.format("[Economy] %s made %s %s +%dEXP stock=%d", player.Name, shape.id, result.grade, reward.exp, #(Data.get(player) or { stock = {} }).stock))

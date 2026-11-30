@@ -4,6 +4,37 @@
 
 local G = {}
 
+-- 돈 단위 = 원 (D78, GDD 25-7, 2026-12-14 사용자 "옛날 골목 물가로 해"): 이 파일의 돈 값은 모두 예전 코인 값 × 25로 바꿔 적었음.
+-- MoneyScale은 이전(PlayerDataService v21)에서 예전 저장의 돈을 바꿀 때만 씀. 표시는 숫자 뒤 "원"만 (G.won)
+G.MoneyScale = 25
+
+-- 1250 → "1,250원" (아이콘 없이 숫자 뒤 "원", 천 단위 쉼표. 화면 UiStyle.won과 같은 모양)
+function G.won(n)
+	n = math.floor((tonumber(n) or 0) + 0.5)
+	local neg = n < 0
+	local s = tostring(math.abs(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	if out:sub(1, 1) == "," then
+		out = out:sub(2)
+	end
+	return (neg and "-" or "") .. out .. "원"
+end
+
+-- 받침에 맞는 조사: G.josa("누름판", "을", "를") → "누름판을", G.josa("모양틀 기본 묶음", "을", "를") → "모양틀 기본 묶음을"
+function G.josa(word, withFinal, withoutFinal)
+	local last = nil
+	for _, c in utf8.codes(word) do
+		last = c
+	end
+	local hasFinal = last ~= nil and last >= 0xAC00 and last <= 0xD7A3 and (last - 0xAC00) % 28 ~= 0
+	return word .. (hasFinal and withFinal or withoutFinal)
+end
+
+-- 판매가 반올림: 10원 단위 (D78). 예: 빵 Excellent 150 × 1.3 × 1.5 = 292.5 → 290원
+function G.roundWon(v)
+	return math.floor((tonumber(v) or 0) / 10 + 0.5) * 10
+end
+
 ---------------------------------------------------------------- 저장
 G.Save = {
 	storeName = "DalgonaPlayer_v1", -- DataStore 이름 (바꾸면 모든 저장이 새로 시작됨)
@@ -17,14 +48,19 @@ G.Save = {
 }
 
 -- 스키마 버전. 데이터 모양을 바꾸면 올리고 PlayerDataService.MIGRATIONS[새 버전]에 옮기는 함수를 넣는다.
-G.SchemaVersion = 20 -- v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
+G.SchemaVersion = 21 -- v21 (2026-12-14 D77·D78, 묶음 1214): 돈 단위 = 원 (가진 돈·저장 안 돈 값 × G.MoneyScale), 도구 d.tools (이전 저장 = 둘 다 가짐), 인트로·새 안내 안 봄 / v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
 
 -- 새 플레이어 기본 데이터 (빠진 칸은 불러올 때 여기서 채움)
 G.DefaultData = {
-	coins = 100, -- 시작 자금 (ECONOMY_BALANCE 6장 "시작 자금 100")
+	coins = 1000, -- 시작 자금 1,000원 (D77·D78 GDD 25-1·25-7: 슈퍼에서 설탕 750 + 소다 250을 사면 0원. 예전 100코인)
 	exp = 0,
 	level = 1,
-	ingredients = { sugar = 5, soda = 5, wrapper = 5, chopsticks = 5, twistTie = 5, coal = 1, milk = 0, coffee = 0, iceCream = 0, cone = 0, toastBread = 0, butter = 0 }, -- 첫 판을 바로 해 볼 수 있게 5회분 (사용자 확정, 2026-11-20)
+	-- D77 (GDD 25-1): 설탕·소다 0 → 첫 할 일 = 슈퍼에서 사 오기. 연탄 1·젓가락 5·포장지·빵끈 5는 그대로
+	ingredients = { sugar = 0, soda = 0, wrapper = 5, chopsticks = 5, twistTie = 5, coal = 1, milk = 0, coffee = 0, iceCream = 0, cone = 0, toastBread = 0, butter = 0 },
+	-- 도구 (D77, GDD 25-3): 누름판(presser) → 누르기 단계 / 모양틀 기본 묶음(cutters) → 모양 고르기·찍기. 새 저장은 둘 다 없음 (G.Tools에서 삼).
+	-- 이전 저장(v20까지)은 v21 이전에서 둘 다 true
+	tools = { presser = false, cutters = false },
+	introDone = false, -- 인트로 컷신(6장면)을 봤거나 건너뜀 (D77). 이전 저장은 true. false면 서버가 플레이어 속성 Intro = true
 	stock = {}, -- 만든 달고나 { id, s = 도안 id, g = 등급, q = 완성도, p = 판매가, b = 도안 가격, m = 품질 배율, pk = 포장 여부, sl = 진열대 칸(없으면 보관함) }
 	nextItemId = 1, -- 달고나 번호 (들고 다니기·진열 칸을 찾는 데 씀)
 	unlockedShapes = { "Circle", "Square", "Triangle", "Bone" }, -- Common (레벨이 오르면 GrowthService가 더함)
@@ -70,20 +106,20 @@ G.DefaultData = {
 
 ---------------------------------------------------------------- 재료 (ECONOMY_BALANCE 2장)
 G.Ingredients = {
-	{ id = "sugar", name = "설탕", icon = "🍚", pack = 10, price = 30 },
-	{ id = "soda", name = "소다", icon = "🧂", pack = 10, price = 10 },
-	{ id = "wrapper", name = "포장지", icon = "🛍️", pack = 10, price = 10 },
-	{ id = "chopsticks", name = "나무젓가락", icon = "🥢", pack = 10, price = 5 }, -- 10쌍 5코인 (GDD 7장, 2026-11-20)
-	{ id = "twistTie", name = "빵끈", icon = "🎀", pack = 10, price = 5 }, -- 10개 5코인 (사용자 요청 2026-11-20, 임시값)
-	{ id = "coal", name = "연탄", icon = "⚫", pack = 5, price = 25 }, -- D44 (2026-11-24): 5장 25코인, 1장 = 화로에서 10판 (G.CoalPerMake)
+	{ id = "sugar", name = "설탕", icon = "🍚", pack = 10, price = 750 },
+	{ id = "soda", name = "소다", icon = "🧂", pack = 10, price = 250 },
+	{ id = "wrapper", name = "포장지", icon = "🛍️", pack = 10, price = 250 },
+	{ id = "chopsticks", name = "나무젓가락", icon = "🥢", pack = 10, price = 125 }, -- 10쌍 125원 (GDD 7장, 2026-11-20 · D78 ×25)
+	{ id = "twistTie", name = "빵끈", icon = "🎀", pack = 10, price = 125 }, -- 10개 125원 (사용자 요청 2026-11-20, 임시값 · D78 ×25)
+	{ id = "coal", name = "연탄", icon = "⚫", pack = 5, price = 625 }, -- D44 (2026-11-24): 5장 625원 (D78 ×25), 1장 = 화로에서 10판 (G.CoalPerMake)
 	-- 디저트 바 재료 (D73 안 A 첫 묶음, 2026-12-04 사용자 확정, GDD 24장): 1개 값 약 2~3
-	{ id = "milk", name = "우유", icon = "🥛", pack = 10, price = 25 },
-	{ id = "coffee", name = "커피", icon = "☕", pack = 10, price = 30 },
+	{ id = "milk", name = "우유", icon = "🥛", pack = 10, price = 625 },
+	{ id = "coffee", name = "커피", icon = "☕", pack = 10, price = 750 },
 	-- 아이스크림·토스트 재료 (D73 둘째 묶음 1209, 값 D75 확정): 아이스크림·버터 = 냉장고, 콘·식빵 = 서랍장
-	{ id = "iceCream", name = "아이스크림", icon = "🍨", pack = 10, price = 35 },
-	{ id = "cone", name = "콘", icon = "🍦", pack = 10, price = 20 },
-	{ id = "toastBread", name = "식빵", icon = "🍞", pack = 10, price = 20 },
-	{ id = "butter", name = "버터", icon = "🧈", pack = 10, price = 25 },
+	{ id = "iceCream", name = "아이스크림", icon = "🍨", pack = 10, price = 875 },
+	{ id = "cone", name = "콘", icon = "🍦", pack = 10, price = 500 },
+	{ id = "toastBread", name = "식빵", icon = "🍞", pack = 10, price = 500 },
+	{ id = "butter", name = "버터", icon = "🧈", pack = 10, price = 625 },
 }
 G.IngredientMax = 3000 -- 재료마다 최대 보관량 (D57부터 맨 위 단계 값. 실제 한도는 G.ingredientMax(d, id) = 냉장고·서랍장 단계)
 -- 한 번에 살 수 있는 묶음 수 (2026-11-24 사용자 "10, 50, 100 단위로"): 1·5·10팩 = 재료마다 pack × 1/5/10 (설탕 10/50/100회분, 연탄 5/25/50장). 할인 없음
@@ -101,7 +137,7 @@ G.SugarByGrade = {
 	Rare = 2, Epic = 2,
 	Legendary = 3, Mythic = 3, Master = 3,
 }
-G.FactoryExtraCost = 1 -- 공장 운영비 +1 (D4, Phase 5에서 씀)
+G.FactoryExtraCost = 25 -- 공장 운영비 +25원 (D4, Phase 5에서 씀, D78 ×25)
 
 -- 다 만든 뒤(서버 판정) 쓰는 재료
 function G.recipe(shapeGrade)
@@ -113,13 +149,13 @@ G.PackCost = { wrapper = 1, twistTie = 1 }
 
 -- 민짜 달고나 (D20, 2026-11-21): 틀을 안 찍고 끝낸 달고나. 고른 도안과 상관없이 기본값 8 × 품질 (포장하면 ×1.1),
 -- 설탕은 Common 1회분, 뽑기·도감 안 됨
-G.PlainBasePrice = 8
+G.PlainBasePrice = 200 -- D78 ×25 (예전 8)
 G.PlainSugarGrade = "Common"
 -- 달고나빵 (2026-11-27 사용자 "누르지 않은 반죽 위에 설탕가루 뿌린 게 달고나빵, 메뉴에 추가하고 가격 책정"):
 -- 붓고 누르지 않은 봉긋한 반죽 + 설탕 가루. 고른 도안과 상관없이 기본값 6 × 품질 (손 제작 ×1.5, 포장 ×1.1).
 -- 메뉴판 값은 기본 달고나 2,000원(민짜 8) 비율로 1,500원 = 6. 설탕은 Common 1회분, 뽑기·도감 안 됨
-G.BreadBasePrice = 6
-G.BreadMenuWon = 1500
+G.BreadBasePrice = 150 -- D78 ×25 (예전 6)
+G.BreadMenuWon = 150 -- 메뉴판 값 = 게임 값 (D78: 2,000원·1,500원 → 민짜 200원·달고나빵 150원)
 G.PackWindowSeconds = 180 -- 다 만든 뒤 이 시간 안에 포장해야 함
 
 -- 판매가 (GDD 13장, 기획 확정 2026-11-20): round(도안 가격 × 품질 배율 × 뽑기 보너스 × 포장 1.1)
@@ -129,7 +165,7 @@ G.GachaBonusDefault = 1 -- 뽑기(15번)는 아직 없음: 자리만
 G.HandMadeMult = 1.5
 function G.salePrice(basePrice, qualityMult, gachaBonus, packed, hand)
 	local v = (basePrice or 0) * (qualityMult or 1) * (gachaBonus or G.GachaBonusDefault) * (packed and G.PackedPriceMult or 1) * (hand and G.HandMadeMult or 1)
-	return math.floor(v + 0.5)
+	return G.roundWon(v)
 end
 
 -- 나무젓가락: 한 판 시작(젓가락을 꺼낼 때)에 1쌍. "다시 하기"도 새 판이라 1쌍. 0쌍이면 시작 못 함
@@ -159,11 +195,11 @@ G.ExpToNext = {
 }
 -- 레벨업 보상 코인 (도달 레벨 → 코인)
 G.LevelCoins = {
-	[2] = 100, [3] = 50, [4] = 150, [5] = 200, [6] = 250, [7] = 300,
-	[8] = 200, [9] = 275, [10] = 350,
-	[11] = 500, [12] = 500, [13] = 500, [14] = 500, [15] = 700,
-	[16] = 1000, [17] = 1000, [18] = 1000, [19] = 1000, [20] = 1000,
-	[21] = 1200, [22] = 1200, [23] = 1200, [24] = 1200, [25] = 1200, -- 기획안
+	[2] = 2500, [3] = 1250, [4] = 3750, [5] = 5000, [6] = 6250, [7] = 7500,
+	[8] = 5000, [9] = 6875, [10] = 8750,
+	[11] = 12500, [12] = 12500, [13] = 12500, [14] = 12500, [15] = 17500,
+	[16] = 25000, [17] = 25000, [18] = 25000, [19] = 25000, [20] = 25000,
+	[21] = 30000, [22] = 30000, [23] = 30000, [24] = 30000, [25] = 30000, -- 기획안
 }
 G.ExpHand = { base = 15, Excellent = 10, Perfect = 20 } -- D58: base 10 → 15 -- 손 제작 성공 EXP + 등급 보너스
 G.ExpBurnt = 2 -- 태우거나 모양이 망가져도(Fail) 조금은 배움
@@ -178,11 +214,31 @@ function G.expToNext(level)
 	return G.ExpToNext[level] or (570 + (level - 9) * 110)
 end
 
-function G.expFor(grade)
+-- 달고나빵 EXP (D77, GDD 25-2): 10 + 등급 보너스 절반 → 민짜·모양 달고나(15 + 10/20)보다 낮아 누름판·틀을 사고 싶게
+G.ExpBread = { base = 10, Excellent = 5, Perfect = 10 }
+
+function G.expFor(grade, bread)
 	if grade == "Burnt" or grade == "Fail" then -- 태움 / 모양 망가짐
 		return G.ExpBurnt
 	end
-	return G.ExpHand.base + (G.ExpHand[grade] or 0)
+	local t = bread and G.ExpBread or G.ExpHand
+	return t.base + (t[grade] or 0)
+end
+
+-- 도구 (D77, GDD 25-3, 값은 D78 원): 골목 슈퍼 계산대 "도구" 칸 · 선반(ShelfPresser / ShelfCutterSet, 재고 없이 늘 있음)에서 한 번 사면 계속 씀.
+-- presser = 누르기 단계(민짜), cutters = 모양 고르기·찍기 (needs = 먼저 사야 하는 도구). 저장 d.tools[id] = true
+-- 사기: GrowthAction("buyTool", id) → { ok, reason }. 선반의 Uncommon 이상 모양틀은 cutters를 산 뒤에만 팜
+G.Tools = {
+	presser = { name = "누름판", price = 1000, level = 1 },
+	cutters = { name = "모양틀 기본 묶음", price = 3750, level = 1, needs = "presser", shapes = { "Circle", "Square", "Triangle", "Bone", "Moon", "Drop" } },
+}
+G.ToolOrder = { "presser", "cutters" }
+-- 틀이 없을 때 만들 수 있는 도안 (달고나빵·민짜는 고른 도안과 상관없이 이 id로 시작, 제작 화면 세션과 맞춤)
+G.NoCutterShape = "Circle"
+
+function G.hasTool(d, id)
+	local t = d and type(d.tools) == "table" and d.tools
+	return t ~= nil and t[id] == true
 end
 
 ---------------------------------------------------------------- 도안 해금 (GDD 3-1장, 2026-11-20)
@@ -208,10 +264,10 @@ G.Collection = {
 		{ title = "골목 도안가", ids = { "Moon", "Drop", "Cloud", "Mushroom", "Cat", "Key", "Tree", "Snowman", "Kite", "Pouch", "Hanok", "Mugunghwa" } },
 		{ title = "사계절 달고나", ids = { "Tree", "Snowman", "Kite", "Pouch" } },
 	},
-	meetCoins = 30, -- 손님 처음 만남
+	meetCoins = 750, -- 손님 처음 만남
 	hearts = { 10, 50, 150 }, -- 하트 1·2·3 (판 수)
 	heart1Exp = 50,
-	heart2Coins = 300, -- + 단골(regular) 둘: 좋아하는 도안 공개 / 나머지 5종: 아래 팁
+	heart2Coins = 7500, -- + 단골(regular) 둘: 좋아하는 도안 공개 / 나머지 5종: 아래 팁
 	heart2Tip = 0.05, -- 단골이 아닌 손님 5종: 하트 2부터 그 손님에게 팔 때 팁 +5% (계속, 11-24 기획)
 	streetTitle = "골목 인기 가게", -- 손님 7종 모두 하트 3
 }
@@ -228,9 +284,9 @@ end
 
 G.UpgradeUnlockLevel = 2
 G.Upgrades = {
-	stove = { name = "화로", costs = { 150, 500, 1500, 5000 }, desc = "적정 온도 구간 +8%/Lv" }, -- Lv2~5 값
-	presser = { name = "누르개", costs = { 200, 700, 2000 }, desc = "누르기 두께 판정 +8%/Lv" }, -- Lv2~4
-	table = { name = "작업대", costs = { 500, 2000, 7000 }, desc = "달고나 보관함 +10/Lv" }, -- Lv2~4
+	stove = { name = "화로", costs = { 3750, 12500, 37500, 125000 }, desc = "적정 온도 구간 +8%/Lv" }, -- Lv2~5 값
+	presser = { name = "누르개", costs = { 5000, 17500, 50000 }, desc = "누르기 두께 판정 +8%/Lv" }, -- Lv2~4
+	table = { name = "작업대", costs = { 12500, 50000, 175000 }, desc = "달고나 보관함 +10/Lv" }, -- Lv2~4
 }
 G.UpgradeOrder = { "stove", "presser", "table" }
 G.StoveBandPerLevel = 0.08 -- 적정 온도 구간 폭 ×(1 + 0.08×(Lv-1)), DEVELOPMENT_PLAN 3장 14번
@@ -294,27 +350,27 @@ end
 -- D46 재수정 (2026-11-24 사용자 "2단계 기계가 화구 두 개니까 그걸 활용하자 연탄 화로를 늘리지 말고"):
 -- 화로 알바는 없고 2단계 기계(국자 2개)가 Lv5에 열림. 보상 = Lv3 연탄 덮개, Lv8 기계 알바 교육 (이름은 옛 G.StoveTraining 그대로)
 G.StoveTraining = {
-	{ key = "coalCover", name = "연탄 덮개", level = 3, cost = 800, text = "연탄 1장으로 10판 → 15판" },
-	{ key = "machineTrain", name = "기계 알바 교육", level = 8, cost = 1800, text = "기계로 만든 달고나 품질 Good~Excellent" },
+	{ key = "coalCover", name = "연탄 덮개", level = 3, cost = 20000, text = "연탄 1장으로 10판 → 15판" },
+	{ key = "machineTrain", name = "기계 알바 교육", level = 8, cost = 45000, text = "기계로 만든 달고나 품질 Good~Excellent" },
 }
 G.MachineTrainQ = { 70, 94 } -- 기계 알바 교육 뒤 기계 품질 범위 (Good~Excellent)
 -- 알바생 역할 (D34 → D43, 2026-11-24): 고용한 뒤 역할을 고름. 역할마다 한 명, 최대 11명 (제작대 4 + 진열 + 계산 + 공장 공정 5).
 -- 고용비는 몇 번째로 뽑느냐에 따라 (역할과 상관없음), 역할은 언제든 공짜로 바꿈
-G.HireCost = { 500, 1500, 3000, 5000, 7500, 10000, 10000, 10000, 10000, 10000 }
+G.HireCost = { 12500, 37500, 75000, 125000, 187500, 250000, 250000, 250000, 250000, 250000 }
 G.HelperMax = 10 -- D46: 화로 알바가 2단계 기계 알바로 합쳐져 제작대 3 + 진열 + 계산 + 공장 5
 -- 역할 (순서 = 화면 순서). kind: station(제작대) | display(진열) | cashier(계산) | factory(공장 공정, factoryKey = G.Factory.staff.stations key)
 -- 열리는 때: level(가게를 임대한 뒤), stage(그 기계를 산 뒤), factory(공장을 산 뒤). wage = 30초당 급여 (일할 때만)
 G.HelperPosts = {
-	{ key = "steel", name = "철제 판매기", kind = "station", stage = 2, wage = 3 },
-	{ key = "pink", name = "분홍 자판기", kind = "station", stage = 3, wage = 3 },
-	{ key = "line", name = "연속 생산 설비", kind = "station", stage = 4, wage = 3 },
-	{ key = "display", name = "진열", kind = "display", level = 5, wage = 2 },
-	{ key = "cashier", name = "계산", kind = "cashier", level = 5, wage = 2 }, -- D58: Lv6 → 5 (2단계 기계와 같은 때)
-	{ key = "f_sugar", name = "공장 ① 설탕 넣기", kind = "factory", factoryKey = "sugar", wage = 6 },
-	{ key = "f_boil", name = "공장 ② 끓이기", kind = "factory", factoryKey = "boil", wage = 6 },
-	{ key = "f_press", name = "공장 ③ 붓기·찍기", kind = "factory", factoryKey = "press", wage = 6 },
-	{ key = "f_inspect", name = "공장 ④ 식히기·검사", kind = "factory", factoryKey = "inspect", wage = 6 },
-	{ key = "f_pack", name = "공장 ⑤ 포장", kind = "factory", factoryKey = "pack", wage = 6 },
+	{ key = "steel", name = "철제 판매기", kind = "station", stage = 2, wage = 75 },
+	{ key = "pink", name = "분홍 자판기", kind = "station", stage = 3, wage = 75 },
+	{ key = "line", name = "연속 생산 설비", kind = "station", stage = 4, wage = 75 },
+	{ key = "display", name = "진열", kind = "display", level = 5, wage = 50 },
+	{ key = "cashier", name = "계산", kind = "cashier", level = 5, wage = 50 }, -- D58: Lv6 → 5 (2단계 기계와 같은 때)
+	{ key = "f_sugar", name = "공장 ① 설탕 넣기", kind = "factory", factoryKey = "sugar", wage = 150 },
+	{ key = "f_boil", name = "공장 ② 끓이기", kind = "factory", factoryKey = "boil", wage = 150 },
+	{ key = "f_press", name = "공장 ③ 붓기·찍기", kind = "factory", factoryKey = "press", wage = 150 },
+	{ key = "f_inspect", name = "공장 ④ 식히기·검사", kind = "factory", factoryKey = "inspect", wage = 150 },
+	{ key = "f_pack", name = "공장 ⑤ 포장", kind = "factory", factoryKey = "pack", wage = 150 },
 }
 -- 진열 알바 (D33): 보관함 → 진열대 빈 칸, 4초에 1개. 옮길 게 없으면 쉼(급여 없음). 손 제작품도 옮길지 = 데이터 displayHand (기본 켬)
 -- 2026-11-26 사용자: "진열 알바가 너무 빨라서 걷는 모션이 안 보임" → walkSpeed 6.5 (걸어간 길 길이로 시간을 셈),
@@ -416,7 +472,7 @@ G.ShelfShop = {
 	restockSeconds = 300,
 	clickDistance = 12, -- 선반 물건을 누를 수 있는 거리 (가게 안에서)
 	levelAhead = 2,
-	cutterPrice = { Uncommon = 300, Rare = 800, Epic = 2000, Legendary = 5000, Mythic = 12000 },
+	cutterPrice = { Uncommon = 7500, Rare = 20000, Epic = 50000, Legendary = 125000, Mythic = 300000 },
 }
 -- 건설(꾸미기) 모드 (D53 안 A, 2026-11-25 확정, 서버 BuildService): 가게 안 물건을 2스터드 격자·90° 회전으로 옮김. 좌표는 부지 기준 로컬
 G.Build = {
@@ -466,30 +522,30 @@ G.FurnitureShop = {
 	-- display = { cols, rows, lift = 줄마다 칸을 윗면에서 띄우는 높이(앞줄부터), stand = "acrylic"이면 칸마다 투명 아크릴 받침(폭을 똑같이 나눔), lookSize = 달고나 지름 }
 	items = {
 		-- 진열 테이블 1·2·4 (2026-12-02 사용자 사진): 탁자 윗면에 투명 아크릴 받침, 달고나를 세워 꽂음. 윗면(약 3.1 × 2.1~3.1)에 3개 × 앞뒤 2줄 = 6칸, 뒷줄은 높게
-		{ key = "table1", name = "진열 테이블 1", asset = "table1", price = 500, max = 4, display = { cols = 3, rows = 2, lift = { 0.12, 0.5 }, stand = "acrylic", lookSize = 0.9 } },
-		{ key = "table2", name = "진열 테이블 2", asset = "table2", price = 700, max = 4, display = { cols = 3, rows = 2, lift = { 0.12, 0.5 }, stand = "acrylic", lookSize = 0.9 } },
+		{ key = "table1", name = "진열 테이블 1", asset = "table1", price = 12500, max = 4, display = { cols = 3, rows = 2, lift = { 0.12, 0.5 }, stand = "acrylic", lookSize = 0.9 } },
+		{ key = "table2", name = "진열 테이블 2", asset = "table2", price = 17500, max = 4, display = { cols = 3, rows = 2, lift = { 0.12, 0.5 }, stand = "acrylic", lookSize = 0.9 } },
 		-- 테이블보 진열 테이블 (D70, GDD 23장, 2026-11-29 확정): 진열 9칸(3 × 3), 최대 4개, 몇 번째냐에 따라 해금 레벨·값이 오름.
 		-- 놓을 때 입구 → 이 테이블·계산대 앞까지 손님 길(폭 4)을 검사 (pathCheck). 테이블보 메시(table3_Cloth)는 3D 세션
-		{ key = "table3", name = "테이블보 진열 테이블", asset = "table3", price = 2000, max = 4, display = { cols = 3, rows = 3 }, pathCheck = true,
-			tiers = { { level = 6, price = 2000 }, { level = 10, price = 5000 }, { level = 15, price = 12000 }, { level = 20, price = 25000 } } },
-		{ key = "table4", name = "진열 테이블 4", asset = "table4", price = 900, max = 4, display = { cols = 3, rows = 2, lift = { 0.12, 0.5 }, stand = "acrylic", lookSize = 0.9 } },
-		{ key = "miniCounter", name = "미니 카운터", asset = "miniCounter", price = 1000, max = 3, display = { cols = 4, rows = 2 },
-			tiers = { { level = 4, price = 1000 }, { level = 8, price = 3000 }, { level = 12, price = 8000 } } },
-		{ key = "counter", name = "카운터", asset = "counter", price = 2000, max = 1 },
-		{ key = "drawer", name = "장식 서랍장", asset = "drawer", price = 800, max = 3 }, -- D57 재료 서랍장과 헷갈리지 않게 "장식"
-		{ key = "stool", name = "손님 의자", asset = "stool", price = 200, max = 8 }, -- 주문 손님이 앉음 (D70)
-		{ key = "aSign", name = "입간판", asset = "aSign", price = 400, max = 2 },
-		{ key = "wallShelf", name = "벽 선반", asset = "wallShelf", price = 500, max = 4, wall = true, wallY = 7 },
-		{ key = "frame", name = "액자", asset = "frame", price = 600, max = 4, wall = true, wallY = 9 },
-		{ key = "wallCase", name = "벽 장식장", asset = "wallCase", price = 1200, max = 2, wall = true, wallY = 6 }, -- D57 5단계 "벽면 진열장"과 헷갈리지 않게
-		{ key = "bottle", name = "장식용 유리병", asset = "bottle", price = 100, max = 20, small = true },
+		{ key = "table3", name = "테이블보 진열 테이블", asset = "table3", price = 50000, max = 4, display = { cols = 3, rows = 3 }, pathCheck = true,
+			tiers = { { level = 6, price = 50000 }, { level = 10, price = 125000 }, { level = 15, price = 300000 }, { level = 20, price = 625000 } } },
+		{ key = "table4", name = "진열 테이블 4", asset = "table4", price = 22500, max = 4, display = { cols = 3, rows = 2, lift = { 0.12, 0.5 }, stand = "acrylic", lookSize = 0.9 } },
+		{ key = "miniCounter", name = "미니 카운터", asset = "miniCounter", price = 25000, max = 3, display = { cols = 4, rows = 2 },
+			tiers = { { level = 4, price = 25000 }, { level = 8, price = 75000 }, { level = 12, price = 200000 } } },
+		{ key = "counter", name = "카운터", asset = "counter", price = 50000, max = 1 },
+		{ key = "drawer", name = "장식 서랍장", asset = "drawer", price = 20000, max = 3 }, -- D57 재료 서랍장과 헷갈리지 않게 "장식"
+		{ key = "stool", name = "손님 의자", asset = "stool", price = 5000, max = 8 }, -- 주문 손님이 앉음 (D70)
+		{ key = "aSign", name = "입간판", asset = "aSign", price = 10000, max = 2 },
+		{ key = "wallShelf", name = "벽 선반", asset = "wallShelf", price = 12500, max = 4, wall = true, wallY = 7 },
+		{ key = "frame", name = "액자", asset = "frame", price = 15000, max = 4, wall = true, wallY = 9 },
+		{ key = "wallCase", name = "벽 장식장", asset = "wallCase", price = 30000, max = 2, wall = true, wallY = 6 }, -- D57 5단계 "벽면 진열장"과 헷갈리지 않게
+		{ key = "bottle", name = "장식용 유리병", asset = "bottle", price = 2500, max = 20, small = true },
 		-- 디저트 바 (D73 안 A, 2026-12-04): Lv8, 3,000, 1개. 3D(Assets.Furniture.dessertBar)가 없으면 카운터 모양(fallbackAsset)으로
-		{ key = "dessertBar", name = "디저트 바", asset = "dessertBar", fallbackAsset = "counter", price = 3000, max = 1, tiers = { { level = 8, price = 3000 } } },
+		{ key = "dessertBar", name = "디저트 바", asset = "dessertBar", fallbackAsset = "counter", price = 75000, max = 1, tiers = { { level = 8, price = 75000 } } },
 	},
 	-- 노점 꾸미기 (사용자: "노점일 때 1단계 아무것도 없음, 2단계 파라솔, 3단계 천막"): 차례로 삼. 노점일 때만 보임
 	stall = {
-		{ stage = 2, key = "parasol", name = "파라솔", asset = "parasol", price = 300 },
-		{ stage = 3, key = "tent", name = "천막", asset = "tent", price = 800 },
+		{ stage = 2, key = "parasol", name = "파라솔", asset = "parasol", price = 7500 },
+		{ stage = 3, key = "tent", name = "천막", asset = "tent", price = 20000 },
 	},
 }
 -- 다음에 살 가구 값·해금 레벨 (tiers가 있으면 몇 번째로 사느냐에 따라, D70). 반환 price, level, 다 샀으면 nil
@@ -545,11 +601,11 @@ G.ShopCloth = {
 	defaultKind = "pink",
 	kinds = {
 		{ id = "pink", name = "분홍", tex = "rbxassetid://106713575629473", color = Color3.fromRGB(255, 182, 206), price = 0 },
-		{ id = "mint", name = "민트", tex = "rbxassetid://81209160361693", color = Color3.fromRGB(160, 226, 200), price = 200 },
-		{ id = "butter", name = "버터", tex = "rbxassetid://79970301453183", color = Color3.fromRGB(255, 226, 140), price = 200 },
-		{ id = "sky", name = "하늘", tex = "rbxassetid://106479948084353", color = Color3.fromRGB(150, 200, 245), price = 200 },
-		{ id = "lilac", name = "라일락", tex = "rbxassetid://90903283931334", color = Color3.fromRGB(200, 170, 235), price = 200 },
-		{ id = "red", name = "빨강", tex = "rbxassetid://131483796669442", color = Color3.fromRGB(230, 90, 90), price = 200 },
+		{ id = "mint", name = "민트", tex = "rbxassetid://81209160361693", color = Color3.fromRGB(160, 226, 200), price = 5000 },
+		{ id = "butter", name = "버터", tex = "rbxassetid://79970301453183", color = Color3.fromRGB(255, 226, 140), price = 5000 },
+		{ id = "sky", name = "하늘", tex = "rbxassetid://106479948084353", color = Color3.fromRGB(150, 200, 245), price = 5000 },
+		{ id = "lilac", name = "라일락", tex = "rbxassetid://90903283931334", color = Color3.fromRGB(200, 170, 235), price = 5000 },
+		{ id = "red", name = "빨강", tex = "rbxassetid://131483796669442", color = Color3.fromRGB(230, 90, 90), price = 5000 },
 	},
 }
 function G.clothKind(id)
@@ -584,10 +640,10 @@ G.Desserts = {
 	--   toast    = 구워진 순간 탭: level = 토스터에 넣은 뒤 탭한 시각(초). 서버 시계로 걸린 시간보다 크게 앞서면 못함
 	-- weight = 디저트 손님이 고르는 비율 (D75: 열린 메뉴끼리 같은 확률 → 모두 1. Lv8~11 라테만, Lv12~14 라테·아이스크림, Lv15~ 셋)
 	menu = {
-		latte = { name = "달고나 라테", icon = "☕", level = 8, price = 35, goodMult = 1.2, use = { milk = 1, coffee = 1 }, weight = 1 },
+		latte = { name = "달고나 라테", icon = "☕", level = 8, price = 875, goodMult = 1.2, use = { milk = 1, coffee = 1 }, weight = 1 },
 		-- D73 둘째 묶음 (1209, 사용자 결정): 아이스크림 Lv12 · 토스트 Lv15, 잘하면 ×1.2, 달고나 1개(아무 품질)는 라테와 같음
-		icecream = { name = "달고나 아이스크림", icon = "🍦", level = 12, price = 45, goodMult = 1.2, use = { iceCream = 1, cone = 1 }, weight = 1, target = { 0.55, 0.75 }, goodTol = 0.08, roundMin = 0.75, minSeconds = 1.0 },
-		toast = { name = "달고나 토스트", icon = "🍞", level = 15, price = 40, goodMult = 1.2, use = { toastBread = 1, butter = 1 }, weight = 1, target = { 2.6, 4.4 }, goodTol = 0.35, minSeconds = 1.0, timed = true },
+		icecream = { name = "달고나 아이스크림", icon = "🍦", level = 12, price = 1125, goodMult = 1.2, use = { iceCream = 1, cone = 1 }, weight = 1, target = { 0.55, 0.75 }, goodTol = 0.08, roundMin = 0.75, minSeconds = 1.0 },
+		toast = { name = "달고나 토스트", icon = "🍞", level = 15, price = 1000, goodMult = 1.2, use = { toastBread = 1, butter = 1 }, weight = 1, target = { 2.6, 4.4 }, goodTol = 0.35, minSeconds = 1.0, timed = true },
 	},
 	order = { "latte", "icecream", "toast" }, -- 손님이 고르는 메뉴 (해금된 것 중, weight 비율)
 }
@@ -742,7 +798,7 @@ function G.customerPick(list, t, favShape, shapeGrade)
 end
 G.Helper = {
 	seconds = 40, -- 1판 (기본 알바생)
-	wagePer30s = 3, -- 일하는 동안만
+	wagePer30s = 75, -- 일하는 동안만
 	qMin = 50, -- 품질 Normal~Good
 	qMax = 84,
 	maxGrade = "Legendary", -- 자동 생산은 Legendary까지 (D13)
@@ -753,7 +809,7 @@ G.Helper = {
 	expertSeconds = 30,
 	expertQMin = 70,
 	expertQMax = 94,
-	machineWagePer30s = 3, -- 기계에 배치한 알바생 급여 (기계가 도는 동안만, 한 판 끝날 때 냄) = G.HelperPosts 기계 wage
+	machineWagePer30s = 75, -- 기계에 배치한 알바생 급여 (기계가 도는 동안만, 한 판 끝날 때 냄) = G.HelperPosts 기계 wage
 	-- 외형 = 주인 아바타 미니미 (D19, 2026-11-20)
 	minime = {
 		scale = 0.6, -- 키
@@ -768,7 +824,7 @@ G.Helper = {
 ---------------------------------------------------------------- 일일 목표 (GDD 6장: 3개, 보상 15 EXP)
 G.Daily = {
 	count = 3,
-	rewardCoins = 30, -- 임시
+	rewardCoins = 750, -- 임시 (D78 ×25)
 	pool = {
 		{ kind = "make", n = 3, text = "달고나 %d개 만들기" },
 		{ kind = "make", n = 5, text = "달고나 %d개 만들기" },
@@ -776,7 +832,7 @@ G.Daily = {
 		{ kind = "sell", n = 5, text = "손님에게 %d개 팔기" },
 		{ kind = "sell", n = 8, text = "손님에게 %d개 팔기" },
 		{ kind = "pack", n = 2, text = "%d개 포장하기" },
-		{ kind = "earn", n = 60, text = "판매로 %d코인 벌기" },
+		{ kind = "earn", n = 1500, text = "판매로 %s 벌기", won = true },
 	},
 }
 
@@ -821,11 +877,11 @@ G.Plots = {
 ---------------------------------------------------------------- 야외 노점 → 월세 가게 → 기계 (D21, 2026-11-21, GDD 4-0장, 금액은 기획안)
 G.Shop = {
 	rentLevel = 3, -- 가게 임대 레벨
-	deposit = 1000, -- 보증금 (매입 때 값에서 빼 줌)
+	deposit = 25000, -- 보증금 (매입 때 값에서 빼 줌)
 	rentEvery = 600, -- 접속 10분마다
-	rentAmount = 60, -- 월세 (분당 6). 오프라인일 때는 안 냄
+	rentAmount = 1500, -- 월세 (분당 150). 오프라인일 때는 안 냄
 	buyLevel = 15, -- 가게 매입
-	buyPrice = 50000, -- 보증금은 빼 줌 → 실제 49,000
+	buyPrice = 1250000, -- 보증금은 빼 줌 → 실제 1,225,000
 	autoShelveHelpers = true, -- 알바생이 만든 것은 빈 칸에 저절로 진열 (가게 직원이라). 손으로 만든 것은 들고 가서 놓음
 	-- 노점·문 닫힘에서 막히는 것: 국자 확장, 알바생 고용, 작업대 업그레이드 (화로·누르개는 됨)
 	lockedWhenStall = { train = true, hire = true, table = true, machine = true },
@@ -834,14 +890,14 @@ G.Shop = {
 ---------------------------------------------------------------- 기계 2~4단계 (20번, SHOP_GROWTH_PLAN 1·3~5장, D9·D10)
 -- 가게 뒤 기계 1자리에서 단계대로 교체. 한 판 = batch개 / seconds초 (시간당 4 → 6 → 10개/분)
 G.Machines = {
-	[2] = { id = "steel", name = "철제 판매기", level = 5, price = 5000, batch = 2, seconds = 30 }, -- D46: Lv10·15,000 → Lv5·5,000
-	[3] = { id = "pink", name = "분홍 자판기", level = 15, price = 45000, batch = 5, seconds = 50 },
-	[4] = { id = "line", name = "연속 생산 설비", level = 20, price = 120000, batch = 10, seconds = 60 },
+	[2] = { id = "steel", name = "철제 판매기", level = 5, price = 125000, batch = 2, seconds = 30 }, -- D46: Lv10·15,000 → Lv5·5,000
+	[3] = { id = "pink", name = "분홍 자판기", level = 15, price = 1125000, batch = 5, seconds = 50 },
+	[4] = { id = "line", name = "연속 생산 설비", level = 20, price = 3000000, batch = 10, seconds = 60 },
 }
 -- 5단계 공장 (SHOP_GROWTH_PLAN 6~8장, D8·D11·D13·D26, 2026-11-21). 가게 뒤 문 → 플레이어별 공장 공간
 G.Factory = {
 	level = 25,
-	price = 300000,
+	price = 7500000,
 	needStage = 4, -- 연속 생산 설비가 있어야 함
 	machineKeepsRunning = true, -- 공장을 사도 가게 기계는 계속 돎 (사용자 확정 2026-11-21, 판매량은 손님 수요가 막음)
 	baseQty = 20, -- 한 판 기본 수량 (대량 생산 모듈로 30 → 40)
@@ -858,25 +914,25 @@ G.Factory = {
 	-- 포장지는 자동 포장(⑤ 포장 공정 알바생, D30)이 있을 때만 1개씩 쓰고 판매가 ×1.1 (D28, 손 포장 D18과 같은 규칙)
 	perItem = { soda = 1 }, -- 설탕은 G.recipe(등급)
 	packPerItem = { wrapper = 1 }, -- 자동 포장일 때만
-	operatingCoins = 1, -- 제한 4: 공장 유지비 (1개당)
-	powerPerUpgrade = 2, -- 제한 5: 제어대 업그레이드 1단계마다 판당 전력비 +2코인
+	operatingCoins = 25, -- 제한 4: 공장 유지비 (1개당, D78 ×25)
+	powerPerUpgrade = 50, -- 제한 5: 제어대 업그레이드 1단계마다 판당 전력비 +50원
 	warehouseMult = 2, -- 대형 완제품 창고: 보관량 2배
 	conveyorTime = 0.85, -- 고속 컨베이어: 시간 -15%
 	precisionQ = 6, -- 정밀 품질 제어기: 품질 범위 +6 (Excellent 확률↑, 최대 94)
 	-- 제어대 업그레이드 (6장 표). costs = 단계별 값
 	upgrades = {
-		{ key = "bulk", name = "대량 생산 모듈", desc = "생산량 20 → 30 → 40개", costs = { 50000, 80000 } },
-		{ key = "parallel", name = "병렬 생산 라인", desc = "동시 작업 2개", costs = { 100000 } },
-		{ key = "conveyor", name = "고속 컨베이어 시스템", desc = "생산 시간 15% 감소", costs = { 120000 } },
-		{ key = "precision", name = "정밀 품질 제어기", desc = "Excellent 확률 증가", costs = { 150000 } },
-		{ key = "warehouse", name = "대형 완제품 창고", desc = "보관함 2배", costs = { 80000 } },
+		{ key = "bulk", name = "대량 생산 모듈", desc = "생산량 20 → 30 → 40개", costs = { 1250000, 2000000 } },
+		{ key = "parallel", name = "병렬 생산 라인", desc = "동시 작업 2개", costs = { 2500000 } },
+		{ key = "conveyor", name = "고속 컨베이어 시스템", desc = "생산 시간 15% 감소", costs = { 3000000 } },
+		{ key = "precision", name = "정밀 품질 제어기", desc = "Excellent 확률 증가", costs = { 3750000 } },
+		{ key = "warehouse", name = "대형 완제품 창고", desc = "보관함 2배", costs = { 2000000 } },
 	},
 	-- 공정 알바생 (D30, 사용자 2026-11-22, 수치 기획안). 공정마다 따로 고용, 생김새는 내 캐릭터 미니미 + 공정별 옷 (제작 세션)
 	-- 효과와 급여는 판을 시작할 때 정함: 그 판 시간만큼 급여를 먼저 내고, 코인이 모자라면 그 공정만 그 판에서 효과 꺼짐.
 	-- 제어대 업그레이드와 겹치면 곱해서 적용. 예전 "자동 포장 시스템" 업그레이드는 ⑤ 포장 알바생이 대신함
 	staff = {
-		hireCost = 10000,
-		wagePer30s = 6, -- 1명당 30초당 6 (공장이 돌아가는 동안만, 오프라인도 일한 만큼)
+		hireCost = 250000,
+		wagePer30s = 150, -- 1명당 30초당 150 (공장이 돌아가는 동안만, 오프라인도 일한 만큼)
 		sugarSave = 0.10, -- ① 설탕 10% 덜 씀 (내림: 10개마다 1회분)
 		boilUpChance = 0.15, -- ② 품질 한 칸 위로 (최고 Excellent)
 		pressTime = 0.9, -- ③ 생산 시간 -10%
@@ -905,7 +961,7 @@ G.Factory = {
 	-- 미니게임 판정만 쉬워짐 (D45 효과 최대치는 그대로). 1 = 판정 폭 ×1.3, 2 = ×1.6, 3 = (×1.6 그대로) 성공 기준 80 → 60 + 40~59점은 효과 절반.
 	-- 도와주기 (무료): 같은 공정 3판 연속 실패 → 다음 판 판정 폭 +30% (성공하면 꺼짐), 손재주와 더해 최대 +90%
 	skill = {
-		costs = { 3000, 7000, 15000 }, -- 공정마다 같은 값 (15칸 다 사면 125,000)
+		costs = { 75000, 175000, 375000 }, -- 공정마다 같은 값 (15칸 다 사면 3,125,000원)
 		width = { 1.3, 1.6, 1.6 }, -- 단계별 판정 폭 배율 (0단계 = 1)
 		pass = 80, -- 성공 점수 (0~3단계 공통, 클라 score 0~100)
 		passTop = 60, -- 3단계 성공 점수
@@ -960,11 +1016,11 @@ end
 -- 가구에 실제로 있는 칸(G.Sales.shelfSlots 73 = 61 + 벽면 진열장 12)보다 많으면 그만큼만
 G.Display = {
 	{ name = "기본 진열장", level = 3, cost = 0, slots = 8 },
-	{ name = "유리 진열장 1", level = 4, cost = 600, slots = 16 },
-	{ name = "유리 진열장 2", level = 6, cost = 1500, slots = 24 },
-	{ name = "선반 진열대 1", level = 10, cost = 4000, slots = 36 },
-	{ name = "선반 진열대 2", level = 15, cost = 12000, slots = 50 },
-	{ name = "벽면 진열장", level = 20, cost = 30000, slots = 70 },
+	{ name = "유리 진열장 1", level = 4, cost = 15000, slots = 16 },
+	{ name = "유리 진열장 2", level = 6, cost = 37500, slots = 24 },
+	{ name = "선반 진열대 1", level = 10, cost = 100000, slots = 36 },
+	{ name = "선반 진열대 2", level = 15, cost = 300000, slots = 50 },
+	{ name = "벽면 진열장", level = 20, cost = 750000, slots = 70 },
 }
 G.DisplayMigrateTier = 4 -- 예전 61칸을 쓰던 저장은 선반 진열대 2(50칸)를 준 것으로 (v17)
 G.DisplayWallTier = 5 -- 이 단계부터 벽면 진열장 칸(62~) — 가게 3D에 WallDisplayCase가 없으면 그 단계는 아직 못 삼 (GrowthService)
@@ -1079,15 +1135,15 @@ end
 G.StorageTiers = {
 	fridge = {
 		{ name = "냉장고", level = 1, cost = 0, max = 100 },
-		{ name = "큰 냉장고", level = 5, cost = 1500, max = 300 },
-		{ name = "업소용 냉장고", level = 12, cost = 8000, max = 1000 },
-		{ name = "대형 저온 창고", level = 20, cost = 30000, max = 3000 },
+		{ name = "큰 냉장고", level = 5, cost = 37500, max = 300 },
+		{ name = "업소용 냉장고", level = 12, cost = 200000, max = 1000 },
+		{ name = "대형 저온 창고", level = 20, cost = 750000, max = 3000 },
 	},
 	drawer = {
 		{ name = "서랍장", level = 1, cost = 0, max = 100, coal = 20 },
-		{ name = "큰 서랍장", level = 5, cost = 800, max = 300, coal = 60 },
-		{ name = "업소용 서랍장", level = 12, cost = 4000, max = 1000, coal = 200 },
-		{ name = "대형 서랍장", level = 20, cost = 15000, max = 3000, coal = 600 },
+		{ name = "큰 서랍장", level = 5, cost = 20000, max = 300, coal = 60 },
+		{ name = "업소용 서랍장", level = 12, cost = 100000, max = 1000, coal = 200 },
+		{ name = "대형 서랍장", level = 20, cost = 375000, max = 3000, coal = 600 },
 	},
 }
 
@@ -1266,13 +1322,18 @@ G.Tutorial = {
 	hurryCustomer = true, -- 첫 달고나를 진열하면 손님이 바로 옴
 	-- 만드는 동안 안내 판: 화면 아래 가운데, 작게, 버튼 없이 입력을 막지 않게 (제작 화면 위쪽 0~190은 게이지·막대가 씀, 제작 세션 2026-11-22)
 	makePanel = { width = 420, height = 72, bottom = 16, maxWidthScale = 0.48 },
+	-- D77 (GDD 25-4, 묶음 1214): 인트로 뒤 buy → go → press → make → place → sale → presser → cutters (예전 마지막 shop은 buy로 앞당겨 뺌).
+	-- 플레이어 속성 Tutorial = 이 표의 번호. 서버가 넘김: buy = 설탕·소다를 다 가짐, presser·cutters = 그 도구를 삼.
+	-- presser·cutters는 돈이 모일 때까지 기다리는 단계 (클라가 안내 판을 작게 접음). 글은 StoryText.steps가 우선
 	steps = {
+		{ key = "buy", text = "먼저 골목 슈퍼에서 설탕이랑 소다를 사 와요. [슈퍼 가기]를 눌러 보세요", target = "shopButton" },
 		{ key = "go", text = "어서 와! 여기가 네 노점이란다. 반짝이는 작업대로 가 보렴", target = "workstation" },
 		{ key = "press", text = "작업대 앞에서 E를 누르면 달고나를 만들 수 있어", touchText = "작업대 앞에서 손 모양 버튼을 누르면 달고나를 만들 수 있어", target = "workstation" },
-		{ key = "make", text = "모양을 고르고, 설탕을 녹이고 소다를 넣어 부풀린 다음 붓고 눌러서 찍어 보렴", target = nil },
+		{ key = "make", text = "설탕을 녹이고 소다로 부풀린 다음 부어요. 위에 설탕을 뿌리면 달고나빵 완성!", target = nil },
 		{ key = "place", text = "잘했다! 다 만든 달고나는 작업대 앞 진열 칸에 바로 놓였단다", touchText = "잘했다! 다 만든 달고나는 작업대 앞 진열 칸에 바로 놓였단다", target = "shelf" }, -- D59: 작업대 앞 고정 6칸, 이 단계는 서버가 자동으로 넘김
 		{ key = "sale", text = "곧 손님이 와서 골라 카운터 앞에 줄을 설 거야. 손님 위 [계산]을 눌러 팔아 보렴", touchText = "곧 손님이 와서 골라 카운터 앞에 줄을 설 거야. 손님 위 [계산]을 눌러 팔아 보렴", target = "shelf" },
-		{ key = "shop", text = "첫 장사 축하한다! 재료가 떨어지면 골목 슈퍼에서 사 오면 돼. [슈퍼 가기] 버튼을 눌러 보렴", target = "shopButton" },
+		{ key = "presser", text = "돈이 모였어요! 슈퍼에서 누름판을 사면 납작하게 눌러 팔 수 있어요", target = "shopButton", tool = "presser" },
+		{ key = "cutters", text = "모양틀을 사면 별·하트 같은 모양을 찍을 수 있어요", target = "shopButton", tool = "cutters" },
 	},
 	doneText = "이제 혼자서도 잘하겠구나. 맛있는 달고나 많이 팔아라!",
 }

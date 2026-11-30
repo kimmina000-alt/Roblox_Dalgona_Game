@@ -296,7 +296,7 @@ local function give(player, ids, auto)
 		end
 		pcall(Collection.onCustomerSold, player, o.cust, O.hearts)
 		local t = G.customerType(o.cust)
-		finish(player, string.format("%s 주문 완료! +%d 코인 · +%d EXP", t and t.name or "손님", o.coins, O.exp))
+		finish(player, string.format("%s 주문 완료! +%s · +%d EXP", t and t.name or "손님", G.won(o.coins), O.exp))
 	end
 	Economy.push(player)
 	return { ok = true, coins = coins, given = given, done = done }
