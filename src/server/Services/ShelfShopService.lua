@@ -9,6 +9,10 @@
 --   도구 (D77, 묶음 1214): 슈퍼 선반 ItemId = "presser" | "cutters" (3D ServerStorage.Assets.Shelf.ShelfPresser / ShelfCutterSet) → EconomyService.buyTool.
 --     재고 없이 늘 있음. 골목에 아직 없으면 시작 때 슈퍼 계산대(MarketCounter) 윗면에 하나씩 놓음 (3D 세션이 선반 자리로 옮기면 그대로 씀).
 --     선반의 Uncommon 이상 모양틀은 모양틀 기본 묶음(cutters)을 산 뒤에만 팜
+--   새 슈퍼 (2026-12-01 사용자, 3D 세션): Workspace 바로 아래 속성 ShelfRoot = true인 모델 안 물건도 같이 걸음 (Workspace.AlleyMarket_New1130).
+--     물건 속성 AlwaysStock = true → 사도 안 사라짐 (선반 한 줄이 메시 하나라서). 설탕·소다 줄, 아이스크림 냉장고(ItemId "iceCream").
+--     속성 OpenSound = 누를 때 그 자리에서 나는 소리 (냉장고 문 여는 소리). 속성 Fridge = 냉장고 이름 → 같은 이름의 FridgeLid 부품을
+--     LidSlide(월드 방향 Vector3)만큼 밀었다가 잠시 뒤 되돌림 (뚜껑 열고 꺼내는 모습)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +26,9 @@ local C = G.ShelfShop or { restockSeconds = 300, clickDistance = 12, levelAhead 
 local Data, Economy
 local items = {} -- 선반 물건 부품 목록
 local busy = {} -- [player] = true (한 번에 하나씩)
+local lids = {} -- [냉장고 이름] = { 부품, ... } (FridgeLid)
+local lidOpen = {} -- [냉장고 이름] = 닫힐 시각
+local TweenService = game:GetService("TweenService")
 
 local ING = {}
 for _, ing in ipairs(G.Ingredients) do
@@ -90,6 +97,43 @@ local function buyCutter(player, p)
 	return true
 end
 
+-- 냉장고 문 여는 소리 + 뚜껑 밀어 열었다 닫기 (누를 때마다, 사기 성공과 상관없이)
+local function openFridge(p)
+	local snd = p:GetAttribute("OpenSound")
+	if snd then
+		local s = Instance.new("Sound")
+		s.SoundId = snd
+		s.Volume = 0.8
+		s.RollOffMaxDistance = 60
+		s.Parent = p
+		s:Play()
+		game:GetService("Debris"):AddItem(s, 5)
+	end
+	local name = p:GetAttribute("Fridge")
+	local parts = name and lids[name]
+	if not parts then
+		return
+	end
+	local closeAt = os.clock() + 1.6
+	local wasOpen = lidOpen[name] ~= nil
+	lidOpen[name] = closeAt
+	if not wasOpen then
+		for _, lp in ipairs(parts) do
+			local home = lp:GetAttribute("LidHome")
+			TweenService:Create(lp, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { CFrame = home + (lp:GetAttribute("LidSlide") or Vector3.zero) }):Play()
+		end
+	end
+	task.delay(1.6, function()
+		if lidOpen[name] ~= closeAt then
+			return -- 그 사이 또 누름 → 나중 것이 닫음
+		end
+		lidOpen[name] = nil
+		for _, lp in ipairs(parts) do
+			TweenService:Create(lp, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { CFrame = lp:GetAttribute("LidHome") }):Play()
+		end
+	end)
+end
+
 local function onClick(player, p)
 	if busy[player] or p:GetAttribute("InStock") == false then
 		return
@@ -98,6 +142,9 @@ local function onClick(player, p)
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not root or (root.Position - p.Position).Magnitude > C.clickDistance + 4 then
 		return
+	end
+	if p:GetAttribute("OpenSound") or p:GetAttribute("Fridge") then
+		openFridge(p)
 	end
 	busy[player] = true
 	local ok = false
@@ -119,7 +166,7 @@ local function onClick(player, p)
 			notify(player, r.reason)
 		end
 	end
-	if ok then
+	if ok and not p:GetAttribute("AlwaysStock") then
 		setStock(p, false)
 	end
 	busy[player] = nil
@@ -218,15 +265,32 @@ local function placeTools(alley)
 	end
 end
 
+local function scanRoot(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if d:GetAttribute("ItemId") then
+				hook(d)
+			end
+			local lid = d:GetAttribute("FridgeLid")
+			if lid and d:GetAttribute("LidHome") == nil then
+				d:SetAttribute("LidHome", d.CFrame)
+				lids[lid] = lids[lid] or {}
+				table.insert(lids[lid], d)
+			end
+		end
+	end
+end
+
 local function scan()
 	local alley = workspace:FindFirstChild("Alley")
-	if not alley then
-		return 0
+	if alley then
+		pcall(placeTools, alley)
+		scanRoot(alley)
 	end
-	pcall(placeTools, alley)
-	for _, d in ipairs(alley:GetDescendants()) do
-		if d:IsA("BasePart") and d:GetAttribute("ItemId") then
-			hook(d)
+	-- 새 슈퍼처럼 골목 밖에 놓인 가게 (속성 ShelfRoot)
+	for _, m in ipairs(workspace:GetChildren()) do
+		if m:GetAttribute("ShelfRoot") then
+			scanRoot(m)
 		end
 	end
 	return #items
