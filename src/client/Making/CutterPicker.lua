@@ -63,6 +63,16 @@ local function preview(parent, entry)
 	vpf.CurrentCamera = cam
 end
 
+-- 돈 표시: 숫자 뒤 "원", 세 자리마다 쉼표 (D78, 묶음 1214. 값 ×25는 서버·설정이 함)
+local function won(n)
+	local s = tostring(math.floor((tonumber(n) or 0) + 0.5))
+	local k
+	repeat
+		s, k = s:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+	until k == 0
+	return s .. "원"
+end
+
 -- 달고나빵 카드 (2026-11-27 사용자 "모양틀 고를 때 달고나빵 선택할 수 있게"): 틀 대신 봉긋한 빵 모양 미리 보기.
 -- 고르면 동그라미(Common) 도안 항목에 bread = true를 얹은 항목을 돌려줌 → 붓고 나서 누르기 대신 설탕 뿌리기 (Steps/Bread)
 local function breadEntry()
@@ -94,6 +104,9 @@ local function breadPreview(parent)
 	cam.CFrame = CFrame.lookAt(Vector3.new(0, 2.6, 2.2), Vector3.new(0, 0.1, 0))
 	vpf.CurrentCamera = cam
 end
+
+-- 도구가 모자랄 때 (GDD 25-3, 묶음 1214) MakingClient가 고르기 화면 없이 씀
+Picker.breadEntry = breadEntry
 
 -- 반환: ShapeCatalog 항목(달고나빵이면 bread = true), 또는 nil (중간에 나감)
 function Picker.run(ctx, currentId)
@@ -185,7 +198,7 @@ function Picker.run(ctx, currentId)
 		new("UIStroke", { Color = Color3.fromRGB(214, 150, 74), Thickness = currentId == "Bread" and 4 or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = card })
 		breadPreview(card)
 		new("TextLabel", { Text = "달고나빵", FontFace = UI.F.heavy, TextSize = 17, TextColor3 = INK, BackgroundTransparency = 1, Position = UDim2.new(0, 4, 1, -45), Size = UDim2.new(1, -8, 0, 20), ZIndex = 33, Parent = card })
-		local tag = new("TextLabel", { Text = string.format("틀 없음 · %d코인", G.BreadBasePrice or 6), FontFace = UI.F.heavy, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(214, 150, 74), Position = UDim2.new(0, 8, 1, -24), Size = UDim2.new(1, -16, 0, 19), ZIndex = 33, Parent = card })
+		local tag = new("TextLabel", { Text = "틀 없음 · " .. won(G.BreadBasePrice or 6), FontFace = UI.F.heavy, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(214, 150, 74), Position = UDim2.new(0, 8, 1, -24), Size = UDim2.new(1, -16, 0, 19), ZIndex = 33, Parent = card })
 		corner(tag, 8)
 		card.Activated:Connect(function()
 			Sfx.play("pop", 0.6, 1.1)
@@ -225,7 +238,7 @@ function Picker.run(ctx, currentId)
 			Parent = card,
 		})
 		local tag = new("TextLabel", {
-			Text = string.format("%s · %d코인", g.label, entry.price),
+			Text = g.label .. " · " .. won(entry.price),
 			FontFace = UI.F.heavy,
 			TextSize = 13,
 			TextColor3 = Color3.new(1, 1, 1),
