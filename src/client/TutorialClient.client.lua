@@ -278,13 +278,27 @@ end
 
 local current = 0
 local makeStep = false
+local plateStep -- 아래에서 정함 (철판 화면인지)
 local shownFold = false -- 지금 판이 접힌 모양인지 (돈이 모이면 다시 그림)
 
 -- 3단계 작은 판 자리: 평소 아래 가운데, 도안 고르기 창(picker)이 있으면 그 창 위 빈 곳에 (높이도 빈 곳에 맞춤)
+-- 1214: 철판 화면(붓기·누르기)이면 오른쪽 위 구석에 작게 (아래 가운데 판이 철판 아래 끝을 가렸음). picker = "plate"
 local function placeMakePanel(picker)
 	local mp = T.makePanel
 	local w = math.min(mp.width * S, gui.AbsoluteSize.X * mp.maxWidthScale)
 	local h = mp.height * S
+	if picker == "plate" then
+		w = math.min(300 * S, gui.AbsoluteSize.X * 0.24)
+		h = 56 * S
+		panel.AnchorPoint = Vector2.new(1, 0)
+		panel.Position = UDim2.new(1, -8, 0, 8)
+		panel.Size = UDim2.fromOffset(w, h)
+		body.TextSize = 12 * S
+		body.Position = UDim2.fromOffset(10 * S, 4)
+		body.Size = UDim2.new(1, -20 * S, 1, -8)
+		count.Visible = false
+		return
+	end
 	if picker then
 		local top = picker.AbsolutePosition.Y - gui.AbsolutePosition.Y
 		local free = top - 8
@@ -480,6 +494,20 @@ end)
 
 -- 매 프레임: 화살표 통통, 1단계 거리, 6단계 상점 열림, 상점 버튼 화살표 위치
 local lastPickerCheck = 0
+-- 제작 화면 위 단계 칩에서 지금 단계(노란 칩)가 붓기·누르기인지 (철판 화면)
+local PLATE_STEPS = { ["붓기"] = true, ["누르기"] = true }
+plateStep = function(ms)
+	local row = ms:FindFirstChild("TopRow", true)
+	if not row then
+		return false
+	end
+	for _, d in ipairs(row:GetDescendants()) do
+		if d:IsA("TextLabel") and PLATE_STEPS[d.Text] and d.BackgroundTransparency < 0.5 and d.BackgroundColor3 == UI.C.yellow then
+			return true
+		end
+	end
+	return false
+end
 local sentNear, sentShop = false, false
 local lastMaking = 0
 local t = 0
@@ -510,7 +538,8 @@ RunService.RenderStepped:Connect(function(dt)
 		local on = ms and ms.Enabled
 		if makeStep then
 			local picker = on and ms:FindFirstChild("CutterPicker", true)
-			placeMakePanel(picker and picker:IsA("GuiObject") and picker.Visible and picker or nil)
+			picker = picker and picker:IsA("GuiObject") and picker.Visible and picker or nil
+			placeMakePanel(picker or (on and plateStep(ms) and "plate") or nil)
 		end
 		-- 1212 사용자: 완성 창(등급·완성도·뽑기 도전/포장 묻기, 결과 창)이 뜨면 안내 판을 제작 화면 아래로 (버튼을 가리지 않게)
 		local function shown(name)
