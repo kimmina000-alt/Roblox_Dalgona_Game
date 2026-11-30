@@ -55,6 +55,23 @@ local roundsPlayed = 0 -- 이번 접속에서 시작한 판 수 (처음 SUB_ROUN
 local SUB_ROUNDS = 2
 local current = nil -- 지금 진행 중인 ctx
 local shape = ShapeCatalog.get(ShapeCatalog.default) -- 고른 도안 (다시 하기는 같은 도안)
+-- 돈 표시: 숫자 뒤 "원", 세 자리마다 쉼표 (D78, 묶음 1214. 값 ×25는 서버·설정이 함)
+local function won(n)
+	local s = tostring(math.floor((tonumber(n) or 0) + 0.5))
+	local k
+	repeat
+		s, k = s:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+	until k == 0
+	return s .. "원"
+end
+
+-- 가진 도구 (GDD 25-3, 묶음 1214): 서버가 플레이어 속성 ToolPresser·ToolCutters(d.tools)로 알려 줌.
+-- 속성이 없으면(예전 서버) 둘 다 있는 것으로 = 지금 그대로. 모양틀은 누름판이 있어야 씀
+local function ownedTools()
+	local presser = player:GetAttribute("ToolPresser") ~= false
+	local cutters = presser and player:GetAttribute("ToolCutters") ~= false
+	return presser, cutters
+end
 local pickShape = true -- 다음 판 시작 때 도안 고르기 화면을 띄울지
 
 -- 제작 중에는 캐릭터가 움직이지 않게 (PlayerModule이 없는 환경도 있어서 속도도 0으로)
@@ -309,7 +326,14 @@ local function runSession()
 	-- 0. 도안 고르기 (처음 시작, 또는 결과 화면의 "다른 도안")
 	ui:setStep(1)
 	CameraRig.go("sugar")
-	if pickShape then
+	-- 도구에 따라 단계 줄이기 (GDD 25-3): 모양틀이 없으면 모양 고르기를 건너뜀.
+	--   도구 없음 → 붓기 뒤 달고나빵(Steps/Bread)으로 끝 / 누름판만 → 붓기 뒤 "누르기 / 달고나빵" 고르기, 누르면 민짜로 끝
+	--   (pickShape는 그대로 두어 모양틀을 사면 다음 판에 고르기 화면이 뜸)
+	local hasPresser, hasCutters = ownedTools()
+	ctx.state.tools = { presser = hasPresser, cutters = hasCutters }
+	if not hasCutters then
+		shape = hasPresser and ShapeCatalog.get("Circle") or CutterPicker.breadEntry()
+	elseif pickShape then
 		local picked = CutterPicker.run(ctx, shape.bread and "Bread" or shape.id)
 		if ctx.aborted or not picked then
 			return
@@ -436,6 +460,27 @@ local function runSession()
 		Sfx.play("stepDone", 0.45) -- 단계 끝 "띵"
 		-- 달고나빵 (2026-11-27 사용자 "모양틀 고를 때 달고나빵 선택"): 도안 고르기에서 달고나빵을 골랐으면
 		-- 붓고 나서 누르기·모양 찍기 대신 설탕 가루를 뿌리고 끝
+		-- 누름판만 있을 때 (GDD 25-3): 붓고 나서 누를지(민짜) 설탕을 뿌릴지(달고나빵) 고름
+		if step.key == "pour" and ctx.state.dalgona and hasPresser and not hasCutters then
+			local ask = ui:ask("어떻게 마무리할까요?", "누름판으로 납작하게 누르면 민짜 달고나\n위에 설탕을 뿌리면 달고나빵", "누르기", "달고나빵")
+			while not ask.choice do
+				if not ctx.frame() then
+					ask.close()
+					return
+				end
+			end
+			ask.close()
+			if ask.choice == 2 then
+				shape = CutterPicker.breadEntry()
+				ctx.state.shape = shape
+			else
+				ctx.state.plainOnly = true
+			end
+		end
+		-- 누름판이 없으면 누르기를 못 함 → 반죽이 없어도 붓기에서 끝
+		if step.key == "pour" and not hasPresser and not ctx.state.dalgona then
+			break
+		end
 		if step.key == "pour" and ctx.state.dalgona then
 			if shape.bread then
 				CameraRig.go("press")
@@ -447,6 +492,15 @@ local function runSession()
 				ctx.state.bread = true
 				break
 			end
+		end
+		-- 민짜 (누름판만, GDD 25-3): 모양 찍기 없이 끝. 기록은 "포장하기"로 모양을 건너뛸 때와 같은 모양 (서버·Scoring이 민짜로 봄).
+		-- packNow는 안 붙임 → 끝나고 포장할지 물어봄
+		if step.key == "press" and ctx.state.plainOnly then
+			local now = ctx.now()
+			local srec = { t0 = now, t1 = now, skipped = 1, dist = 10, angle = 0, hold = 0, grade = shape.grade }
+			ctx.records.stamp = srec
+			ctx.scores.stamp = Scoring.stamp(srec)
+			break
 		end
 		-- 단계 사이 짧은 숨 (성공 피드백이 보이게)
 		local w = 0
@@ -546,7 +600,7 @@ local function runSession()
 			if base and G.salePrice and G.PackedPriceMult then
 				local plainP = G.salePrice(base, result.mult or 1, G.GachaBonusDefault, false, true)
 				local packedP = G.salePrice(base, result.mult or 1, G.GachaBonusDefault, true, true)
-				packSub ..= string.format("\n포장하면 ×%s (+%d코인)", tostring(G.PackedPriceMult), math.max(0, packedP - plainP))
+				packSub ..= string.format("\n포장하면 ×%s (+%s)", tostring(G.PackedPriceMult), won(math.max(0, packedP - plainP)))
 			end
 			ask = ui:ask(string.format("%s · 완성도 %d%%", result.grade, result.Q), packSub, "포장하기", "그냥 두기")
 			while not ask.choice do
@@ -587,6 +641,8 @@ local function runSession()
 	local shownShape = shape
 	if result.bread then
 		shownShape = setmetatable({ name = "달고나빵", price = GrowthConfig.BreadBasePrice }, { __index = shape })
+	elseif ctx.state.plainOnly then
+		shownShape = setmetatable({ name = "민짜", price = GrowthConfig.PlainBasePrice }, { __index = shape })
 	end
 	ui:showResult(result, shownShape, {
 		retry = function()
@@ -602,6 +658,10 @@ local function runSession()
 			finish()
 		end,
 	})
+	-- 모양틀이 없으면 "다른 도안" 버튼은 숨김 (GDD 25-3, 묶음 1214)
+	if ui.btnOther then
+		ui.btnOther.Visible = not (ctx.state.tools and not ctx.state.tools.cutters)
+	end
 	current = nil
 	local s = result.steps or {}
 	if result.ppopgi then
