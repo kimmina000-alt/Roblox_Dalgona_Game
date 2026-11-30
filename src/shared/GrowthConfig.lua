@@ -20,6 +20,16 @@ function G.won(n)
 	return (neg and "-" or "") .. out .. "원"
 end
 
+-- 받침에 맞는 조사: G.josa("누름판", "을", "를") → "누름판을", G.josa("모양틀 기본 묶음", "을", "를") → "모양틀 기본 묶음을"
+function G.josa(word, withFinal, withoutFinal)
+	local last = nil
+	for _, c in utf8.codes(word) do
+		last = c
+	end
+	local hasFinal = last ~= nil and last >= 0xAC00 and last <= 0xD7A3 and (last - 0xAC00) % 28 ~= 0
+	return word .. (hasFinal and withFinal or withoutFinal)
+end
+
 -- 판매가 반올림: 10원 단위 (D78). 예: 빵 Excellent 150 × 1.3 × 1.5 = 292.5 → 290원
 function G.roundWon(v)
 	return math.floor((tonumber(v) or 0) / 10 + 0.5) * 10

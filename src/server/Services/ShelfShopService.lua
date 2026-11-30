@@ -63,7 +63,7 @@ local function buyCutter(player, p)
 		return false
 	end
 	if not G.hasTool(d, "cutters") then
-		notify(player, string.format("%s을(를) 먼저 사요 (누름판 다음)", G.Tools.cutters.name))
+		notify(player, G.josa(G.Tools.cutters.name, "을", "를") .. " 먼저 사요 (누름판 다음)")
 		return false
 	end
 	local need = G.UnlockLevel[entry.grade]
@@ -184,8 +184,23 @@ local function placeTools(alley)
 			else
 				cf, size = c.CFrame, c.Size
 			end
-			-- 계산대 윗면, 가운데에서 옆으로 나란히 (presser 왼쪽, cutters 오른쪽)
-			local top = counter.CFrame * CFrame.new((k - 1.5) * 2.2, counter.Size.Y / 2 + size.Y / 2, 0)
+			-- 계산대 윗면, 가운데에서 옆으로 나란히 (presser 왼쪽, cutters 오른쪽).
+			-- MarketCounter는 계산대 뒤 바닥 표시 판이라(1214 시험: 상자가 계산대 뒤 바닥에 묻힘) 앞(LookVector)으로 0~6칸 가며
+			-- 위에서 아래로 쏴서 처음 나오는 높은 면(계산대 윗면 Mk_CounterTop)에 놓음. 못 찾으면 표시 판 위
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { counter, c, market:FindFirstChild("Tool_presser"), market:FindFirstChild("Tool_cutters") }
+			local spot, topY = counter.CFrame * CFrame.new((k - 1.5) * 2.2, 0, 0), nil
+			for dz = 0, 6, 0.5 do
+				local s2 = counter.CFrame * CFrame.new((k - 1.5) * 2.2, 0, -dz)
+				local hit = workspace:Raycast(s2.Position + Vector3.new(0, 6, 0), Vector3.new(0, -8, 0), params) -- 천장에 안 닿게 낮게
+				if hit and hit.Position.Y > counter.Position.Y + 1.5 and not hit.Instance:FindFirstAncestorWhichIsA("Humanoid") and not (hit.Instance.Parent and hit.Instance.Parent:FindFirstChildOfClass("Humanoid")) then
+					spot, topY = s2 * CFrame.new(0, 0, -0.6), hit.Position.Y -- 앞 가장자리에서 조금 안쪽
+					break
+				end
+			end
+			topY = topY or (counter.Position.Y + counter.Size.Y / 2)
+			local top = (spot - spot.Position) + Vector3.new(spot.Position.X, topY + size.Y / 2, spot.Position.Z)
 			local parts = c:IsA("Model") and c:GetDescendants() or { c }
 			for _, d in ipairs(parts) do
 				if d:IsA("BasePart") then

@@ -9,6 +9,9 @@ pairs = [a.split('=', 1) for a in sys.argv[4:]]
 
 
 def lua_str(t):
+    # Lua 긴 문자열은 [=[ 바로 뒤 줄바꿈 하나를 버림 → 빈 줄로 시작하는 덩어리는 줄바꿈을 하나 더 붙임 (1214 시험에서 빈 줄이 빠졌음)
+    if t.startswith('\n'):
+        t = '\n' + t
     n = 1
     while ']' + '=' * n + ']' in t:
         n += 1

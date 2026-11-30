@@ -384,7 +384,7 @@ function EconomyService.buyTool(player, id, shelf)
 		return { ok = false, reason = "이미 있어요" }
 	end
 	if tool.needs and not G.hasTool(data, tool.needs) then
-		return { ok = false, reason = string.format("%s을(를) 먼저 사요", G.Tools[tool.needs].name) }
+		return { ok = false, reason = G.josa(G.Tools[tool.needs].name, "을", "를") .. " 먼저 사요" }
 	end
 	if (data.level or 1) < (tool.level or 1) then
 		return { ok = false, reason = string.format("Lv%d부터 살 수 있어요", tool.level) }
@@ -405,7 +405,7 @@ function EconomyService.buyTool(player, id, shelf)
 		d.tools[id] = true
 	end)
 	fire("toolBought", player, id)
-	local msg = string.format("%s을(를) 샀어요! (-%s)", tool.name, G.won(tool.price))
+	local msg = string.format("%s 샀어요! (-%s)", G.josa(tool.name, "을", "를"), G.won(tool.price))
 	EconomyService.notify(player, msg)
 	return { ok = true, msg = msg, id = id }
 end
