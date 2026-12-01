@@ -47,6 +47,15 @@ local function setStock(p, inStock)
 		p:SetAttribute("ShownTransparency", p.Transparency)
 	end
 	p.Transparency = inStock and p:GetAttribute("ShownTransparency") or 1
+	-- 새 슈퍼 벽선반 상자 (2026-12-01): 상품 그림이 부품 위 Decal이라 그림도 같이 숨김
+	for _, d in ipairs(p:GetChildren()) do
+		if d:IsA("Decal") or d:IsA("Texture") then
+			if d:GetAttribute("ShownTransparency") == nil then
+				d:SetAttribute("ShownTransparency", d.Transparency)
+			end
+			d.Transparency = inStock and d:GetAttribute("ShownTransparency") or 1
+		end
+	end
 	local cd = p:FindFirstChildOfClass("ClickDetector")
 	if cd then
 		cd.MaxActivationDistance = inStock and C.clickDistance or 0
