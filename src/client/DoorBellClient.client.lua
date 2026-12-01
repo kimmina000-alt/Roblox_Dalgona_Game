@@ -42,7 +42,15 @@ local function scan(root)
 		hook(d)
 	end
 	root.DescendantAdded:Connect(function(d)
-		task.defer(hook, d)
+		-- 스트리밍: 문 모델이 먼저 오고 부품이 나중에 올 수 있어서 부품이 오면 위쪽 AutoDoor 모델을 다시 봄
+		local a = d
+		while a and a ~= root do
+			if a:GetAttribute("AutoDoor") then
+				task.defer(hook, a)
+				return
+			end
+			a = a.Parent
+		end
 	end)
 end
 
