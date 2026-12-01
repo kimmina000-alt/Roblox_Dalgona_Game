@@ -423,7 +423,8 @@ G.OrderCustomer = {
 	firstDelay = 60, -- 들어와서 첫 주문 손님까지 (±spread)
 	-- 기다리는 초 (D58: 180 → 240). 2026-12-04 사용자 요청(묶음 1204): 시간 제한 없앰 → 0 = 떠나지 않고 끝까지 기다림
 	-- (가게가 닫히거나 주인이 나가면 떠남). 끝없이 쌓이지 않게 가게마다 동시 주문은 maxActive명 (지금 1명, 끝나면 every초 뒤 다음 손님)
-	wait = 0,
+	-- 2026-12-17 사용자 요청(묶음 1217): 시간 제한 되살림 → 240초 (Epic 이상·포장 주문은 + waitBonus 60). 0이면 끝까지 기다림
+	wait = 240,
 	maxActive = 1,
 	waitBonus = 60, -- Epic 이상 도안이거나 포장 주문이면 더
 	newMult = 1.5, -- 주문 뒤 새로 만든 것: 판매가 ×
@@ -471,6 +472,9 @@ G.Market = {
 --     그 등급 해금 레벨쯤 순이익 약 30~40분어치). Master(도감 조건)·이미 가진 도안은 안 팜. 국자는 구경용 (국자 아이템 없음, D39)
 G.ShelfShop = {
 	restockSeconds = 300,
+	-- 재입고 알림 (1217): 실제로 채운 게 있을 때, 선반 물건에서 이 거리(스터드) 안에 있는 사람에게만. 같은 사람에게 이 초 안엔 다시 안 보냄
+	restockNotifyRange = 90,
+	restockNotifyCooldown = 240,
 	clickDistance = 12, -- 선반 물건을 누를 수 있는 거리 (가게 안에서)
 	levelAhead = 2,
 	cutterPrice = { Uncommon = 7500, Rare = 20000, Epic = 50000, Legendary = 125000, Mythic = 300000 },

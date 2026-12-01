@@ -303,15 +303,48 @@ local function scan()
 	return #items
 end
 
+-- 다시 채움. 반환: 채운 수, 채운 물건 종류 { [ItemId] = true }
 local function restock()
-	local n = 0
+	local n, kinds = 0, {}
 	for _, p in ipairs(items) do
 		if p.Parent and p:GetAttribute("InStock") == false then
 			setStock(p, true)
 			n += 1
+			kinds[p:GetAttribute("ItemId") or "?"] = true
 		end
 	end
-	return n
+	return n, kinds
+end
+
+-- 재입고 알림 (1217 사용자): 실제로 다시 채운 게 있을 때만, 골목 슈퍼·문방구 가까이 있는 사람에게 (멀리 있는 사람은 안 받음).
+-- 채우기는 restockSeconds(5분)마다라 알림도 많아야 5분에 한 번. 같은 사람에게 notifyCooldown 안에 두 번은 안 보냄
+local lastNotified = {} -- [player] = os.clock()
+local function shopsNear(root)
+	for _, d in ipairs(items) do
+		if d.Parent and (root.Position - d.Position).Magnitude <= (C.restockNotifyRange or 90) then
+			return true
+		end
+	end
+	return false
+end
+local function announceRestock(kinds)
+	local names = {}
+	if kinds.sugar or kinds.soda then
+		table.insert(names, "설탕·소다")
+	end
+	if kinds.cutter then
+		table.insert(names, "모양틀")
+	end
+	local text = (#names > 0 and table.concat(names, ", ") or "물건") .. "이 다시 들어왔어요! (골목 슈퍼 선반)"
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local last = lastNotified[player]
+		if root and shopsNear(root) and not (last and os.clock() - last < (C.restockNotifyCooldown or 240)) then
+			lastNotified[player] = os.clock()
+			notify(player, text)
+		end
+	end
 end
 
 function ShelfShop.init(dataService, economyService)
@@ -320,6 +353,7 @@ function ShelfShop.init(dataService, economyService)
 	print(string.format("[ShelfShop] 선반 물건 %d개, %d초마다 채움", n, C.restockSeconds))
 	Players.PlayerRemoving:Connect(function(player)
 		busy[player] = nil
+		lastNotified[player] = nil
 	end)
 	task.spawn(function()
 		while true do
@@ -328,7 +362,10 @@ function ShelfShop.init(dataService, economyService)
 				alley:SetAttribute("ShelfRestockAt", workspace:GetServerTimeNow() + C.restockSeconds)
 			end
 			task.wait(C.restockSeconds)
-			restock()
+			local n, kinds = restock()
+			if n > 0 then
+				announceRestock(kinds)
+			end
 		end
 	end)
 end
