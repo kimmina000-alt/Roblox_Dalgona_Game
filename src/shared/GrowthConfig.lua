@@ -74,6 +74,7 @@ G.DefaultData = {
 	furniture = {}, -- 가구 상점에서 산 가구 (2026-11-30): { { id = 번호, k = G.FurnitureShop.items key } }. 배치는 layout["f" .. id]
 	nextFurnId = 1,
 	clothOwned = { pink = true }, -- 산 테이블보 깅엄 색 (2026-12-03, G.ShopCloth.kinds). 가구마다 고른 색은 furniture[i].cloth
+	stallColor = {}, -- 파라솔·천막 색 (1216): [key "parasol" | "tent"] = G.FurnitureShop.stallColors id
 	stallDecor = 1, -- 노점 꾸미기 단계 (2026-11-30): 1 없음 · 2 파라솔 · 3 천막 (G.FurnitureShop.stall)
 	layout = {}, -- 건설 배치 (D53): [물건 key] = { x, z, r } (부지 로컬 격자, BuildService). 비면 처음 자리
 	bgmOff = false, -- 배경 음악 끔 (설정, GrowthAction("bgmOff", true/false)) → 플레이어 속성 BgmOff
@@ -547,6 +548,21 @@ G.FurnitureShop = {
 		{ stage = 2, key = "parasol", name = "파라솔", asset = "parasol", price = 7500 },
 		{ stage = 3, key = "tent", name = "천막", asset = "tent", price = 20000 },
 	},
+	-- 파라솔·천막 색 (1216 사용자 "꾸미기에서 파라솔을 누르면 색을 바꿔, 천막도"): 무료. 저장 d.stallColor[key] = 색 id ("orig" = 3D 원래 색).
+	-- 색이 들어가는 부품 = 에셋 안 속성 Tintable = true인 부품 (3D 세션이 표시). 표시가 없으면 아무 부품도 안 바뀜
+	stallColors = {
+		{ id = "orig", name = "원래 색" },
+		{ id = "red", name = "빨강", color = Color3.fromRGB(214, 70, 64) },
+		{ id = "orange", name = "주황", color = Color3.fromRGB(236, 140, 60) },
+		{ id = "yellow", name = "노랑", color = Color3.fromRGB(246, 206, 80) },
+		{ id = "green", name = "초록", color = Color3.fromRGB(86, 168, 98) },
+		{ id = "mint", name = "민트", color = Color3.fromRGB(150, 214, 190) },
+		{ id = "sky", name = "하늘", color = Color3.fromRGB(120, 184, 232) },
+		{ id = "navy", name = "남색", color = Color3.fromRGB(50, 74, 130) },
+		{ id = "pink", name = "분홍", color = Color3.fromRGB(244, 160, 186) },
+		{ id = "lilac", name = "라일락", color = Color3.fromRGB(184, 150, 220) },
+		{ id = "white", name = "하양", color = Color3.fromRGB(242, 240, 232) },
+	},
 }
 -- 다음에 살 가구 값·해금 레벨 (tiers가 있으면 몇 번째로 사느냐에 따라, D70). 반환 price, level, 다 샀으면 nil
 function G.furnitureNext(d, cat)
@@ -654,7 +670,9 @@ G.Checkout = {
 	queueMax = 4, -- 가게 줄 (카운터 앞부터 뒤로)
 	stallQueueMax = 2, -- 노점: 작업대 옆 쟁반 앞
 	gap = 2.6, -- 줄 사이 (스터드)
-	patience = 60, -- 줄에서 기다리는 초 (D58: 45 → 60). 다 되면 달고나를 돌려놓고 떠남 (벌 없음)
+	-- 줄에서 기다리는 초 (D58: 45 → 60). 1216 사용자 "손님 계산 시간 제한 없애": 0 = 떠나지 않고 계산될 때까지 기다림
+	-- (줄은 queueMax명까지라 끝없이 길어지지 않음). 0보다 크면 예전처럼 다 되면 달고나를 돌려놓고 떠남
+	patience = 0,
 	makingSlow = 0.5, -- 주인이 손으로 만드는 중(플레이어 속성 Making)이면 인내가 이 배로 줄어듦
 	fastTip = { within = 5, mult = 0.05 }, -- 맨 앞이 된 지 5초 안에 플레이어가 계산하면 팁 +5% (계산 알바 팁과 겹치지 않음)
 	cashierSeconds = 0.8, -- 계산 알바 자동 계산 (맨 앞 손님마다)

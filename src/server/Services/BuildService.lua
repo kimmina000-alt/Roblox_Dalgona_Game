@@ -525,6 +525,40 @@ local function spawnOwned(i, d)
 	bump(i)
 end
 
+-- 파라솔·천막 색 (1216): G.FurnitureShop.stallColors 항목 (없거나 모르는 id면 "orig")
+local function stallColorDef(id)
+	for _, c in ipairs(FS.stallColors or {}) do
+		if c.id == id then
+			return c
+		end
+	end
+	return { id = "orig", name = "원래 색" }
+end
+local function stallColorId(d, key)
+	local t = d and type(d.stallColor) == "table" and d.stallColor
+	return stallColorDef(t and t[key] or "orig").id
+end
+-- 에셋 안 속성 Tintable = true인 부품만 색을 바꿈 (원래 색은 부품 속성 OrigColor에 두고 "orig"면 되돌림)
+local function applyStallColor(m, id)
+	local def = stallColorDef(id)
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") and p:GetAttribute("Tintable") then
+			if p:GetAttribute("OrigColor") == nil then
+				p:SetAttribute("OrigColor", p.Color)
+			end
+			p.Color = def.color or p:GetAttribute("OrigColor")
+			-- 그림(TextureID)이 색을 덮으면 색이 안 보여서, 색을 고르면 그림을 빼고 원래 색이면 되돌림
+			if p:IsA("MeshPart") then
+				if p:GetAttribute("OrigTexture") == nil then
+					p:SetAttribute("OrigTexture", p.TextureID)
+				end
+				p.TextureID = def.color and "" or p:GetAttribute("OrigTexture")
+			end
+		end
+	end
+	m:SetAttribute("StallColor", def.id)
+end
+
 -- 노점 꾸미기 (파라솔·천막): 노점일 때만, 손 작업대 노점 자리(HandStationSpot) 위
 local function syncStall(i, d)
 	local plot = Plots.plotAt(i)
@@ -533,6 +567,12 @@ local function syncStall(i, d)
 	end
 	local stage = (d and d.shop and d.shop.state == "stall") and (tonumber(d.stallDecor) or 1) or 0
 	if plot.model:GetAttribute("StallDecorStage") == stage and (stage < 2 or plot.model:FindFirstChild("StallDecor")) then
+		-- 같은 단계면 색만 맞춤 (1216)
+		local cur = plot.model:FindFirstChild("StallDecor")
+		local key = cur and cur:GetAttribute("StallKey")
+		if cur and key and cur:GetAttribute("StallColor") ~= stallColorId(d, key) then
+			applyStallColor(cur, stallColorId(d, key))
+		end
 		return
 	end
 	local old = plot.model:FindFirstChild("StallDecor")
@@ -561,9 +601,12 @@ local function syncStall(i, d)
 			p.Anchored = true
 			p.CanTouch = false
 			p.CanCollide = false
-			p.CanQuery = false
+			-- 1216: 꾸미기에서 파라솔·천막을 눌러 색을 고름 (BuildClient가 마우스로 찾음) → 누를 수 있게
+			p.CanQuery = true
 		end
 	end
+	m:SetAttribute("StallKey", def.key)
+	applyStallColor(m, stallColorId(d, def.key))
 	m.Parent = plot.model
 end
 BuildService.syncStall = syncStall
@@ -721,7 +764,40 @@ local function action(player, what, key, x, z, r)
 		for _, s2 in ipairs(FS.stall) do
 			table.insert(stall, { stage = s2.stage, key = s2.key, name = s2.name, price = s2.price })
 		end
-		return { ok = true, items = list, stall = stall, stallStage = tonumber(d.stallDecor) or 1, coins = d.coins, canBuild = canBuild(d), refund = FS.refund, cloth = clothList(d) }
+		return { ok = true, items = list, stall = stall, stallStage = tonumber(d.stallDecor) or 1, stallColor = { parasol = stallColorId(d, "parasol"), tent = stallColorId(d, "tent") }, coins = d.coins, canBuild = canBuild(d), refund = FS.refund, cloth = clothList(d) }
+	end
+	-- 파라솔·천막 색 (1216, 무료): BuildAction("stallColor", "parasol" | "tent") = 정보 { ok, key, name, colors = { { id, name, color } }, current }
+	--                              BuildAction("stallColor", key, 색 id) = 바꾸기 { ok, key, color }. 노점에서 그 꾸미기를 산 뒤에만
+	if what == "stallColor" then
+		local def
+		for _, s2 in ipairs(FS.stall) do
+			if s2.key == key then
+				def = s2
+			end
+		end
+		if not def then
+			return { ok = false, reason = "파라솔·천막만 색을 바꿀 수 있어요" }
+		end
+		if (tonumber(d.stallDecor) or 1) < def.stage then
+			return { ok = false, reason = def.name .. "을(를) 먼저 사요" }
+		end
+		if x == nil then
+			local colors = {}
+			for _, c in ipairs(FS.stallColors or {}) do
+				table.insert(colors, { id = c.id, name = c.name, color = c.color })
+			end
+			return { ok = true, key = def.key, name = def.name, colors = colors, current = stallColorId(d, def.key) }
+		end
+		local c = type(x) == "string" and stallColorDef(x)
+		if not (c and c.id == x) then
+			return { ok = false, reason = "없는 색이에요" }
+		end
+		Data.update(player, function(dd)
+			dd.stallColor = type(dd.stallColor) == "table" and dd.stallColor or {}
+			dd.stallColor[def.key] = c.id
+		end)
+		syncStall(i, Data.get(player))
+		return { ok = true, key = def.key, color = c.id }
 	end
 	if what == "buyStall" then
 		if not (d.shop and d.shop.state == "stall") then

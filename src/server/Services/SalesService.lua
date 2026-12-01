@@ -1473,7 +1473,7 @@ local function stepQueue(index, dt)
 	local owner = shop.owner
 	local rate = (owner and owner:GetAttribute("Making")) and CHK.makingSlow or 1
 	for _, c in ipairs(table.clone(shop.queue)) do
-		if not c.busy then
+		if not c.busy and (CHK.patience or 0) > 0 then -- 1216: patience 0 = 시간 제한 없음 (Patience 속성도 안 넣음 → 인내 막대 없음)
 			c.left -= dt * rate
 			c.model:SetAttribute("Patience", math.clamp(c.left / CHK.patience, 0, 1))
 			if c.left <= 0 then
@@ -1585,7 +1585,9 @@ local function spawnCustomer(index)
 		end
 		c.left = CHK.patience
 		table.insert(shop.queue, c)
-		model:SetAttribute("Patience", 1)
+		if (CHK.patience or 0) > 0 then
+			model:SetAttribute("Patience", 1)
+		end
 		syncQueue(index)
 	end)
 end
