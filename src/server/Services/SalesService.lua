@@ -604,7 +604,8 @@ local function syncDefaultStool(plot, open)
 	local want = open and G.Checkout.defaultStool ~= nil
 	if want then
 		for _, c in ipairs(plot.model:GetChildren()) do
-			if c:IsA("Model") and c:GetAttribute("FurnitureKey") == "stool" then
+			-- 기본 스툴 자신은 빼고 (1218 시험: 가구 3D에 FurnitureKey가 들어 있어 자기를 산 스툴로 보고 지웠다 만들기를 되풀이했음)
+			if c ~= m and c:IsA("Model") and c:GetAttribute("FurnitureKey") == "stool" and not c:GetAttribute("DefaultStool") then
 				want = false
 				break
 			end
@@ -627,6 +628,8 @@ local function syncDefaultStool(plot, open)
 		m = src:Clone()
 		m.Name = "OrderStool"
 		m:SetAttribute("DefaultStool", true)
+		m:SetAttribute("FurnitureKey", nil) -- 산 가구로 안 보이게 (꾸미기·stoolSeat가 건드리지 않음)
+		m:SetAttribute("FurnitureId", nil)
 		for _, d in ipairs(m:GetDescendants()) do
 			if d:IsA("BasePart") then
 				d.Anchored = true
