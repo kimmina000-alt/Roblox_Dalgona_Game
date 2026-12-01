@@ -122,6 +122,7 @@ FactoryDisplay.init() -- 공장 건물(부지별 공장 공간)·가게 뒤 공�
 require(Services:WaitForChild("AlleyBuilder")).build()
 -- 골목 슈퍼·문방구 선반: 재고 몇 분마다 채움, 물건을 누르면 삼 (2026-11-28)
 require(Services:WaitForChild("ShelfShopService")).init(PlayerDataService, EconomyService)
+require(Services:WaitForChild("AutoDoorService")).init() -- 새 슈퍼 미닫이 자동문 (2026-12-01)
 ProductionService.hooks.mods = GrowthService.mods
 ProductionService.hooks.canStart = EconomyService.canMake
 ProductionService.hooks.tools = EconomyService.tools -- 도구 없이 누르기·찍기 결과 거절 (D77)
