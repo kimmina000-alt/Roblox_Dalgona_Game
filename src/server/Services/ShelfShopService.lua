@@ -6,12 +6,13 @@
 --   누르기 = 물건마다 ClickDetector (컴퓨터 마우스·폰 터치 둘 다). 가까이(clickDistance) 있어야 눌림, 서버에서도 거리를 다시 확인.
 --   화면에 보이는 것: 물건에 마우스를 올리면 이름·값 (ClickDetector 커서), 사면 알림(Remotes.Notify)
 --   Workspace.Alley 속성 ShelfRestockAt = 다음 채우는 서버 시각 (workspace:GetServerTimeNow 기준)
+--   1216: 선반 상자(속성 ItemId 부품)가 투명한 누르는 판이고 그 안에 3D(SugarBowlMesh·SodaCanMesh 등)가 있으면 사고 채울 때 3D도 같이 숨기고 보임.
 --   도구 (D77, 묶음 1214): 슈퍼 선반 ItemId = "presser" | "cutters" (3D ServerStorage.Assets.Shelf.ShelfPresser / ShelfCutterSet) → EconomyService.buyTool.
 --     재고 없이 늘 있음. 골목에 아직 없으면 시작 때 슈퍼 계산대(MarketCounter) 윗면에 하나씩 놓음 (3D 세션이 선반 자리로 옮기면 그대로 씀).
 --     선반의 Uncommon 이상 모양틀은 모양틀 기본 묶음(cutters)을 산 뒤에만 팜
 --   새 슈퍼 (2026-12-01 사용자, 3D 세션): Workspace 바로 아래 속성 ShelfRoot = true인 모델 안 물건도 같이 걸음 (Workspace.AlleyMarket_New1130).
 --     물건 속성 AlwaysStock = true → 사도 안 사라짐 (선반 한 줄이 메시 하나라서). 설탕·소다 줄, 아이스크림 냉장고(ItemId "iceCream").
---     속성 OpenSound = 누를 때 그 자리에서 나는 소리 (냉장고 문 여는 소리). 속성 Fridge = 냉장고 이름 → 같은 이름의 FridgeLid 부품을
+--     속성 OpenSound = 누를 때 그 자리에서 나는 소리 (냉장고 문 여는 소리, 1216부터 클라이언트 FridgeSoundClient가 냄). 속성 Fridge = 냉장고 이름 → 같은 이름의 FridgeLid 부품을
 --     LidSlide(월드 방향 Vector3)만큼 밀었다가 잠시 뒤 되돌림 (뚜껑 열고 꺼내는 모습)
 
 local Players = game:GetService("Players")
@@ -50,6 +51,12 @@ local function setStock(p, inStock)
 	-- 새 슈퍼 벽선반 상자 (2026-12-01): 상품 그림이 부품 위 Decal이라 그림도 같이 숨김
 	for _, d in ipairs(p:GetChildren()) do
 		if d:IsA("Decal") or d:IsA("Texture") then
+			if d:GetAttribute("ShownTransparency") == nil then
+				d:SetAttribute("ShownTransparency", d.Transparency)
+			end
+			d.Transparency = inStock and d:GetAttribute("ShownTransparency") or 1
+		elseif d:IsA("BasePart") then
+			-- 1216: 선반 상자는 투명한 누르는 판, 보이는 모양은 그 안 3D(설탕 그릇·소다 깡통) → 같이 숨김
 			if d:GetAttribute("ShownTransparency") == nil then
 				d:SetAttribute("ShownTransparency", d.Transparency)
 			end
@@ -106,18 +113,9 @@ local function buyCutter(player, p)
 	return true
 end
 
--- 냉장고 문 여는 소리 + 뚜껑 밀어 열었다 닫기 (누를 때마다, 사기 성공과 상관없이)
+-- 냉장고 뚜껑 밀어 열었다 닫기 (누를 때마다, 사기 성공과 상관없이)
+-- 문 여는 소리는 1216부터 클라이언트 FridgeSoundClient가 누르는 순간 바로 냄 (서버에서 Sound를 만들면 받아서 불러오느라 늦게 났음)
 local function openFridge(p)
-	local snd = p:GetAttribute("OpenSound")
-	if snd then
-		local s = Instance.new("Sound")
-		s.SoundId = snd
-		s.Volume = 0.8
-		s.RollOffMaxDistance = 60
-		s.Parent = p
-		s:Play()
-		game:GetService("Debris"):AddItem(s, 5)
-	end
 	local name = p:GetAttribute("Fridge")
 	local parts = name and lids[name]
 	if not parts then
