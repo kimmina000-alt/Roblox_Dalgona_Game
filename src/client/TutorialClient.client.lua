@@ -46,6 +46,7 @@ panel.AnchorPoint = Vector2.new(0.5, 1)
 panel.Position = UDim2.new(0.5, 0, 1, -16 * S)
 panel.Size = UDim2.fromOffset(PANEL_W * S, PANEL_H * S)
 panel.BackgroundColor3 = CREAM
+panel.BackgroundTransparency = UI.PANEL_GLASS or 0 -- 1218: 안내 판은 창이라 불투명 (버튼만 반투명)
 panel.Parent = gui
 do
 	local c = Instance.new("UICorner")
@@ -271,7 +272,8 @@ end
 
 local function shopButton()
 	local hud = playerGui:FindFirstChild("ShopHud")
-	return hud and hud:FindFirstChild("ShopButton", true) or nil
+	-- 1218: 오른쪽 [슈퍼 가기] 버튼이 없어져서 돈 옆 [+] (누르면 슈퍼 길 안내)
+	return hud and (hud:FindFirstChild("ShopButton", true) or hud:FindFirstChild("Plus", true)) or nil
 end
 
 ---------------------------------------------------------------- 단계 보여 주기

@@ -54,7 +54,7 @@ local TABS = {
 	{ id = "helpers", text = "👤 알바생" },
 	{ id = "factory", text = "🏭 공장" },
 	{ id = "goals", text = "🎯 목표" },
-	{ id = "book", text = "📖 도감" },
+	-- 1218 사용자 "성장 안에 도감 삭제": 도감은 오른쪽 [도감] 메뉴 버튼으로만
 }
 local tabButtons, pages = {}, {}
 local TAB_GAP = 6
@@ -298,7 +298,8 @@ local function render()
 	local page = pages.shop
 	-- 가게 단계 (D21): 노점 → 임대 → 매입, 월세 상태
 	if shop.state == "stall" then
-		row(page, nextOrder(), "🏪 야외 노점", string.format("가게 임대: Lv%d + 보증금 %d · 월세 %d분마다 %d", SH.rentLevel, SH.deposit, SH.rentEvery // 60, SH.rentAmount),
+		-- 1218 사용자 "야외 노점 앞 아이콘 삭제하고 '현재:' 추가": 지금 가게 단계라는 걸 알림
+		row(page, nextOrder(), "현재: 야외 노점", string.format("가게 임대: Lv%d + 보증금 %s · 월세 %d분마다 %s", SH.rentLevel, UI.won(SH.deposit), SH.rentEvery // 60, UI.won(SH.rentAmount)),
 			state.level < SH.rentLevel and ("Lv" .. SH.rentLevel .. "부터") or UI.won(SH.deposit),
 			state.level >= SH.rentLevel and state.coins >= SH.deposit, function()
 				act("buy", "rent")
@@ -307,13 +308,13 @@ local function render()
 		local sub = shop.closed and string.format("월세 %s이 모자라 문 닫힘 (돈이 생기면 바로 열려요)", UI.won(SH.rentAmount))
 			or string.format("다음 월세 %s까지 %d:%02d (접속 중에만)", UI.won(SH.rentAmount), (shop.rentLeft or 0) // 60, (shop.rentLeft or 0) % 60)
 		local price = SH.buyPrice - SH.deposit
-		row(page, nextOrder(), shop.closed and "🏪 가게 (문 닫힘)" or "🏪 월세 가게", sub,
+		row(page, nextOrder(), shop.closed and "현재: 월세 가게 (문 닫힘)" or "현재: 월세 가게", sub,
 			state.level < SH.buyLevel and ("매입 Lv" .. SH.buyLevel) or UI.won(price),
 			state.level >= SH.buyLevel and state.coins >= price, function()
 				act("buy", "buyShop")
 			end)
 	else
-		row(page, nextOrder(), "🏪 내 가게", "월세 없음")
+		row(page, nextOrder(), "현재: 내 가게", "월세 없음")
 	end
 	-- 도구 업그레이드: 화로 · 누르개 · 작업대 (작업대 = 보관함 +25, D42)
 	for _, kind in ipairs(G.UpgradeOrder) do
