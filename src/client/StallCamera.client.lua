@@ -43,11 +43,8 @@ local function myZone()
 	end
 	local z = decor:FindFirstChild("StallZone", true)
 	if z and z:IsA("BasePart") then
-		-- 골목 3D 세션 형식 (fix/stall-tent-1219 d3d93b4): 꾸미기 전체 상자 (바닥 = 노점 바닥, 윗면 = 천 끝).
-		-- 카메라는 지붕 아래에 있어야 하니 윗면을 15% 내려서 씀 (바닥은 그대로)
-		local h = z.Size.Y * 0.85
-		local bottom = z.CFrame * CFrame.new(0, -z.Size.Y / 2, 0)
-		return { cf = bottom * CFrame.new(0, h / 2, 0), size = Vector3.new(z.Size.X, h, z.Size.Z), ws = ws, decor = decor }
+		-- 골목 3D 세션 형식 (fix/stall-tent-1219 f1ebfd4): 바닥 = 땅, 윗면 = 지붕 시작(천막)·천 가장자리(파라솔) 높이 → 그대로 씀
+		return { cf = z.CFrame, size = z.Size, ws = ws, decor = decor }
 	end
 	-- 대신: 모델 경계 상자 (모델 방향 기준). 천막은 벽 안쪽, 파라솔은 천 아래만 되게 조금 줄이고, 윗면은 지붕 아래로
 	local cf, size = decor:GetBoundingBox()
