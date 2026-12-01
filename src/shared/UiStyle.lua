@@ -488,7 +488,7 @@ function UI.pill(props)
 		AnchorPoint = props.AnchorPoint or Vector2.zero,
 		Size = props.Size or UDim2.fromOffset(170, 40),
 		BackgroundColor3 = UI.C.cream,
-		BackgroundTransparency = UI.GLASS * 0.5,
+		BackgroundTransparency = UI.PANEL_GLASS, -- 1218: 홈 화면 칸도 불투명
 		LayoutOrder = props.LayoutOrder or 0,
 		ZIndex = z,
 		Parent = props.Parent,

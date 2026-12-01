@@ -31,14 +31,39 @@ local panel = new("Frame", {
 	BackgroundTransparency = 1,
 	Parent = root,
 })
-fit(panel)
+local panelScale = fit(panel)
+-- 1218 사용자 "레벨·돈·보관함을 위쪽 로블록스 버튼 옆으로": Roblox 위 메뉴 줄의 빈 칸(GuiService.TopbarInset, 화면 좌표)
+-- 왼쪽 끝 + 8에 줄 가운데를 맞춤. 이 gui는 Roblox 메뉴 줄 아래부터라서 root의 화면 위치를 빼서 root 기준 자리로 바꿈
+local GuiService = game:GetService("GuiService")
+local function placeTop()
+	local okTb, tb = pcall(function()
+		return GuiService.TopbarInset
+	end)
+	if not okTb or typeof(tb) ~= "Rect" or tb.Width <= 0 then
+		panel.Position = UDim2.fromOffset(8, 6)
+		return
+	end
+	local inset = GuiService:GetGuiInset()
+	local origin = root.AbsolutePosition + inset
+	local k = panelScale.Scale
+	local rowCenter = (5 + ROW_H / 2) * k -- 패널 안 줄 가운데 (레벨 동그라미 50 / 2)
+	local cy = tb.Min.Y + tb.Height / 2
+	panel.Position = UDim2.fromOffset(math.floor(tb.Min.X + 8 - origin.X), math.floor(cy - rowCenter - origin.Y))
+end
+GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(placeTop)
+root:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeTop)
+root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	task.defer(placeTop)
+end)
+panelScale:GetPropertyChangedSignal("Scale"):Connect(placeTop)
+task.defer(placeTop)
 local plank = new("Frame", {
 	Name = "Plank",
 	-- 1218 사용자 "상단에 나란히 크기 맞춰서 정렬": 레벨·가게 이름판·돈·보관함·가방을 한 줄, 높이 40으로
 	Position = UDim2.fromOffset(28, 5),
 	Size = UDim2.fromOffset(210, ROW_H),
 	BackgroundColor3 = C.cream, -- 1218 섬 마을: 크림 둥근 칸
-	BackgroundTransparency = UI.GLASS * 0.5,
+	BackgroundTransparency = 0, -- 1218 사용자: 홈 화면 칸도 불투명
 	Parent = panel,
 }, { UI.corner(14), UI.stroke(C.softLine, 2) })
 local plotText = label({ Name = "Plot", Text = "달고나 가게", Position = UDim2.fromOffset(30, 1), Size = UDim2.new(1, -38, 0, 20), TextSize = 15, TextColor3 = C.ink, ZIndex = 2, Parent = plank })
@@ -64,7 +89,7 @@ local ingBar = new("Frame", {
 	Size = UDim2.fromOffset(0, 0),
 	AutomaticSize = Enum.AutomaticSize.XY,
 	BackgroundColor3 = C.cream, -- 섬 마을: 크림 말풍선 (글씨 진한 갈색)
-	BackgroundTransparency = UI.GLASS * 0.5,
+	BackgroundTransparency = 0, -- 1218 사용자: 홈 화면 칸도 불투명
 	Parent = panel,
 }, {
 	UI.corner(16),
@@ -150,7 +175,7 @@ local menu = new("Frame", {
 	Size = UDim2.fromOffset(88, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
 	BackgroundColor3 = C.cream, -- 1218 섬 마을: 둥근 앱 아이콘 판
-	BackgroundTransparency = UI.GLASS * 0.5,
+	BackgroundTransparency = 0, -- 1218 사용자: 홈 화면 칸도 불투명
 	Parent = root,
 }, {
 	UI.corner(24),
