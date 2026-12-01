@@ -46,6 +46,7 @@ panel.AnchorPoint = Vector2.new(0.5, 1)
 panel.Position = UDim2.new(0.5, 0, 1, -16 * S)
 panel.Size = UDim2.fromOffset(PANEL_W * S, PANEL_H * S)
 panel.BackgroundColor3 = CREAM
+panel.BackgroundTransparency = UI.GLASS or 0 -- 1218 반투명 (글씨는 진한 갈색 그대로)
 panel.Parent = gui
 do
 	local c = Instance.new("UICorner")
