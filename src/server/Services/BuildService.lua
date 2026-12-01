@@ -559,6 +559,25 @@ local function applyStallColor(m, id)
 	m:SetAttribute("StallColor", def.id)
 end
 
+-- 지금 노점 꾸미기(파라솔·천막)의 색 정보 (UI 세션 형식 1216): { kind, current, list = { { id, name, color, price = 0, owned = true } } }, 없으면 nil
+local function stallColorInfo(d)
+	local stage = tonumber(d and d.stallDecor) or 1
+	local kind = nil
+	for _, s2 in ipairs(FS.stall) do
+		if s2.stage == stage then
+			kind = s2.key
+		end
+	end
+	if not kind then
+		return nil
+	end
+	local list = {}
+	for _, c in ipairs(FS.stallColors or {}) do
+		table.insert(list, { id = c.id, name = c.name, color = c.color, price = 0, owned = true })
+	end
+	return { kind = kind, current = stallColorId(d, kind), list = list }
+end
+
 -- 노점 꾸미기 (파라솔·천막): 노점일 때만, 손 작업대 노점 자리(HandStationSpot) 위
 local function syncStall(i, d)
 	local plot = Plots.plotAt(i)
@@ -606,6 +625,7 @@ local function syncStall(i, d)
 		end
 	end
 	m:SetAttribute("StallKey", def.key)
+	m:SetAttribute("StallDecor", def.key) -- UI 세션이 누른 모델을 알아봄 (1216)
 	applyStallColor(m, stallColorId(d, def.key))
 	m.Parent = plot.model
 end
@@ -743,7 +763,7 @@ local function action(player, what, key, x, z, r)
 				cloth = rec.def.furn == "table3" and (rec.nodes[1] and rec.nodes[1].inst:GetAttribute("Cloth")) or nil, -- 테이블보 색 (1203)
 			}
 		end
-		return { ok = true, layout = layout, items = items, area = info and areaOf(info) or B.area, cell = CELL, cloth = clothList(d) }
+		return { ok = true, layout = layout, items = items, area = info and areaOf(info) or B.area, cell = CELL, cloth = clothList(d), stallColor = stallColorInfo(d) }
 	end
 	if what == "shop" then
 		local owned = {}
@@ -769,6 +789,18 @@ local function action(player, what, key, x, z, r)
 	-- 파라솔·천막 색 (1216, 무료): BuildAction("stallColor", "parasol" | "tent") = 정보 { ok, key, name, colors = { { id, name, color } }, current }
 	--                              BuildAction("stallColor", key, 색 id) = 바꾸기 { ok, key, color }. 노점에서 그 꾸미기를 산 뒤에만
 	if what == "stallColor" then
+		-- UI 세션 형식 (1216): ("stallColor", 색 id) 하나 = 지금 꾸미기(파라솔 또는 천막) 색 바꾸기 → { ok, reason, stallColor = 새 정보 }. 값은 무료라 사기 없음
+		if type(key) == "string" and key ~= "parasol" and key ~= "tent" then
+			local info = stallColorInfo(d)
+			if not info then
+				return { ok = false, reason = "파라솔이나 천막을 먼저 사요" }
+			end
+			local r1 = action(player, "stallColor", info.kind, key)
+			if not r1.ok then
+				return r1
+			end
+			return { ok = true, key = info.kind, color = r1.color, stallColor = stallColorInfo(Data.get(player)) }
+		end
 		local def
 		for _, s2 in ipairs(FS.stall) do
 			if s2.key == key then
