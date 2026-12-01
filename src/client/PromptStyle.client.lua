@@ -1,5 +1,5 @@
 -- 상호작용 버튼(ProximityPrompt) 모양 (2026-11-25 사용자 "기계 근처 갔을 때 뜨는 버튼 ui 게임 ui에 맞춰서 디자인 작업 크기 조금 줄이기")
--- 기본 Roblox 모양 대신 UiStyle: 크림 판 + 나무 테두리, 왼쪽 노란 사탕 동그라미에 키(E / 탭 손가락 / 패드 버튼), 오른쪽 행동·물건 이름.
+-- 기본 Roblox 모양 대신 UiStyle: 크림 말랑 덩어리(1220, 테두리 없음), 왼쪽 노란 사탕 동그라미에 키(E / 탭 손가락 / 패드 버튼), 오른쪽 행동·물건 이름.
 -- 기본 모양보다 조금 작게 (높이 72 → 54). 길게 누르는 프롬프트는 동그라미 아래 초록 막대가 참.
 -- 내 화면에서만 Style = Custom으로 바꿔 그림 (서버 값은 그대로). 원래 Custom인 프롬프트(다른 스크립트가 직접 그림)는 건드리지 않음.
 -- E 키(KeyboardKeyCode)·패드는 ProximityPromptService가 그대로 처리, 탭·클릭은 판을 누르면 InputHoldBegin/End.
@@ -81,7 +81,8 @@ local function build(prompt, inputType)
 		LightInfluence = 0,
 		ResetOnSpawn = false,
 		Active = true,
-		Size = UDim2.fromOffset(W, H + 8),
+		Size = UDim2.fromOffset(W + 16, H + 16),
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		SizeOffset = Vector2.new(prompt.UIOffset.X / W, prompt.UIOffset.Y / (H + 8)),
 		Parent = folder,
 	})
@@ -92,9 +93,11 @@ local function build(prompt, inputType)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(W, H),
-		BackgroundColor3 = C.cream,
+		BackgroundTransparency = 1,
 		Parent = bb,
-	}, { UI.corner(14), UI.stroke(C.woodDark, 3) })
+	})
+	-- 1220 사용자: 말랑한 덩어리 모양 (갈색 테두리 없음, 크림). 판은 투명, 그 뒤에 덩어리
+	UI.blob({ Size = UDim2.new(1, 16, 1, 14), Position = UDim2.fromOffset(-8, -7), Color = C.cream, Seed = (#action % 4) + 1, ZIndex = 0, Parent = plate })
 	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
 	-- 키 동그라미 (노란 사탕)
 	local key = new("Frame", {
@@ -102,22 +105,23 @@ local function build(prompt, inputType)
 		Position = UDim2.new(0, 6, 0.5, 0),
 		Size = UDim2.fromOffset(KEY, KEY),
 		BackgroundColor3 = C.yellow,
+		ZIndex = 2,
 		Parent = plate,
-	}, { UI.corner("round"), UI.stroke(C.woodDark, 2.5), UI.gloss(0.22) })
-	UI.text({ Text = keyText(prompt, inputType), FontFace = UI.F.round, TextSize = 22, TextColor3 = C.white, Outline = UI.darker(C.yellow, 0.45), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = key })
+	}, { UI.corner("round"), UI.stroke(C.white, 2.5), UI.gloss(0.22) })
+	UI.text({ Text = keyText(prompt, inputType), FontFace = UI.F.round, TextSize = 22, TextColor3 = C.white, Outline = UI.darker(C.yellow, 0.45), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = key })
 	-- 길게 누르기 막대
 	local barBack, barFill
 	if prompt.HoldDuration > 0 then
-		barBack = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.new(1, 4, 0, 7), BackgroundColor3 = C.woodDark, Parent = key }, { UI.corner("round") })
-		barFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.green, Parent = barBack }, { UI.corner("round") })
+		barBack = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.new(1, 4, 0, 7), BackgroundColor3 = C.softLine, ZIndex = 3, Parent = key }, { UI.corner("round") })
+		barFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.teal, ZIndex = 4, Parent = barBack }, { UI.corner("round") })
 	end
 	-- 글자
 	local tx = KEY + 16
 	if object ~= "" then
-		UI.text({ Text = object, Position = UDim2.fromOffset(tx, 5), Size = UDim2.new(1, -tx - 8, 0, 16), TextSize = 13, FontFace = UI.F.bold, TextColor3 = C.soft, Parent = plate })
-		UI.text({ Text = action, Position = UDim2.fromOffset(tx, 20), Size = UDim2.new(1, -tx - 8, 0, 26), TextSize = 19, TextColor3 = C.ink, Parent = plate })
+		UI.text({ Text = object, Position = UDim2.fromOffset(tx, 5), Size = UDim2.new(1, -tx - 8, 0, 16), TextSize = 13, FontFace = UI.F.bold, TextColor3 = C.soft, ZIndex = 2, Parent = plate })
+		UI.text({ Text = action, Position = UDim2.fromOffset(tx, 20), Size = UDim2.new(1, -tx - 8, 0, 26), TextSize = 19, TextColor3 = C.ink, ZIndex = 2, Parent = plate })
 	else
-		UI.text({ Text = action, Position = UDim2.fromOffset(tx, 0), Size = UDim2.new(1, -tx - 8, 1, 0), TextSize = 19, TextColor3 = C.ink, Parent = plate })
+		UI.text({ Text = action, Position = UDim2.fromOffset(tx, 0), Size = UDim2.new(1, -tx - 8, 1, 0), TextSize = 19, TextColor3 = C.ink, ZIndex = 2, Parent = plate })
 	end
 	-- 나타날 때 톡
 	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()

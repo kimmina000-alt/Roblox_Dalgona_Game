@@ -397,6 +397,53 @@ function UI.badge(parent, z)
 end
 
 ---------------------------------------------------------------- 판·카드
+-- 말랑한 덩어리 말풍선 (묶음 1220 사용자 "월드 위 작은 창을 둥글둥글한 비정형 원형으로, 갈색 테두리 없이"):
+--   이미지 없이 같은 색 둥근 판(알약 1 + 타원 4)을 조금씩 어긋나게 겹쳐 울퉁불퉁 둥근 덩어리를 만든다. 테두리 없음.
+--   props: Color(기본 크림), Transparency(0~1, 0보다 크면 CanvasGroup으로 한꺼번에 투명 → 겹친 곳이 진해지지 않음),
+--          Seed(1~4, 덩어리 모양 바꾸기), ZIndex(판 높이, 내용은 이보다 위에), Size/Position/AnchorPoint, Parent.
+--   반환: 판(Frame 또는 CanvasGroup). 내용은 판의 형제(같은 부모)나 판 위 ZIndex로 얹는다.
+local BLOB_LUMPS = {
+	-- { x, y, w, h } (부모 크기 비율, 조금 밖으로 나가도 됨)
+	{ { 0.02, -0.06, 0.58, 0.8 }, { 0.42, 0.22, 0.6, 0.86 }, { 0.5, -0.1, 0.46, 0.62 }, { -0.02, 0.34, 0.5, 0.72 } },
+	{ { 0.06, -0.08, 0.5, 0.74 }, { 0.36, 0.28, 0.62, 0.8 }, { 0.46, -0.04, 0.52, 0.66 }, { -0.03, 0.26, 0.46, 0.8 } },
+	{ { -0.02, -0.02, 0.62, 0.7 }, { 0.48, 0.3, 0.54, 0.76 }, { 0.38, -0.09, 0.5, 0.6 }, { 0.04, 0.4, 0.52, 0.66 } },
+	{ { 0.1, -0.07, 0.46, 0.7 }, { 0.3, 0.32, 0.66, 0.74 }, { 0.54, 0.0, 0.46, 0.7 }, { -0.02, 0.18, 0.42, 0.82 } },
+}
+function UI.blob(props)
+	local color = props.Color or UI.C.cream
+	local alpha = props.Transparency or 0
+	local z = props.ZIndex or 1
+	local holder = new(alpha > 0 and "CanvasGroup" or "Frame", {
+		Name = props.Name or "Blob",
+		AnchorPoint = props.AnchorPoint or Vector2.zero,
+		Position = props.Position or UDim2.new(),
+		Size = props.Size or UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = z,
+		Parent = props.Parent,
+	})
+	if alpha > 0 then
+		holder.GroupTransparency = alpha
+	end
+	-- CanvasGroup은 밖으로 나간 부분을 자르므로, 덩어리는 판 안쪽 6% 여백 안에서 그림
+	local m = alpha > 0 and 0.06 or 0
+	local function part(x, y, w, h)
+		new("Frame", {
+			Position = UDim2.fromScale(m + x * (1 - 2 * m), m + y * (1 - 2 * m)),
+			Size = UDim2.fromScale(w * (1 - 2 * m), h * (1 - 2 * m)),
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			ZIndex = z,
+			Parent = holder,
+		}, { UI.corner("round") })
+	end
+	part(0.03, 0.1, 0.94, 0.8) -- 가운데 알약
+	for _, l in ipairs(BLOB_LUMPS[((props.Seed or 1) - 1) % #BLOB_LUMPS + 1]) do
+		part(l[1], math.max(l[2], alpha > 0 and 0 or l[2]), l[3], l[4])
+	end
+	return holder
+end
+
 -- 크림색 카드
 function UI.card(props)
 	local r = props.Radius or 16
