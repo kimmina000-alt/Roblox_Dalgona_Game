@@ -1471,6 +1471,24 @@ local function stepQueue(index, dt)
 		return
 	end
 	local owner = shop.owner
+	-- 1217 사용자 "팔 제품이 있을 때만 줄을 서서 기다려": 시간 제한이 없어도(patience 0) 진열대가 비면 일반 손님은 줄에서 나감,
+	-- 디저트 손님은 그 메뉴를 더 못 만들게 되면(재료·보관함 달고나 없음) 나감. 계산 중(busy)인 손님은 그대로
+	local od0 = owner and Data.get(owner)
+	if od0 then
+		local empty = Economy.shelfCount(owner) <= 0
+		for _, c in ipairs(table.clone(shop.queue)) do
+			if not c.busy and ((not c.dessert and empty) or (c.dessert and not SalesService.dessertReady(od0, c.dessert))) then
+				shop.reserved = math.max(0, shop.reserved - c.reserved)
+				c.reserved = 0
+				dropFromQueue(index, c)
+				say(c.model, c.dessert and "오늘은 안 되나 봐요…" or "살 게 없네…", 1.6)
+				task.delay(0.8, c.leave)
+			end
+		end
+		if #shop.queue == 0 then
+			return
+		end
+	end
 	local rate = (owner and owner:GetAttribute("Making")) and CHK.makingSlow or 1
 	for _, c in ipairs(table.clone(shop.queue)) do
 		if not c.busy and (CHK.patience or 0) > 0 then -- 1216: patience 0 = 시간 제한 없음 (Patience 속성도 안 넣음 → 인내 막대 없음)
@@ -1565,8 +1583,19 @@ local function spawnCustomer(index)
 			return
 		end
 		-- D56: 고른 것(찜 = 예약 그대로)을 들고 카운터 앞 줄로. 줄이 꽉 차면 진열대 앞에서 기다림
+		-- 1217: 기다리는 동안 팔 게 없어지면(진열대가 비면) 줄을 안 서고 감
 		while model.Parent and shop.owner == owner and #shop.queue >= queueMax(shop) do
 			task.wait(0.5)
+			if not c.dessert and Economy.shelfCount(owner) <= 0 then
+				break
+			end
+		end
+		if model.Parent and not c.dessert and shop.owner == owner and Economy.shelfCount(owner) <= 0 then
+			shop.reserved = math.max(0, shop.reserved - c.reserved)
+			c.reserved = 0
+			say(model, "살 게 없네…", 1.6)
+			task.delay(0.8, leave)
+			return
 		end
 		if not model.Parent then
 			return
@@ -1797,7 +1826,27 @@ end
 
 ---------------------------------------------------------------- 디저트 주문 손님 (D73, 1204, DessertService가 씀)
 
+-- 이 메뉴를 지금 만들 수 있나 (1217 사용자 "재료가 있으면"): 보관함(진열 안 된) 달고나 1개 이상 + 메뉴 재료(use)
+function SalesService.dessertReady(od, menuId)
+	local m = G.Desserts and G.Desserts.menu[menuId]
+	if not (od and m) then
+		return false
+	end
+	for id, n in pairs(m.use or {}) do
+		if ((od.ingredients and od.ingredients[id]) or 0) < n then
+			return false
+		end
+	end
+	for _, it in ipairs(od.stock or {}) do
+		if type(it) == "table" and it.sl == nil then
+			return true
+		end
+	end
+	return false
+end
+
 -- 이 가게 주인이 디저트 손님을 받을 수 있으면 손님마다 chance로 메뉴 id, 아니면 nil
+-- 1217: 지금 만들 수 있는 메뉴(재료·보관함 달고나가 있는)만 고름 → 못 만들면 디저트 손님이 안 옴
 function SalesService.rollDessert(od)
 	local D = G.Desserts
 	if not (D and od and (od.level or 1) >= D.level and G.shopOpen(od)) then
@@ -1816,7 +1865,7 @@ function SalesService.rollDessert(od)
 	local list, total = {}, 0
 	for _, id in ipairs(D.order) do
 		local m = D.menu[id]
-		if m and (od.level or 1) >= (m.level or 1) then
+		if m and (od.level or 1) >= (m.level or 1) and SalesService.dessertReady(od, id) then
 			local w = tonumber(m.weight) or 1
 			if w > 0 then
 				table.insert(list, { id = id, w = w })
