@@ -153,6 +153,19 @@ local function removeBubble(plot)
 	end
 end
 
+-- 주문 말풍선 크기·배경 (1217 사용자: 작게, 별과 아래 글 사이 좁게, 배경 반투명)
+local BUBBLE_W = 150
+local BUBBLE_ALPHA = 0.3
+-- 막대가 있으면 별 아래 막대 → 글, 없으면 별 바로 아래 글. 말풍선 높이도 같이
+local function layout(b, hasBar)
+	if b.hasBar == hasBar then
+		return
+	end
+	b.hasBar = hasBar
+	b.tagL.Position = UDim2.fromOffset(0, hasBar and 62 or 44)
+	b.bb.Size = UDim2.fromOffset(BUBBLE_W, (hasBar and 80 or 62) + 10)
+end
+
 local function buildBubble(plot)
 	removeBubble(plot)
 	local guest = plot:FindFirstChild("OrderGuest")
@@ -162,7 +175,7 @@ local function buildBubble(plot)
 	local mine = plot == myPlot()
 	local bb = new("BillboardGui", {
 		Name = "OrderBubble",
-		Size = UDim2.fromOffset(190, 112),
+		Size = UDim2.fromOffset(BUBBLE_W, 92), -- 1217 사용자 "주문 창 크기 줄이기" (예전 190 × 112), 높이는 막대 유무로 layout이 맞춤
 		StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0),
 		MaxDistance = 80,
 		LightInfluence = 0,
@@ -171,15 +184,17 @@ local function buildBubble(plot)
 		Adornee = headOf(guest),
 		Parent = gui,
 	})
-	local btn = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = C.cream, Size = UDim2.new(1, 0, 1, -12), Parent = bb }, { UI.corner(14), UI.stroke(C.woodDark, 3) })
-	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(16, 16), Rotation = 45, BackgroundColor3 = C.cream, ZIndex = 0, Parent = bb }, { UI.stroke(C.woodDark, 3) })
+	-- 1217 사용자 "배경색 반투명하게": 크림 판을 반투명으로 (글씨·테두리는 그대로)
+	local btn = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, Size = UDim2.new(1, 0, 1, -10), Parent = bb }, { UI.corner(12), UI.stroke(C.woodDark, 2.5) })
+	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.stroke(C.woodDark, 2.5) })
 	local e = ShapeCatalog.get(plot:GetAttribute("OrderShape") or "")
 	local gr = e and ShapeCatalog.grade(e.grade)
 	local q = plot:GetAttribute("OrderMinQ") or "Normal"
-	local countL = UI.text({ Text = "", Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 26), TextSize = 19, TextColor3 = gr and gr.color or C.ink, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, Parent = btn })
-	UI.text({ Text = string.rep("★", STARS[q] or 1) .. string.rep("☆", 3 - math.min(3, STARS[q] or 1)) .. (plot:GetAttribute("OrderPack") and "  🎁" or ""), Position = UDim2.fromOffset(8, 30), Size = UDim2.new(1, -16, 0, 24), TextSize = 20, TextColor3 = C.gold, Outline = Color3.fromRGB(150, 100, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
-	local barBack, fill, label = UI.bar({ Position = UDim2.fromOffset(12, 60), Size = UDim2.new(1, -24, 0, 18), Color = C.green, TextSize = 13, Parent = btn })
-	UI.text({ Text = mine and "탭해서 팔기" or "주문 손님", Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 16), TextSize = 12, FontFace = UI.F.bold, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
+	local countL = UI.text({ Text = "", Position = UDim2.fromOffset(6, 3), Size = UDim2.new(1, -12, 0, 22), TextSize = 16, TextColor3 = gr and gr.color or C.ink, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, Parent = btn })
+	UI.text({ Text = string.rep("★", STARS[q] or 1) .. string.rep("☆", 3 - math.min(3, STARS[q] or 1)) .. (plot:GetAttribute("OrderPack") and "  🎁" or ""), Position = UDim2.fromOffset(6, 24), Size = UDim2.new(1, -12, 0, 20), TextSize = 17, TextColor3 = C.gold, Outline = Color3.fromRGB(150, 100, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
+	local barBack, fill, label = UI.bar({ Position = UDim2.fromOffset(10, 46), Size = UDim2.new(1, -20, 0, 14), Color = C.green, TextSize = 11, Parent = btn })
+	-- 1217 사용자 "별이랑 주문 손님 사이 공간 줄이기": 막대가 없으면 글씨를 별 바로 아래로 (layout)
+	local tagL = UI.text({ Text = mine and "탭해서 팔기" or "주문 손님", Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 14), TextSize = 11, FontFace = UI.F.bold, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
 	if mine then
 		btn.Activated:Connect(openPicker)
 	end
@@ -187,7 +202,8 @@ local function buildBubble(plot)
 	local total = type(untilT) == "number" and math.max(1, untilT - workspace:GetServerTimeNow()) or 1
 	-- 2026-12-04 (서버 feat/order-1204): 주문 손님은 시간 제한 없음 → OrderUntil = nil이면 시계 막대를 숨김
 	barBack.Visible = type(untilT) == "number"
-	bubbles[plot] = { bb = bb, fill = fill, label = label, countL = countL, total = total, name = e and e.name or "?" }
+	bubbles[plot] = { bb = bb, fill = fill, label = label, countL = countL, tagL = tagL, total = total, untilT = untilT, name = e and e.name or "?" }
+	layout(bubbles[plot], type(untilT) == "number")
 end
 
 local function syncCount(plot)
@@ -254,7 +270,13 @@ RunService.Heartbeat:Connect(function()
 		b.bb.Enabled = not hide
 		local untilT = plot:GetAttribute("OrderUntil")
 		b.fill.Parent.Visible = type(untilT) == "number" -- 시간 제한이 없으면(nil) 막대 숨김
+		layout(b, type(untilT) == "number")
 		if type(untilT) == "number" then
+			-- 1217: 시간 제한이 돌아옴 (G.OrderCustomer.wait). OrderUntil이 말풍선보다 늦게 오거나 바뀌면 막대 길이 기준을 다시 잡음
+			if b.untilT ~= untilT then
+				b.untilT = untilT
+				b.total = math.max(1, untilT - now)
+			end
 			local left = math.max(0, untilT - now)
 			local k = math.clamp(left / b.total, 0, 1)
 			b.fill.Size = UDim2.fromScale(k, 1)
