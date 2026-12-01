@@ -14,6 +14,12 @@ local UI = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):W
 -- 1218 사용자 "모든 팝업·버튼 배경 반투명, 주문 말풍선처럼": 판·버튼·안내판 바탕을 UiStyle.GLASS(0.3)만큼 비침.
 -- 막대 눈금·바늘·배지·붓기 판(setPad 등)은 그대로. 글씨는 label()이 외곽선을 붙여 읽히게 함
 local GLASS = UI.GLASS or 0.3
+-- 1219 사용자 "섬 마을" 스타일 (UI 세션 claude/ui-hud-1218 fde1528): 크림 판 + 옅은 테두리, 청록 안내판·제목 띠,
+-- 버튼은 같은 색 진한 테두리, 더 둥글게. UiStyle에 값이 없으면(예전 브랜치) 시안 색으로
+local TEAL = UI.C.teal or Color3.fromRGB(63, 184, 164)
+local TEAL_D = UI.C.tealDark or Color3.fromRGB(42, 150, 132)
+local LINE = UI.C.softLine or Color3.fromRGB(227, 214, 176)
+local CREAM2 = UI.C.cream2 or Color3.fromRGB(243, 234, 208)
 
 local Ui = {}
 Ui.__index = Ui
@@ -50,7 +56,7 @@ local function label(props)
 	props.BackgroundTransparency = props.BackgroundTransparency or 1
 	props.FontFace = (props.Font == FONT_REG) and UI.F.bold or UI.F.heavy
 	props.Font = nil
-	props.TextColor3 = props.TextColor3 or INK
+	props.TextColor3 = props.TextColor3 or SUB_INK -- 섬 마을: 글씨 = 따뜻한 갈색 (UiStyle ink)
 	props.TextScaled = false
 	local t = new("TextLabel", props)
 	-- 1218 반투명 판 위 글씨: 따로 외곽선을 안 붙인 글씨에 얇은 외곽선 (진한 글씨 = 크림, 밝은 글씨 = 진한 나무)
@@ -76,7 +82,7 @@ end
 
 -- 크림 판 테두리 (나무색)
 local function edge(th)
-	return new("UIStroke", { Color = UI.C.woodDark, Thickness = th or 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	return new("UIStroke", { Color = LINE, Thickness = th or 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 end
 
 -- 글자 테두리 (진한 바탕 위 흰 글자, 밝은 바탕 위 진한 글자를 또렷하게)
@@ -91,17 +97,17 @@ local function candy(b, color)
 	b.BackgroundColor3 = color
 	b.BackgroundTransparency = GLASS
 	b.TextColor3 = Color3.new(1, 1, 1)
-	edge(3).Parent = b
+	new("UIStroke", { Color = UI.darker(color, 0.7), Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b }) -- 같은 색 진한 테두리
 	outline(UI.darker(color, 0.45), 2).Parent = b
 	UI.gloss(0.2).Parent = b
 end
 local function plain(b)
 	b.FontFace = UI.F.heavy
-	b.BackgroundColor3 = UI.C.cream
+	b.BackgroundColor3 = TEAL -- 섬 마을 시안: 보조 버튼 = 청록
 	b.BackgroundTransparency = GLASS
-	b.TextColor3 = UI.C.ink
-	outline(UI.C.cream, 1.6).Parent = b
-	edge(3).Parent = b
+	b.TextColor3 = Color3.new(1, 1, 1)
+	outline(TEAL_D, 2).Parent = b
+	new("UIStroke", { Color = TEAL_D, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
 	UI.gloss(0.12).Parent = b
 end
 
@@ -322,17 +328,17 @@ function Ui:_buildBottom()
 		Position = UDim2.new(0.5, 0, 1, -104), -- 2026-11-20: 위로 올림 (아래 끝은 손가락·홈 바에 가려짐)
 		Size = UDim2.fromOffset(0, 58),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = UI.C.wood,
+		BackgroundColor3 = TEAL,
 		BackgroundTransparency = GLASS,
 		Parent = self.root,
 	}, {
 		corner(29),
-		edge(3.5),
+		new("UIStroke", { Color = TEAL_D, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
 		UI.gloss(0.25),
 		new("UIPadding", { PaddingLeft = UDim.new(0, 30), PaddingRight = UDim.new(0, 30) }),
 	})
-	self.main = label({ Text = "", TextSize = 26, TextColor3 = UI.C.cream, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Parent = pill })
-	outline(UI.C.woodDark, 2.2).Parent = self.main
+	self.main = label({ Text = "", TextSize = 26, TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Parent = pill })
+	outline(TEAL_D, 2.2).Parent = self.main
 	self.pill = pill
 	self.sub = label({
 		Name = "Sub",
@@ -571,7 +577,7 @@ function Ui:_buildHeight()
 		new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(40, 150, 60) }),
 	})
 	label({ Text = "적당", TextSize = 11, TextColor3 = Color3.fromRGB(20, 110, 40), Position = UDim2.new(1, 2, 0.5, -7), Size = UDim2.fromOffset(28, 14), TextXAlignment = Enum.TextXAlignment.Left, Parent = self.heightBand })
-	self.heightGuide = label({ Text = "", TextSize = 15, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.1, BackgroundColor3 = INK, Position = UDim2.new(1, 8, 0.5, -16), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 4, Parent = track })
+	self.heightGuide = label({ Text = "", TextSize = 15, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.1, BackgroundColor3 = TEAL_D, Position = UDim2.new(1, 8, 0.5, -16), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 4, Parent = track })
 	corner(12).Parent = self.heightGuide
 	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), Parent = self.heightGuide })
 	self.heightKnob = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = track }, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
@@ -611,7 +617,7 @@ function Ui:_buildHeight()
 		TextSize = 20,
 		TextColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = GLASS,
-		BackgroundColor3 = INK,
+		BackgroundColor3 = TEAL_D,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromOffset(0, 40),
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -629,7 +635,7 @@ function Ui:_buildHeight()
 		TextSize = 16,
 		TextColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = GLASS,
-		BackgroundColor3 = INK,
+		BackgroundColor3 = TEAL_D,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromOffset(0, 34),
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -642,7 +648,7 @@ function Ui:_buildHeight()
 	self.worldTip = wt
 	-- 도구를 가리키는 통통 튀는 화살표 (2026-11-20 "누름판 선택하라고 할 때 화살표로 가리키기")
 	local arrow = new("Frame", { Name = "PointArrow", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(120, 96), BackgroundTransparency = 1, Visible = false, ZIndex = 9, Parent = self.root })
-	self.arrowTag = label({ Text = "", TextSize = 16, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = GLASS, BackgroundColor3 = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 9, Parent = arrow })
+	self.arrowTag = label({ Text = "", TextSize = 16, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = GLASS, BackgroundColor3 = TEAL_D, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 9, Parent = arrow })
 	corner(16).Parent = self.arrowTag
 	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = self.arrowTag })
 	label({ Text = "▼", TextSize = 52, TextColor3 = Color3.fromRGB(255, 120, 160), TextStrokeColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(60, 56), ZIndex = 9, Parent = arrow })
@@ -942,10 +948,10 @@ function Ui:setHeight(visible, h01, danger, active, band, anchor)
 		local g = self.heightGuide
 		if h01 < band[1] then
 			g.Text = danger and "▲ 위로 끌어 국자를 들어요!" or "▲ 조금 더 들어요"
-			g.BackgroundColor3 = danger and RED or INK
+			g.BackgroundColor3 = danger and RED or TEAL_D
 		elseif h01 > band[2] then
 			g.Text = "▼ 너무 높아요 · 조금 내려요"
-			g.BackgroundColor3 = INK
+			g.BackgroundColor3 = TEAL_D
 		else
 			g.Text = "좋아요! 이 높이"
 			g.BackgroundColor3 = Color3.fromRGB(40, 150, 60)
@@ -964,6 +970,14 @@ function Ui:setHeight(visible, h01, danger, active, band, anchor)
 	self.heightStroke.Color = danger and RED or INK
 end
 
+-- 섬 마을 창 머리: 위쪽 청록 띠 (위 모서리만 둥글게: 둥근 띠 + 아래 반쪽 네모)
+function Ui:_head(pop)
+	local h = 52
+	local head = new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = TEAL, BackgroundTransparency = GLASS, BorderSizePixel = 0, ZIndex = 10, Parent = pop }, { corner(28) })
+	new("Frame", { Name = "Fill", Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = TEAL, BackgroundTransparency = GLASS, BorderSizePixel = 0, ZIndex = 10, Parent = head })
+	return head
+end
+
 function Ui:_buildResult()
 	local pop = new("Frame", {
 		Name = "Result",
@@ -975,8 +989,10 @@ function Ui:_buildResult()
 		Visible = false,
 		ZIndex = 10,
 		Parent = self.root,
-	}, { corner(22), edge(4) })
-	self.resTitle = label({ Text = "달고나 완성!", TextSize = 30, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 36), ZIndex = 11, Parent = pop })
+	}, { corner(28), edge(3) })
+	self:_head(pop)
+	self.resTitle = label({ Text = "달고나 완성!", TextSize = 30, TextColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 36), ZIndex = 11, Parent = pop })
+	outline(TEAL_D, 2.4).Parent = self.resTitle
 	self.resGrade = label({
 		Text = "",
 		TextSize = 22,
@@ -1063,7 +1079,7 @@ function Ui:_buildResult()
 		TextSize = 18,
 		TextColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = GLASS,
-		BackgroundColor3 = INK,
+		BackgroundColor3 = TEAL_D,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 74),
 		Size = UDim2.fromOffset(0, 36),
@@ -1094,13 +1110,13 @@ function Ui:setStep(i)
 		local step = self.steps[j]
 		if j < i then
 			chip.Text = "✓" .. step.label
-			chip.BackgroundColor3 = UI.C.tan
+			chip.BackgroundColor3 = CREAM2
 			chip.TextColor3 = UI.C.good
 		elseif j == i then
 			-- 지금 단계 = 노란 사탕
 			chip.Text = step.label
-			chip.BackgroundColor3 = UI.C.yellow
-			chip.TextColor3 = UI.C.woodDark
+			chip.BackgroundColor3 = TEAL -- 지금 단계 = 청록 (섬 마을)
+			chip.TextColor3 = Color3.new(1, 1, 1)
 		else
 			chip.Text = step.label
 			chip.BackgroundColor3 = PAPER
@@ -1537,9 +1553,11 @@ function Ui:ask(title, sub, first, second)
 			Visible = false,
 			ZIndex = 10,
 			Parent = self.root,
-		}, { corner(22), edge(4) })
-		self.askTitle = label({ Text = "", TextSize = 24, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 30), ZIndex = 11, Parent = pop })
-		self.askSub = label({ Text = "", TextSize = 16, Font = FONT_REG, TextColor3 = Color3.fromRGB(110, 100, 90), Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, ZIndex = 11, Parent = pop })
+		}, { corner(28), edge(3) })
+		self:_head(pop)
+		self.askTitle = label({ Text = "", TextSize = 24, TextColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(0, 11), Size = UDim2.new(1, 0, 0, 30), ZIndex = 11, Parent = pop })
+		outline(TEAL_D, 2.2).Parent = self.askTitle
+		self.askSub = label({ Text = "", TextSize = 16, Font = FONT_REG, TextColor3 = Color3.fromRGB(110, 100, 90), Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, ZIndex = 11, Parent = pop })
 		local row = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.new(1, -36, 0, self.btn), ZIndex = 11, Parent = pop }, {
 			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})

@@ -161,8 +161,14 @@ function Latte.play(opts)
 		scaler.Scale = math.clamp(math.min(vp.X / 400, vp.Y / 520), 0.55, 1.3)
 	end
 	fit()
-	local title = UI.text({ Outline = UI.C.cream, Text = "달고나 라테", TextSize = 26, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 32), Parent = card })
-	local sub = UI.text({ Outline = UI.C.cream, Text = "꾹 누르면 우유가 나와요 · 초록 선에서 손을 떼요", TextSize = 16, TextColor3 = UI.C.soft or Color3.fromRGB(120, 100, 80), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 42), Size = UDim2.new(1, -28, 0, 40), Parent = card })
+	-- 1219 "섬 마을": 위쪽 청록 제목 띠 (위 모서리만 둥글게), 제목은 흰 글씨
+	do
+		local teal = UI.C.teal or Color3.fromRGB(63, 184, 164)
+		local band = UI.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = teal, BackgroundTransparency = UI.GLASS or 0.3, BorderSizePixel = 0, Parent = card }, { UI.corner(16) })
+		UI.new("Frame", { Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = teal, BackgroundTransparency = UI.GLASS or 0.3, BorderSizePixel = 0, Parent = band })
+	end
+	local title = UI.text({ Outline = UI.C.tealDark or Color3.fromRGB(42, 150, 132), TextColor3 = UI.C.white, ZIndex = 2, Text = "달고나 라테", TextSize = 26, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 32), Parent = card })
+	local sub = UI.text({ Outline = UI.C.cream, Text = "꾹 누르면 우유가 나와요 · 초록 선에서 손을 떼요", TextSize = 16, TextColor3 = UI.C.soft or Color3.fromRGB(120, 100, 80), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -28, 0, 38), Parent = card })
 	local vpf = UI.new("ViewportFrame", { Position = UDim2.fromOffset(20, 86), Size = UDim2.new(1, -40, 0, 300), BackgroundColor3 = Color3.fromRGB(250, 236, 214), Ambient = Color3.fromRGB(190, 180, 170), LightColor = Color3.fromRGB(255, 248, 236), LightDirection = Vector3.new(-0.4, -1, -0.6), Parent = card }, { UI.corner(14) })
 	local world = Instance.new("WorldModel")
 	world.Parent = vpf
