@@ -327,7 +327,42 @@ local function shopsNear(root)
 	end
 	return false
 end
+-- 1218 사용자 "이장님 마을 방송": 서버의 모든 사람에게 C.restockBroadcast.lines를 한 줄씩 gap초 간격으로.
+-- 만들기 화면 중(플레이어 속성 Making)이면 끝날 때까지 기다렸다가 (최대 waitMax초, 넘으면 이번 방송은 건너뜀)
+local broadcasting = {} -- [player] = true (같은 사람에게 겹쳐 틀지 않음)
+local function broadcastTo(player, B)
+	if broadcasting[player] then
+		return
+	end
+	broadcasting[player] = true
+	task.spawn(function()
+		local t0 = os.clock()
+		while player.Parent and player:GetAttribute("Making") and os.clock() - t0 < (B.waitMax or 300) do
+			task.wait(1)
+		end
+		if player.Parent and not player:GetAttribute("Making") then
+			for i, line in ipairs(B.lines) do
+				if not player.Parent then
+					break
+				end
+				if i > 1 then
+					task.wait(B.gap or 2.5)
+				end
+				notify(player, line)
+			end
+		end
+		broadcasting[player] = nil
+	end)
+end
+
 local function announceRestock(kinds)
+	local B = C.restockBroadcast
+	if B and B.lines and #B.lines > 0 then
+		for _, player in ipairs(Players:GetPlayers()) do
+			broadcastTo(player, B)
+		end
+		return
+	end
 	local names = {}
 	if kinds.sugar or kinds.soda then
 		table.insert(names, "설탕·소다")
@@ -355,6 +390,7 @@ function ShelfShop.init(dataService, economyService)
 	Players.PlayerRemoving:Connect(function(player)
 		busy[player] = nil
 		lastNotified[player] = nil
+		broadcasting[player] = nil
 	end)
 	task.spawn(function()
 		while true do

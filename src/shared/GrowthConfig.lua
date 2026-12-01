@@ -477,6 +477,17 @@ G.ShelfShop = {
 	-- 재입고 알림 (1217): 실제로 채운 게 있을 때, 선반 물건에서 이 거리(스터드) 안에 있는 사람에게만. 같은 사람에게 이 초 안엔 다시 안 보냄
 	restockNotifyRange = 90,
 	restockNotifyCooldown = 240,
+	-- 1218 사용자 "이장님 마을 방송": 재입고 때 서버의 모든 사람에게 이 줄들을 gap초 간격으로 (있으면 위 거리·쿨다운 알림 대신).
+	-- 만들기 화면 중인 사람은 끝난 뒤 (최대 waitMax초 기다림)
+	restockBroadcast = {
+		gap = 2.5,
+		waitMax = 300,
+		lines = {
+			"아, 아! 마이크 테스트, 하나 둘, 하나 둘.",
+			"우리 동네 슈퍼에 물건이 방금 막 트럭으로 가득 실려 들어왔다고 합니다!",
+			"이상, 이장이었습니다!",
+		},
+	},
 	clickDistance = 12, -- 선반 물건을 누를 수 있는 거리 (가게 안에서)
 	levelAhead = 2,
 	cutterPrice = { Uncommon = 7500, Rare = 20000, Epic = 50000, Legendary = 125000, Mythic = 300000 },
