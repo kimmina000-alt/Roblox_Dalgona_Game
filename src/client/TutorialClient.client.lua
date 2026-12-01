@@ -272,7 +272,8 @@ end
 
 local function shopButton()
 	local hud = playerGui:FindFirstChild("ShopHud")
-	return hud and hud:FindFirstChild("ShopButton", true) or nil
+	-- 1218: 오른쪽 [슈퍼 가기] 버튼이 없어져서 돈 옆 [+] (누르면 슈퍼 길 안내)
+	return hud and (hud:FindFirstChild("ShopButton", true) or hud:FindFirstChild("Plus", true)) or nil
 end
 
 ---------------------------------------------------------------- 단계 보여 주기

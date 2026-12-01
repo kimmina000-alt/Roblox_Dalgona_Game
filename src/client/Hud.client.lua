@@ -20,38 +20,46 @@ local gui = UI.screen("ShopHud", 5, playerGui)
 local root = UI.root(gui) -- HUD 조각은 Root 안, 상점 창은 gui 바로 아래 (튜토리얼이 ShopHud.Shop을 찾음)
 local fit = UI.fitter(root)
 
+local ROW_H = 40 -- 위 한 줄 높이 (1218)
+local BAG_X, BAG_W = 548, 44 -- 가방 버튼 자리
+
 ---------------------------------------------------------------- 왼쪽 위: 레벨 동그라미 + 가게 이름판(EXP) + 재료 줄
 local panel = new("Frame", {
 	Name = "Status",
 	Position = UDim2.fromOffset(8, 6),
-	Size = UDim2.fromOffset(350, 210),
+	Size = UDim2.fromOffset(600, 210),
 	BackgroundTransparency = 1,
 	Parent = root,
 })
 fit(panel)
 local plank = new("Frame", {
 	Name = "Plank",
-	Position = UDim2.fromOffset(44, 8),
-	Size = UDim2.fromOffset(250, 58),
+	-- 1218 사용자 "상단에 나란히 크기 맞춰서 정렬": 레벨·가게 이름판·돈·보관함·가방을 한 줄, 높이 40으로
+	Position = UDim2.fromOffset(28, 5),
+	Size = UDim2.fromOffset(210, ROW_H),
 	BackgroundColor3 = C.wood,
 	Parent = panel,
 }, { UI.corner(14), UI.stroke(C.woodDark, 3), UI.gloss(0.22) })
-local plotText = label({ Name = "Plot", Text = "달고나 가게", Position = UDim2.fromOffset(36, 4), Size = UDim2.new(1, -44, 0, 26), TextSize = 19, TextColor3 = C.cream, Outline = C.woodDark, ZIndex = 2, Parent = plank })
-local _, expFill, expText = UI.bar({ Name = "ExpBar", Position = UDim2.fromOffset(36, 33), Size = UDim2.new(1, -46, 0, 16), Color = C.yellow, ZIndex = 2, Parent = plank })
+local plotText = label({ Name = "Plot", Text = "달고나 가게", Position = UDim2.fromOffset(30, 1), Size = UDim2.new(1, -38, 0, 20), TextSize = 15, TextColor3 = C.cream, Outline = C.woodDark, ZIndex = 2, Parent = plank })
+local _, expFill, expText = UI.bar({ Name = "ExpBar", Position = UDim2.fromOffset(30, 22), Size = UDim2.new(1, -40, 0, 13), Color = C.yellow, TextSize = 10, ZIndex = 2, Parent = plank })
 local lvCircle = new("Frame", {
 	Name = "LevelBadge",
-	Size = UDim2.fromOffset(74, 74),
+	Size = UDim2.fromOffset(50, 50),
 	BackgroundColor3 = C.woodLight,
 	ZIndex = 3,
 	Parent = panel,
 }, { UI.corner("round"), UI.stroke(C.woodDark, 3.5), UI.gloss(0.3) })
-label({ Text = "LV", FontFace = UI.F.round, TextSize = 15, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 16), ZIndex = 4, Parent = lvCircle })
-local levelText = label({ Name = "Level", Text = "1", FontFace = UI.F.round, TextSize = 32, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 38), ZIndex = 4, Parent = lvCircle })
+label({ Text = "LV", FontFace = UI.F.round, TextSize = 11, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 12), ZIndex = 4, Parent = lvCircle })
+local levelText = label({ Name = "Level", Text = "1", FontFace = UI.F.round, TextSize = 24, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 15), Size = UDim2.new(1, 0, 0, 28), ZIndex = 4, Parent = lvCircle })
 
 -- 재료 줄 (0개면 빨갛게)
 local ingBar = new("Frame", {
 	Name = "Ingredients",
-	Position = UDim2.fromOffset(10, 142), -- 코인·보관함 알약 아래 (2026-11-24 사용자 요청), 2026-11-25: 왼쪽 선 = 코인 동그라미 왼쪽(10), 살짝 아래로
+	-- 1218 사용자 "가방 버튼 클릭 시 소지 중인 물품 개수": 평소엔 숨기고 가방 버튼 아래로 펼침 (오른쪽 끝 = 가방 오른쪽 끝)
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.fromOffset(BAG_X + BAG_W, ROW_H + 14),
+	Visible = false,
+	ZIndex = 5,
 	Size = UDim2.fromOffset(0, 0),
 	AutomaticSize = Enum.AutomaticSize.XY,
 	BackgroundColor3 = C.pill,
@@ -98,19 +106,19 @@ for _, m in pairs(G.Desserts and G.Desserts.menu or {}) do
 		dessertLevel[id] = math.min(dessertLevel[id] or math.huge, m.level or 1)
 	end
 end
-local saveWarn = label({ Name = "SaveWarn", Position = UDim2.fromOffset(10, 212), Size = UDim2.fromOffset(300, 20), TextSize = 14, TextColor3 = C.white, Outline = C.bad, Text = "⚠ 저장 안 됨 (DataStore 꺼짐)", Visible = false, Parent = panel })
+local saveWarn = label({ Name = "SaveWarn", Position = UDim2.fromOffset(28, ROW_H + 14), Size = UDim2.fromOffset(210, 20), TextSize = 14, TextColor3 = C.white, Outline = C.bad, Text = "⚠ 저장 안 됨 (DataStore 꺼짐)", Visible = false, Parent = panel })
 
 ---------------------------------------------------------------- 레벨 아래: 코인 · 달고나 보관함 알약 (2026-11-24 사용자 요청: 레벨 밑으로, 가운데 화면을 비움)
 local top = new("Frame", {
 	Name = "TopBar",
-	Position = UDim2.fromOffset(24, 84),
-	Size = UDim2.fromOffset(270, 44),
+	Position = UDim2.fromOffset(252, 5),
+	Size = UDim2.fromOffset(280, ROW_H),
 	BackgroundTransparency = 1,
 	Parent = panel,
 }, { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 18), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }) })
 -- 2026-11-24 사용자: 코인·보관함 줄 오른쪽 끝을 가게 이름판 오른쪽 끝(294)에 맞추고 작게
 -- D78 (1214 사용자 "숫자 뒤 '원'만"): 동전 그림 없이 "1,000원". 값이 × 25라 자리가 길어져서 칸을 넓히고 글씨는 넘치면 줄임
-local coinPill, coinText, coinHolder = UI.pill({ Name = "Coins", LayoutOrder = 1, Size = UDim2.fromOffset(142, 34), IconColor = C.gold, TextSize = 19, Parent = top })
+local coinPill, coinText, coinHolder = UI.pill({ Name = "Coins", LayoutOrder = 1, Size = UDim2.fromOffset(150, ROW_H), IconColor = C.gold, TextSize = 19, Parent = top })
 coinHolder.Visible = false
 coinText.Size = UDim2.new(1, -46, 1, -6)
 coinText.Position = UDim2.fromOffset(10, 3)
@@ -119,12 +127,19 @@ coinText.TextXAlignment = Enum.TextXAlignment.Center
 new("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 11, Parent = coinText })
 coinText.Text = UI.won(0)
 -- + 누르면 재료 상점
-local plusBtn = UI.button({ Name = "Plus", Text = "+", Color = C.yellow, Radius = 10, TextSize = 20, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -2, 0.5, 0), Size = UDim2.fromOffset(28, 30), ZIndex = 3, Parent = coinPill })
+local plusBtn = UI.button({ Name = "Plus", Text = "+", Color = C.yellow, Radius = 10, TextSize = 20, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(30, 32), ZIndex = 3, Parent = coinPill })
 plusBtn.Face.Label.FontFace = UI.F.round
-local stockPill, stockText, stockHolder = UI.pill({ Name = "Stock", LayoutOrder = 2, Icon = "🍪", Size = UDim2.fromOffset(110, 34), IconColor = C.tan, TextSize = 18, Parent = top })
+local stockPill, stockText, stockHolder = UI.pill({ Name = "Stock", LayoutOrder = 2, Icon = "🍪", Size = UDim2.fromOffset(110, ROW_H), IconColor = C.tan, TextSize = 18, Parent = top })
 stockHolder.Size = UDim2.fromOffset(40, 40)
 stockText.Position = UDim2.fromOffset(24, 0)
 stockText.Size = UDim2.new(1, -28, 1, 0)
+
+-- 가방 버튼 (1218 사용자: 줄 끝 빨간 동그라미 자리): 누르면 재료 개수 칸을 펼치고 접음. 0개인 재료가 있으면 빨간 !
+local bagBtn = UI.button({ Name = "Bag", Text = "🎒", Color = C.woodLight, Round = true, TextSize = 24, Position = UDim2.fromOffset(BAG_X, 3), Size = UDim2.fromOffset(BAG_W, BAG_W + 2), ZIndex = 3, Parent = panel })
+local bagBadge = UI.badge(bagBtn, 4)
+bagBtn.Activated:Connect(function()
+	ingBar.Visible = not ingBar.Visible
+end)
 
 ---------------------------------------------------------------- 오른쪽 위: 네모 메뉴 버튼 (상점, 성장은 GrowthUi가 여기 넣음)
 local menu = new("Frame", {
@@ -150,7 +165,7 @@ local PHONE_LEVEL = MK.phoneLevel or 10
 local PHONE_FEE = MK.phoneMult and (MK.phoneMult - 1) or MK.phoneFee or 0.1
 -- 서버 (판매 세션 feat/shop-features-1125 MarketService): 장보기 = BuyIngredient(id, 묶음) (슈퍼 계산대 14칸 안, 결과 bag = true면 봉지에),
 -- 전화 = Remotes.MarketPhone:InvokeServer(id, 묶음) → { ok, reason, amount, cost, at }
-local shopBtn = menuButton("ShopButton", "🏪", "슈퍼 가기", C.green, 1)
+-- 1218 사용자 "오른쪽에 슈퍼 가기 버튼 삭제": 슈퍼 길 안내는 돈 옆 [+]로 (전화가 있으면 전화 주문)
 local phoneBtn, phoneSlot = menuButton("PhoneButton", "📞", "전화 주문", C.cyan, 8)
 phoneSlot.Visible = false
 
@@ -336,10 +351,6 @@ local function guide(on)
 		ev:Fire(on)
 	end
 end
-shopBtn.Activated:Connect(function()
-	shop.Visible = false
-	guide(nil)
-end)
 phoneBtn.Activated:Connect(function()
 	if shop.Visible and shopMode == "phone" then
 		shop.Visible = false
@@ -471,7 +482,15 @@ local function apply(s)
 		haveText[ing.id].TextColor3 = full and C.bad or (n > 0 and C.soft or C.bad)
 	end
 	stockText.Text = string.format("%d/%d", s.stock or 0, s.stockMax or G.StockMax)
-	saveWarn.Position = UDim2.fromOffset(10, 142 + math.ceil(shownIng / 4) * 30 + 12) -- 재료 줄 바로 아래
+	-- 가방 !: 보이는 재료 중 0개가 있으면
+	local empty = false
+	for _, ing in ipairs(G.Ingredients) do
+		local cell = ingText[ing.id].Parent
+		if cell.Visible and (s.ingredients and s.ingredients[ing.id] or 0) <= 0 then
+			empty = true
+		end
+	end
+	bagBadge.Visible = empty
 	plotText.Text = s.plot and string.format("%d번 달고나 가게", s.plot) or "달고나 가게"
 	saveWarn.Visible = s.saving == false
 	phoneSlot.Visible = (s.level or 0) >= PHONE_LEVEL
