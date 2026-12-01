@@ -542,7 +542,19 @@ end
 local function applyStallColor(m, id)
 	local def = stallColorDef(id)
 	for _, p in ipairs(m:GetDescendants()) do
-		if p:IsA("BasePart") and p:GetAttribute("Tintable") then
+		-- 3D 세션 방식 (claude/market-props-1216): 부품 안 SurfaceAppearance "Tint"의 Color에 곱해서 칠함 (MeshPart.Color는 그림 때문에 안 먹음)
+		local sa = p:IsA("BasePart") and p:GetAttribute("Tintable") and (p:FindFirstChild("Tint") or p:FindFirstChildWhichIsA("SurfaceAppearance"))
+		if sa and sa:IsA("SurfaceAppearance") then
+			if sa:GetAttribute("OrigColor") == nil then
+				local ok, c0 = pcall(function()
+					return sa.Color
+				end)
+				sa:SetAttribute("OrigColor", ok and c0 or Color3.new(1, 1, 1))
+			end
+			pcall(function()
+				sa.Color = def.color or sa:GetAttribute("OrigColor")
+			end)
+		elseif p:IsA("BasePart") and p:GetAttribute("Tintable") then
 			if p:GetAttribute("OrigColor") == nil then
 				p:SetAttribute("OrigColor", p.Color)
 			end
