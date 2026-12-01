@@ -187,7 +187,7 @@ local function buildBubble(plot)
 	local total = type(untilT) == "number" and math.max(1, untilT - workspace:GetServerTimeNow()) or 1
 	-- 2026-12-04 (서버 feat/order-1204): 주문 손님은 시간 제한 없음 → OrderUntil = nil이면 시계 막대를 숨김
 	barBack.Visible = type(untilT) == "number"
-	bubbles[plot] = { bb = bb, fill = fill, label = label, countL = countL, total = total, name = e and e.name or "?" }
+	bubbles[plot] = { bb = bb, fill = fill, label = label, countL = countL, total = total, untilT = untilT, name = e and e.name or "?" }
 end
 
 local function syncCount(plot)
@@ -255,6 +255,11 @@ RunService.Heartbeat:Connect(function()
 		local untilT = plot:GetAttribute("OrderUntil")
 		b.fill.Parent.Visible = type(untilT) == "number" -- 시간 제한이 없으면(nil) 막대 숨김
 		if type(untilT) == "number" then
+			-- 1217: 시간 제한이 돌아옴 (G.OrderCustomer.wait). OrderUntil이 말풍선보다 늦게 오거나 바뀌면 막대 길이 기준을 다시 잡음
+			if b.untilT ~= untilT then
+				b.untilT = untilT
+				b.total = math.max(1, untilT - now)
+			end
 			local left = math.max(0, untilT - now)
 			local k = math.clamp(left / b.total, 0, 1)
 			b.fill.Size = UDim2.fromScale(k, 1)
