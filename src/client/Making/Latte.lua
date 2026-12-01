@@ -152,6 +152,7 @@ function Latte.play(opts)
 	local dim = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui })
 	local card = UI.card and UI.card({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 470), Parent = dim })
 		or UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 470), BackgroundColor3 = C.bg, Parent = dim }, { UI.corner(18) })
+	card.BackgroundTransparency = UI.GLASS or 0.3 -- 1218 반투명 (DessertUi와 같게)
 	UI.new("UISizeConstraint", { MaxSize = Vector2.new(360, 470), Parent = card })
 	local scaler = UI.new("UIScale", { Scale = 1, Parent = card })
 	local function fit()
@@ -160,8 +161,8 @@ function Latte.play(opts)
 		scaler.Scale = math.clamp(math.min(vp.X / 400, vp.Y / 520), 0.55, 1.3)
 	end
 	fit()
-	local title = UI.text({ Text = "달고나 라테", TextSize = 26, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 32), Parent = card })
-	local sub = UI.text({ Text = "꾹 누르면 우유가 나와요 · 초록 선에서 손을 떼요", TextSize = 16, TextColor3 = UI.C.soft or Color3.fromRGB(120, 100, 80), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 42), Size = UDim2.new(1, -28, 0, 40), Parent = card })
+	local title = UI.text({ Outline = UI.C.cream, Text = "달고나 라테", TextSize = 26, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 32), Parent = card })
+	local sub = UI.text({ Outline = UI.C.cream, Text = "꾹 누르면 우유가 나와요 · 초록 선에서 손을 떼요", TextSize = 16, TextColor3 = UI.C.soft or Color3.fromRGB(120, 100, 80), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 42), Size = UDim2.new(1, -28, 0, 40), Parent = card })
 	local vpf = UI.new("ViewportFrame", { Position = UDim2.fromOffset(20, 86), Size = UDim2.new(1, -40, 0, 300), BackgroundColor3 = Color3.fromRGB(250, 236, 214), Ambient = Color3.fromRGB(190, 180, 170), LightColor = Color3.fromRGB(255, 248, 236), LightDirection = Vector3.new(-0.4, -1, -0.6), Parent = card }, { UI.corner(14) })
 	local world = Instance.new("WorldModel")
 	world.Parent = vpf
@@ -171,8 +172,8 @@ function Latte.play(opts)
 	cam.Parent = vpf
 	vpf.CurrentCamera = cam
 	local hold = UI.new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = vpf })
-	local meter = UI.text({ Text = "", TextSize = 20, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 1, -76), Size = UDim2.new(1, 0, 0, 30), Parent = card })
-	local result = UI.text({ Text = "", TextSize = 22, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Position = UDim2.new(0, 10, 1, -46), Size = UDim2.new(1, -20, 0, 40), Parent = card })
+	local meter = UI.text({ Outline = UI.C.cream, Text = "", TextSize = 20, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 1, -76), Size = UDim2.new(1, 0, 0, 30), Parent = card })
+	local result = UI.text({ Outline = UI.C.cream, Text = "", TextSize = 22, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Position = UDim2.new(0, 10, 1, -46), Size = UDim2.new(1, -20, 0, 40), Parent = card })
 
 	-- 3D: 컵 · 층 · 목표선 · 주전자
 	local glass = cloneAsset("Latte_Glass", world, CFrame.new())
