@@ -20,7 +20,7 @@ local A = {}
 
 local P = GrowthConfig.Plots
 local PER_ROW = math.ceil(P.count / 2) -- 한 줄 가게 수 (3)
-local ROAD_W = 40 -- 두 줄 가게 앞선 사이 (2026-11-29 사용자 "길 더 넓게": 32 → 40, GrowthConfig.Plots.rowZNorth -4 → 4와 같이)
+local ROAD_W = 48 -- 두 줄 가게 앞선 사이 (2026-11-29 사용자 "길 더 넓게": 32 → 40, 2026-12-01 묶음 1216 → 48. GrowthConfig.Plots.rowZNorth와 같이)
 local S_FRONT = P.rowZ + P.size.Z / 2 -- 남쪽 줄 가게 앞선 (-54)
 local N_FRONT = S_FRONT + ROAD_W -- 북쪽 줄 가게 앞선 (-14)
 local ROAD_Z0, ROAD_Z1 = S_FRONT, N_FRONT

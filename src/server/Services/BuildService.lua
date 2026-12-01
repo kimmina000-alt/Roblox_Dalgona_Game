@@ -626,8 +626,9 @@ local function syncStall(i, d)
 	local m = src:Clone()
 	m.Name = "StallDecor"
 	local base = CFrame.new(spot.Position - Vector3.new(0, spot.Size.Y / 2, 0)) * plot.cframe.Rotation
-	-- 파라솔 기둥은 작업대 뒤(가게 쪽, 부지 로컬 +Z), 천막은 작업대를 덮게 가운데
-	m:PivotTo(base * (def.key == "parasol" and CFrame.new(0, 0, 3.2) or CFrame.new(0, 0, 1)))
+	-- 자리 = G.FurnitureShop.stall[].offset (파라솔 기둥은 진열 테이블 뒤 빈 곳, 천막은 작업대 가운데)
+	local off = typeof(def.offset) == "Vector3" and def.offset or Vector3.zero
+	m:PivotTo(base * CFrame.new(off))
 	for _, p in ipairs(m:GetDescendants()) do
 		if p:IsA("BasePart") then
 			p.Anchored = true
