@@ -1897,7 +1897,10 @@ function SalesService.orderSeat(index)
 	if st then
 		return st, true
 	end
-	-- 1218: 산 의자가 없으면 기본 스툴(OrderStool, syncDefaultStool)에 앉음
+	-- 1218: 산 의자가 없으면 기본 스툴(OrderStool, syncDefaultStool)에 앉음. 진열 갱신(refreshShelf)보다 주문 손님이 먼저 오면
+	-- 스툴이 아직 없어 서 있다가 나중에 생긴 스툴과 겹쳤음 (1218 시험) → 여기서도 먼저 맞춤
+	local od = shop.owner and Data.get(shop.owner)
+	syncDefaultStool(plot, od ~= nil and G.shopOpen(od))
 	local ds = plot.model:FindFirstChild("OrderStool")
 	if ds and ds:IsA("Model") then
 		local bcf, size = ds:GetBoundingBox()
