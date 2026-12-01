@@ -77,6 +77,10 @@ local shopBtn = UI.button({ Name = "ShopButton", Text = "🛒 가구 상점", Co
 -- 테이블보 바꾸기 (묶음 1203): 테이블보 진열 테이블(table3…)을 고르면 보임
 local clothBtn = UI.button({ Name = "ClothButton", Text = "🎨 테이블보 바꾸기", Color = C.pink, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -90), Size = UDim2.fromOffset(220, 52), TextSize = 19, Visible = false, Parent = root })
 fit(clothBtn)
+-- 파라솔·천막 색 (묶음 1216): 노점에 파라솔·천막이 있으면 꾸미기 아래에 늘 보임 (모델을 눌러도 열림)
+local stallColorBtn = UI.button({ Name = "StallColorButton", Text = "🎨 파라솔 색", Color = C.pink, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -90), Size = UDim2.fromOffset(220, 52), TextSize = 19, Visible = false, Parent = root })
+fit(stallColorBtn)
+local stallModels = {} -- 꾸미기 들어올 때 찾은 부지 안 파라솔·천막 모델 (속성 StallKey)
 local cancelBtn = bigButton("취소", C.red, 3)
 local doneBtn = bigButton("✔ 완료", C.green, 4)
 
@@ -192,6 +196,10 @@ local function refresh()
 	UI.setButton(rotateBtn, { Enabled = selected ~= nil })
 	storeBtn.Visible = selected ~= nil and selected.furn ~= nil
 	clothBtn.Visible = selected ~= nil and selected.furn == "table3" -- 테이블보 진열 테이블 (get items[key].furn)
+	-- 파라솔·천막 색 버튼: 아무것도 안 골랐을 때 (테이블보 버튼과 같은 자리)
+	local sm = stallModels[#stallModels]
+	stallColorBtn.Visible = selected == nil and sm ~= nil and sm.Parent ~= nil
+	stallColorBtn.Face.Label.Text = sm and sm:GetAttribute("StallKey") == "tent" and "🎨 천막 색" or "🎨 파라솔 색"
 	UI.setButton(storeBtn, { Enabled = selected ~= nil })
 end
 
@@ -293,6 +301,16 @@ local function load()
 	end
 	CELL = res.cell or 2
 	area = res.area
+	-- 파라솔·천막 (서버 StallDecor 모델, 속성 StallKey = "parasol"|"tent", 산 뒤에만 있음)
+	table.clear(stallModels)
+	if plot then
+		for _, m in ipairs(plot:GetDescendants()) do
+			local k = m:GetAttribute("StallKey")
+			if k == "parasol" or k == "tent" then
+				table.insert(stallModels, m)
+			end
+		end
+	end
 	table.clear(items)
 	local defs = {}
 	for _, def in ipairs((G.Build and G.Build.items) or {}) do
@@ -517,9 +535,30 @@ local function holdCamera(on)
 end
 
 -- 누른 자리에 물건이 있으면 고르고 끌기 시작. 빈 곳이면 고른 것은 그대로 두고 화면 돌리기(평소 카메라)에 맡김
+local openStallColor -- 아래 (파라솔·천막 색 창)
+-- 누른 자리에 파라솔·천막(서버가 모델에 속성 StallDecor를 붙임)이 있는지
+local function stallDecorAt(screen)
+	local ray = camera:ScreenPointToRay(screen.X, screen.Y)
+	for _, m in ipairs(stallModels) do
+		if m.Parent then
+			local parts = m:IsA("BasePart") and { m } or m:GetDescendants()
+			for _, p in ipairs(parts) do
+				if p:IsA("BasePart") and p.Transparency < 0.95 and rayBox(ray.Origin, ray.Direction, p.CFrame, p.Size) then
+					return m:GetAttribute("StallKey")
+				end
+			end
+		end
+	end
+	return nil
+end
+
 local function pressAt(pos, input)
 	local it = itemAt(pos)
 	if not it then
+		local sk = stallDecorAt(pos)
+		if sk then
+			openStallColor(sk)
+		end
 		return
 	end
 	if it ~= selected then
@@ -876,6 +915,14 @@ local function gingham(parent, color, z)
 	return box
 end
 
+-- 창 제목 (테이블보 / 파라솔·천막이 같은 창을 씀)
+local function setClothTitle(text)
+	local title = clothWin:FindFirstChild("Title")
+	local t = title and (title:FindFirstChild("Text") or (title:IsA("TextLabel") and title))
+	if t and t:IsA("TextLabel") then
+		t.Text = text
+	end
+end
 local function openCloth(key)
 	for _, c in ipairs(clothGrid:GetChildren()) do
 		if c:IsA("GuiObject") then
@@ -887,6 +934,7 @@ local function openCloth(key)
 		clothSay("테이블보 서버가 아직 없어요")
 		return
 	end
+	setClothTitle("테이블보 바꾸기")
 	local item = res.items and res.items[key]
 	local current = (item and item.cloth) or (G.ShopCloth and G.ShopCloth.defaultKind) or "pink"
 	clothWin.Visible = true
@@ -938,5 +986,97 @@ end
 clothBtn.Activated:Connect(function()
 	if selected and type(selected.key) == "string" then
 		openCloth(selected.key)
+	end
+end)
+
+---------------------------------------------------------------- 파라솔·천막 색 고르기 (묶음 1216, 사용자 "테이블보 깅엄 고르기처럼", 무료)
+-- 서버 (저장·부지 세션 feat/cancel-patience-color-1216 a16424b): 부지 안 StallDecor 모델 속성 StallKey("parasol"|"tent")·StallColor(지금 색)
+--   목록: BuildAction("stallColor", key) → { ok, key, name, colors = { { id, name, color } }, current }  ("orig" = 3D 원래 색)
+--   바꾸기: BuildAction("stallColor", key, 색 id) → { ok, key, color }
+--   꾸미기에서 모델을 누르거나 아래 [🎨 파라솔 색] 버튼으로 엶. 창은 테이블보 창을 같이 씀 (제목만 바꿈)
+-- 파라솔·천막 견본: 위에서 본 우산 (색 반원 조각 8개를 흰색과 번갈아)
+local function canopy(parent, color, z)
+	local box = new("Frame", { Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = C.cream, ZIndex = z, Parent = parent }, { UI.corner(10), UI.stroke(C.woodDark, 2) })
+	local disc = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.8), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = z + 1, Parent = box }, {
+		new("UIAspectRatioConstraint", { AspectRatio = 1 }),
+		UI.corner("round"),
+		UI.stroke(C.woodDark, 2),
+		new("UIGradient", {
+			Rotation = 0,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, color),
+				ColorSequenceKeypoint.new(0.249, color),
+				ColorSequenceKeypoint.new(0.25, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(0.499, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(0.5, color),
+				ColorSequenceKeypoint.new(0.749, color),
+				ColorSequenceKeypoint.new(0.75, Color3.new(1, 1, 1)),
+				ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
+			}),
+		}),
+	})
+	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.12, 0.12), BackgroundColor3 = C.woodDark, ZIndex = z + 2, Parent = disc }, { UI.corner("round") })
+	return box
+end
+local function colorOf(c)
+	if typeof(c.color) == "Color3" then
+		return c.color
+	elseif type(c.color) == "table" then
+		return Color3.fromRGB(c.color[1] or c.color.r or 220, c.color[2] or c.color.g or 70, c.color[3] or c.color.b or 70)
+	end
+	for _, fb in ipairs(CLOTH_FALLBACK) do
+		if fb.id == c.id then
+			return fb.color
+		end
+	end
+	return C.red
+end
+
+openStallColor = function(key)
+	for _, c in ipairs(clothGrid:GetChildren()) do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local res = buildAction("stallColor", key)
+	if not (type(res) == "table" and res.ok and type(res.colors) == "table") then
+		clothSay(type(res) == "table" and res.reason or "파라솔·천막 색 서버가 아직 없어요")
+		return
+	end
+	local what = res.name or (key == "tent" and "천막" or "파라솔")
+	setClothTitle(what .. " 색 바꾸기")
+	clothWin.Visible = true
+	for i, c in ipairs(res.colors) do
+		local on = c.id == res.current
+		local card = UI.card({ LayoutOrder = i, ZIndex = 32, Parent = clothGrid })
+		if on then
+			local st = card:FindFirstChildOfClass("UIStroke")
+			st.Color = C.green
+			st.Thickness = 4
+		end
+		if c.id == "orig" and c.color == nil then
+			UI.text({ Text = "✨", TextSize = 40, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 8), ZIndex = 33, Parent = card })
+		else
+			canopy(card, colorOf(c), 33)
+		end
+		local b = UI.button({ Text = (c.name or c.id) .. (on and " · ✓ 쓰는 중" or ""), Color = on and C.green or C.yellow, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 42), TextSize = 15, ZIndex = 33, Parent = card })
+		b.Activated:Connect(function()
+			if on then
+				return
+			end
+			local r = buildAction("stallColor", key, c.id)
+			if type(r) == "table" and r.ok then
+				clothSay(string.format("%s을(를) %s(으)로 바꿨어요!", what, c.name or c.id))
+				openStallColor(key)
+			else
+				clothSay(type(r) == "table" and (r.reason or "바꿀 수 없어요") or "바꿀 수 없어요")
+			end
+		end)
+	end
+end
+stallColorBtn.Activated:Connect(function()
+	local sm = stallModels[#stallModels]
+	if sm then
+		openStallColor(sm:GetAttribute("StallKey"))
 	end
 end)

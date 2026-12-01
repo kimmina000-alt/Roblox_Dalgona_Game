@@ -53,6 +53,7 @@ end
 
 ---------------------------------------------------------------- 인내 막대 (줄 선 손님 모두, 모든 가게)
 local bars = {} -- [model] = { bb, fill, tipL }
+local SHOW_PATIENCE = false
 
 local function removeBar(m)
 	local b = bars[m]
@@ -74,7 +75,8 @@ local function buildBar(m)
 		ResetOnSpawn = false,
 		Parent = gui,
 	})
-	local back = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(64, 11), BackgroundColor3 = C.woodDark, Parent = bb }, { UI.corner("round"), UI.stroke(C.cream, 1.5) })
+	-- 1216 사용자: 계산 시간 제한 없앰 → 인내 막대는 안 보임 (빨리 계산 팁 글씨만 씀). 다시 쓰려면 SHOW_PATIENCE = true
+	local back = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(64, 11), BackgroundColor3 = C.woodDark, Visible = SHOW_PATIENCE, Parent = bb }, { UI.corner("round"), UI.stroke(C.cream, 1.5) })
 	local fill = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.green, Parent = back }, { UI.corner("round"), UI.gloss(0.25) })
 	-- 빨리 계산 팁 표시 (맨 앞 5초 안)
 	local tipL = UI.text({ Text = "💗 팁 +" .. math.floor(TIP * 100 + 0.5) .. "%", Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -2), Size = UDim2.fromOffset(70, 16), TextSize = 12, TextColor3 = C.white, Outline = C.red, TextXAlignment = Enum.TextXAlignment.Center, Parent = bb })
