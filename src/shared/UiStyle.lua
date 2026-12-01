@@ -38,6 +38,10 @@ UI.C = {
 	pill = Color3.fromRGB(60, 36, 20), -- 자원 알약 바탕 (반투명)
 }
 
+-- 반투명 (묶음 1218 사용자 "모든 팝업과 버튼 배경을 반투명하게", 주문 말풍선 0.3과 같게).
+-- 창 나무 판·안쪽·카드·버튼 면에 씀. 글씨는 진하게 두고 외곽선을 조금 굵게 해서 대비를 지킴. 0이면 예전처럼 불투명.
+UI.GLASS = 0.3
+
 ---------------------------------------------------------------- 글꼴
 -- 한글은 Roblox가 굵기에 맞는 한글 글꼴로 대신 그린다. 숫자·영문은 둥근 Fredoka.
 UI.F = {
@@ -106,7 +110,7 @@ function UI.text(props)
 	props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left
 	local t = new("TextLabel", props)
 	if outline then
-		UI.stroke(outline, props.TextSize >= 24 and 2.5 or 1.8, true).Parent = t
+		UI.stroke(outline, props.TextSize >= 24 and 2.8 or 2.1, true).Parent = t -- 1218: 반투명 배경 위에서도 읽히게 조금 굵게 (예전 2.5 / 1.8)
 	end
 	return t
 end
@@ -240,11 +244,13 @@ function UI.button(props)
 	local color = props.Color or UI.C.yellow
 	local z = props.ZIndex or 1
 	local r = props.Round and "round" or (props.Radius or 14)
+	-- 1218 반투명: 버튼 바탕(진한 그림자)은 투명, 아래 턱(Lip)만 따로 그려서 반투명 면 뒤로 진한 색이 비치지 않게
 	local btn = new("TextButton", {
 		Name = props.Name or "Button",
 		Text = "",
 		AutoButtonColor = false,
 		BackgroundColor3 = UI.darker(color, 0.62),
+		BackgroundTransparency = 1,
 		Size = props.Size or UDim2.fromOffset(140, 52),
 		Position = props.Position or UDim2.new(),
 		AnchorPoint = props.AnchorPoint or Vector2.zero,
@@ -253,10 +259,21 @@ function UI.button(props)
 		Visible = props.Visible ~= false,
 		Parent = props.Parent,
 	}, { UI.corner(r), UI.stroke(UI.C.woodDark, 2.5) })
+	new("Frame", {
+		Name = "Lip",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = props.Round and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, DEPTH + (type(r) == "number" and r or 14)),
+		BackgroundColor3 = UI.darker(color, 0.62),
+		BackgroundTransparency = UI.GLASS,
+		ZIndex = z,
+		Parent = btn,
+	}, { UI.corner(r) })
 	local face = new("Frame", {
 		Name = "Face",
 		Size = UDim2.new(1, 0, 1, -DEPTH),
 		BackgroundColor3 = color,
+		BackgroundTransparency = UI.GLASS,
 		ZIndex = z + 1,
 		Parent = btn,
 	}, { UI.corner(r), UI.gloss(0.18) })
@@ -321,6 +338,10 @@ function UI.setButton(btn, opts)
 	local color = btn:GetAttribute("Enabled") and btn:GetAttribute("Color") or UI.C.grey
 	face.BackgroundColor3 = color
 	btn.BackgroundColor3 = UI.darker(color, 0.62)
+	local lip = btn:FindFirstChild("Lip")
+	if lip then
+		lip.BackgroundColor3 = UI.darker(color, 0.62)
+	end
 	if label then
 		local s = label:FindFirstChildOfClass("UIStroke")
 		if s then
@@ -373,6 +394,7 @@ function UI.card(props)
 	local r = props.Radius or 14
 	props.Radius = nil
 	props.BackgroundColor3 = props.BackgroundColor3 or UI.C.cream
+	props.BackgroundTransparency = props.BackgroundTransparency or UI.GLASS
 	local c = new("Frame", props, { UI.corner(r), UI.stroke(UI.C.line, 2) })
 	return c
 end
@@ -387,6 +409,7 @@ function UI.window(props)
 		Position = props.Position or UDim2.fromScale(0.5, 0.53),
 		Size = props.Size or UDim2.fromOffset(640, 400),
 		BackgroundColor3 = UI.C.wood,
+		BackgroundTransparency = UI.GLASS,
 		Visible = props.Visible == true,
 		ZIndex = z,
 		Parent = props.Parent,
@@ -411,6 +434,7 @@ function UI.window(props)
 		Position = UDim2.fromOffset(pad, top),
 		Size = UDim2.new(1, -pad * 2, 1, -top - pad),
 		BackgroundColor3 = UI.C.woodInner,
+		BackgroundTransparency = UI.GLASS,
 		ZIndex = z + 1,
 		Parent = outer,
 	}, { UI.corner(16), UI.stroke(UI.C.woodDark, 2) })
