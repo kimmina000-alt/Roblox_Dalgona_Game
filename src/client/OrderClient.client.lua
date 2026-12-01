@@ -155,7 +155,7 @@ end
 
 -- 주문 말풍선 크기·배경 (1217 사용자: 작게, 별과 아래 글 사이 좁게, 배경 반투명)
 local BUBBLE_W = 150
-local BUBBLE_ALPHA = 0.3
+local BUBBLE_ALPHA = 0.12 -- 1220: 덩어리 말풍선, 글씨가 잘 읽히게 조금 덜 투명 (예전 0.3)
 -- 막대가 있으면 별 아래 막대 → 글, 없으면 별 바로 아래 글. 말풍선 높이도 같이
 local function layout(b, hasBar)
 	if b.hasBar == hasBar then
@@ -175,6 +175,7 @@ local function buildBubble(plot)
 	local mine = plot == myPlot()
 	local bb = new("BillboardGui", {
 		Name = "OrderBubble",
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Size = UDim2.fromOffset(BUBBLE_W, 92), -- 1217 사용자 "주문 창 크기 줄이기" (예전 190 × 112), 높이는 막대 유무로 layout이 맞춤
 		StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0),
 		MaxDistance = 80,
@@ -184,9 +185,12 @@ local function buildBubble(plot)
 		Adornee = headOf(guest),
 		Parent = gui,
 	})
-	-- 1217 사용자 "배경색 반투명하게": 크림 판을 반투명으로 (글씨·테두리는 그대로)
-	local btn = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, Size = UDim2.new(1, 0, 1, -10), Parent = bb }, { UI.corner(12), UI.stroke(C.woodDark, 2.5) })
-	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.stroke(C.woodDark, 2.5) })
+	-- 1220 사용자: 말랑한 덩어리 말풍선 (갈색 테두리 없음, 크림 반투명은 덩어리 전체에 한 번만 → 겹친 곳이 진해지지 않음)
+	local btn = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -10), Parent = bb })
+	UI.blob({ Size = UDim2.new(1, 12, 1, 10), Position = UDim2.fromOffset(-6, -5), Color = C.cream, Transparency = BUBBLE_ALPHA, Seed = (plot:GetAttribute("OrderNeed") or 1) % 4 + 1, ZIndex = 0, Parent = btn })
+	-- 꼬리: 작은 동그라미 두 개 (생각 말풍선처럼)
+	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -4, 1, -8), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.corner("round") })
+	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 2, 1, -1), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.corner("round") })
 	local e = ShapeCatalog.get(plot:GetAttribute("OrderShape") or "")
 	local gr = e and ShapeCatalog.grade(e.grade)
 	local q = plot:GetAttribute("OrderMinQ") or "Normal"
