@@ -79,12 +79,14 @@ function DessertUi.new(opts)
 	self.dim = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = self.gui })
 	local card = UI.card({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 470), Parent = self.dim })
 	self.card = card
+	-- 1218 "모든 팝업·버튼 배경 반투명": 카드 바탕 UiStyle.GLASS(0.3), 글씨엔 크림 외곽선
+	card.BackgroundTransparency = UI.GLASS or 0.3
 	local scaler = UI.new("UIScale", { Scale = 1, Parent = card })
 	local cam0 = workspace.CurrentCamera
 	local vp = cam0 and cam0.ViewportSize or Vector2.new(800, 600)
 	scaler.Scale = math.clamp(math.min(vp.X / 400, vp.Y / 520), 0.55, 1.3)
-	self.titleL = UI.text({ Text = opts.title or "", TextSize = 26, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 32), Parent = card })
-	self.subL = UI.text({ Text = opts.sub or "", TextSize = 16, TextColor3 = UI.C.soft, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 42), Size = UDim2.new(1, -28, 0, 40), Parent = card })
+	self.titleL = UI.text({ Outline = UI.C.cream, Text = opts.title or "", TextSize = 26, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 32), Parent = card })
+	self.subL = UI.text({ Outline = UI.C.cream, Text = opts.sub or "", TextSize = 16, TextColor3 = UI.C.soft, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 42), Size = UDim2.new(1, -28, 0, 40), Parent = card })
 	self.vpf = UI.new("ViewportFrame", { Position = UDim2.fromOffset(20, 86), Size = UDim2.new(1, -40, 0, VIEW_H), BackgroundColor3 = Color3.fromRGB(250, 236, 214), Ambient = Color3.fromRGB(190, 180, 170), LightColor = Color3.fromRGB(255, 248, 236), LightDirection = Vector3.new(-0.4, -1, -0.6), Parent = card }, { UI.corner(14) })
 	self.world = Instance.new("WorldModel")
 	self.world.Parent = self.vpf
@@ -93,8 +95,8 @@ function DessertUi.new(opts)
 	self.cam.Parent = self.vpf
 	self.vpf.CurrentCamera = self.cam
 	self.hold = UI.new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = self.vpf })
-	self.meter = UI.text({ Text = "", TextSize = 20, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 1, -76), Size = UDim2.new(1, 0, 0, 30), Parent = card })
-	self.result = UI.text({ Text = "", TextSize = 22, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Position = UDim2.new(0, 10, 1, -46), Size = UDim2.new(1, -20, 0, 40), Parent = card })
+	self.meter = UI.text({ Outline = UI.C.cream, Text = "", TextSize = 20, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 1, -76), Size = UDim2.new(1, 0, 0, 30), Parent = card })
+	self.result = UI.text({ Outline = UI.C.cream, Text = "", TextSize = 22, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Position = UDim2.new(0, 10, 1, -46), Size = UDim2.new(1, -20, 0, 40), Parent = card })
 	return self
 end
 

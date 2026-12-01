@@ -11,6 +11,9 @@ local UserInputService = game:GetService("UserInputService")
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DalgonaConfig"))
 local UI = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiStyle"))
+-- 1218 사용자 "모든 팝업·버튼 배경 반투명, 주문 말풍선처럼": 판·버튼·안내판 바탕을 UiStyle.GLASS(0.3)만큼 비침.
+-- 막대 눈금·바늘·배지·붓기 판(setPad 등)은 그대로. 글씨는 label()이 외곽선을 붙여 읽히게 함
+local GLASS = UI.GLASS or 0.3
 
 local Ui = {}
 Ui.__index = Ui
@@ -49,7 +52,26 @@ local function label(props)
 	props.Font = nil
 	props.TextColor3 = props.TextColor3 or INK
 	props.TextScaled = false
-	return new("TextLabel", props)
+	local t = new("TextLabel", props)
+	-- 1218 반투명 판 위 글씨: 따로 외곽선을 안 붙인 글씨에 얇은 외곽선 (진한 글씨 = 크림, 밝은 글씨 = 진한 나무)
+	task.defer(function()
+		if t.Parent == nil or t:FindFirstChildOfClass("UIStroke") or t.TextStrokeTransparency < 1 then
+			return
+		end
+		local st = Instance.new("UIStroke")
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		st.Thickness = t.TextSize >= 24 and 1.8 or 1.3
+		local function tone()
+			local c = t.TextColor3
+			local dark = c.R * 0.3 + c.G * 0.59 + c.B * 0.11 < 0.55
+			st.Color = dark and PAPER or INK
+			st.Transparency = dark and 0.25 or 0
+		end
+		tone()
+		t:GetPropertyChangedSignal("TextColor3"):Connect(tone)
+		st.Parent = t
+	end)
+	return t
 end
 
 -- 크림 판 테두리 (나무색)
@@ -67,6 +89,7 @@ local function candy(b, color)
 	b.AutoButtonColor = true
 	b.FontFace = UI.F.heavy
 	b.BackgroundColor3 = color
+	b.BackgroundTransparency = GLASS
 	b.TextColor3 = Color3.new(1, 1, 1)
 	edge(3).Parent = b
 	outline(UI.darker(color, 0.45), 2).Parent = b
@@ -75,7 +98,9 @@ end
 local function plain(b)
 	b.FontFace = UI.F.heavy
 	b.BackgroundColor3 = UI.C.cream
+	b.BackgroundTransparency = GLASS
 	b.TextColor3 = UI.C.ink
+	outline(UI.C.cream, 1.6).Parent = b
 	edge(3).Parent = b
 	UI.gloss(0.12).Parent = b
 end
@@ -225,7 +250,7 @@ function Ui:_buildChips()
 		Size = UDim2.fromOffset(0, self.touch and 52 or 44),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = PAPER,
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = GLASS,
 		LayoutOrder = 1,
 		Parent = self.topRow,
 	}, {
@@ -261,7 +286,7 @@ function Ui:_buildQuality()
 		Position = UDim2.fromOffset(20, 16), -- 왼쪽 위
 		Size = UDim2.fromOffset(190, self.touch and 180 or 232),
 		BackgroundColor3 = PAPER,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = GLASS,
 		Parent = self.root,
 	}, { corner(18), edge() })
 	self.qualityBox = box
@@ -298,6 +323,7 @@ function Ui:_buildBottom()
 		Size = UDim2.fromOffset(0, 58),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = UI.C.wood,
+		BackgroundTransparency = GLASS,
 		Parent = self.root,
 	}, {
 		corner(29),
@@ -332,6 +358,7 @@ function Ui:_buildCorners()
 		Name = "Exit",
 		Size = UDim2.fromOffset(size, size),
 		BackgroundColor3 = UI.C.red,
+		BackgroundTransparency = GLASS,
 		Text = "X",
 		TextSize = self.touch and 26 or 22,
 		FontFace = UI.F.round,
@@ -354,7 +381,7 @@ function Ui:_buildGauge()
 		Position = UDim2.new(0.5, 0, 1, -132),
 		Size = UDim2.fromOffset(380, 58),
 		BackgroundColor3 = PAPER,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
 	}, { corner(14), edge() })
@@ -380,7 +407,7 @@ function Ui:_buildGauge()
 		Position = UDim2.fromOffset(76, 16),
 		Size = UDim2.fromOffset(46, self.touch and 150 or 200),
 		BackgroundColor3 = PAPER,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
 	}, { corner(12), edge() })
@@ -400,7 +427,7 @@ function Ui:_buildGauge()
 		AnchorPoint = Vector2.new(0.5, 0),
 		Size = UDim2.fromOffset(58, self.touch and 190 or 230),
 		BackgroundColor3 = PAPER,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
 	}, { corner(12), edge() })
@@ -426,7 +453,7 @@ function Ui:_buildMeter()
 		Position = UDim2.fromOffset(222, 16), -- QUALITY 창 오른쪽 옆
 		Size = UDim2.fromOffset(46, self.touch and 150 or 200),
 		BackgroundColor3 = PAPER,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
 	}, { corner(12), edge() })
@@ -520,7 +547,7 @@ function Ui:_buildHeight()
 		Position = UDim2.fromOffset(76, 16),
 		Size = UDim2.fromOffset(64, h),
 		BackgroundColor3 = PAPER,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
 	}, { corner(12), edge() })
@@ -564,7 +591,7 @@ function Ui:_buildHeight()
 		Text = self.touch and "이 줄을 위로 끌면 국자가 올라가고\n온도가 내려가요 ▼" or "이 줄을 위로 끌거나 W 키 → 국자가 올라가고\n온도가 내려가요 ▼ (S 키는 내림)",
 		TextSize = 21,
 		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = GLASS,
 		BackgroundColor3 = Color3.fromRGB(40, 150, 60),
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 0, 0, -8),
@@ -583,7 +610,7 @@ function Ui:_buildHeight()
 		Text = "",
 		TextSize = 20,
 		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = GLASS,
 		BackgroundColor3 = INK,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromOffset(0, 40),
@@ -601,7 +628,7 @@ function Ui:_buildHeight()
 		Text = "",
 		TextSize = 16,
 		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = GLASS,
 		BackgroundColor3 = INK,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromOffset(0, 34),
@@ -615,7 +642,7 @@ function Ui:_buildHeight()
 	self.worldTip = wt
 	-- 도구를 가리키는 통통 튀는 화살표 (2026-11-20 "누름판 선택하라고 할 때 화살표로 가리키기")
 	local arrow = new("Frame", { Name = "PointArrow", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(120, 96), BackgroundTransparency = 1, Visible = false, ZIndex = 9, Parent = self.root })
-	self.arrowTag = label({ Text = "", TextSize = 16, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.05, BackgroundColor3 = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 9, Parent = arrow })
+	self.arrowTag = label({ Text = "", TextSize = 16, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = GLASS, BackgroundColor3 = INK, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 9, Parent = arrow })
 	corner(16).Parent = self.arrowTag
 	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = self.arrowTag })
 	label({ Text = "▼", TextSize = 52, TextColor3 = Color3.fromRGB(255, 120, 160), TextStrokeColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(60, 56), ZIndex = 9, Parent = arrow })
@@ -898,7 +925,7 @@ function Ui:setHeight(visible, h01, danger, active, band, anchor)
 		msg.BackgroundColor3 = info[state][2]
 		msg.Visible = true
 		msg.TextTransparency = 0
-		msg.BackgroundTransparency = 0.05
+		msg.BackgroundTransparency = GLASS
 		if self.heightTween then
 			self.heightTween:Cancel()
 		end
@@ -944,6 +971,7 @@ function Ui:_buildResult()
 		Position = self.touch and UDim2.new(1, -16, 0.5, 0) or UDim2.new(0.5, 0, 1, -24),
 		Size = UDim2.fromOffset(self.touch and 420 or 560, 224 + 132 + self.btn),
 		BackgroundColor3 = PAPER,
+		BackgroundTransparency = GLASS,
 		Visible = false,
 		ZIndex = 10,
 		Parent = self.root,
@@ -1034,7 +1062,7 @@ function Ui:_buildResult()
 		Text = "",
 		TextSize = 18,
 		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = GLASS,
 		BackgroundColor3 = INK,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 74),
@@ -1229,7 +1257,7 @@ function Ui:_buildThick()
 		Position = UDim2.new(0, 20, 0.55, 0),
 		Size = UDim2.fromOffset(300, 104),
 		BackgroundColor3 = PAPER,
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
 	}, { corner(16), edge() })
@@ -1505,6 +1533,7 @@ function Ui:ask(title, sub, first, second)
 			Position = UDim2.new(0.5, 0, 1, -24),
 			Size = UDim2.fromOffset(self.touch and 400 or 480, 132 + self.btn),
 			BackgroundColor3 = PAPER,
+			BackgroundTransparency = GLASS,
 			Visible = false,
 			ZIndex = 10,
 			Parent = self.root,
@@ -1579,7 +1608,7 @@ function Ui:setSkip(visible, text)
 			FontFace = UI.F.heavy,
 			TextColor3 = UI.C.ink,
 			BackgroundColor3 = PAPER,
-			BackgroundTransparency = 0.05,
+			BackgroundTransparency = GLASS,
 			AnchorPoint = Vector2.new(1, 1),
 			Position = UDim2.new(1, -20, 1, -20),
 			Size = UDim2.fromOffset(0, 46),
