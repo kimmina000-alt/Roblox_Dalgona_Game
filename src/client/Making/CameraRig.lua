@@ -299,6 +299,15 @@ local function behindCharacter(cam)
 	cam.Focus = CFrame.new(head)
 end
 
+-- 제작 카메라가 화면을 잡고 있나 (StallCamera가 천막·파라솔 고정 시점과 다투지 않게, 묶음 1219)
+function CameraRig.busy()
+	return bound
+end
+
+-- 제작에서 나올 때 플레이 카메라 대신 다른 시점으로 넘길 곳 (묶음 1219: 천막·파라솔 안이면 StallCamera 고정 시점).
+-- 함수가 true를 돌려주면 그쪽이 카메라를 맡은 것이라 캐릭터 뒤로 돌려놓지 않음
+CameraRig.afterRelease = nil
+
 function CameraRig.release()
 	local cam = workspace.CurrentCamera
 	local held = bound or cam.CameraType == Enum.CameraType.Scriptable
@@ -309,6 +318,12 @@ function CameraRig.release()
 	current = nil
 	tracker = nil
 	cam.FieldOfView = 70
+	if held and CameraRig.afterRelease then
+		local ok, took = pcall(CameraRig.afterRelease)
+		if ok and took then
+			return
+		end
+	end
 	if held then
 		behindCharacter(cam) -- Custom으로 바꾸기 전에 놓아야 플레이 카메라가 이 방향·거리를 이어받음
 	end
