@@ -474,6 +474,31 @@ local function buildShelf(shop, plot)
 		shop.standLocal = toLocal(spotPart.Position)
 		shop.standSide = toLocal(spotPart.Position + spotPart.CFrame.RightVector) - shop.standLocal
 		shop.shelfLocal = toLocal(spotPart.Position + spotPart.CFrame.LookVector * 4)
+		-- 1218 사용자 "손님들이 카운터에 좀 더 가깝게": 앞쪽 카운터(Role에 "카운터") 앞면에서 G.Checkout.counterGap까지 당김
+		local look = Vector3.new(spotPart.CFrame.LookVector.X, 0, spotPart.CFrame.LookVector.Z)
+		if look.Magnitude > 1e-3 and G.Checkout.counterGap then
+			look = look.Unit
+			local best = nil
+			for _, d in ipairs(plot.model:GetDescendants()) do
+				local role = d:IsA("BasePart") and d:GetAttribute("Role")
+				if type(role) == "string" and role:find("카운터") then
+					local cf, h = d.CFrame, d.Size / 2
+					local ext = math.abs(cf.RightVector:Dot(look)) * h.X + math.abs(cf.UpVector:Dot(look)) * h.Y + math.abs(cf.LookVector:Dot(look)) * h.Z
+					local t = (cf.Position - spotPart.Position):Dot(look) - ext -- 앞면까지 거리
+					-- 옆으로 벗어난 카운터는 빼고 (자리에서 앞쪽 줄에 걸치는 것만)
+					local off = (cf.Position - spotPart.Position) - look * (cf.Position - spotPart.Position):Dot(look)
+					local flatOff = Vector3.new(off.X, 0, off.Z).Magnitude
+					if t > 0 and t < 15 and flatOff <= math.max(h.X, h.Z) + 0.5 and (not best or t < best) then
+						best = t
+					end
+				end
+			end
+			if best and best > G.Checkout.counterGap then
+				local p = spotPart.Position + look * (best - G.Checkout.counterGap)
+				shop.standLocal = toLocal(p)
+				shop.shelfLocal = toLocal(p + look * 4)
+			end
+		end
 		spotPart.Transparency = 1
 		for _, g in ipairs(spotPart:GetChildren()) do
 			if g:IsA("SurfaceGui") then
@@ -570,6 +595,56 @@ local function setShopFurniture(shop, open, owned)
 	shop.furnitureKey = key
 	setGroupVisible(shop.shopOnly or {}, open)
 	setGroupVisible(shop.stallOnly or {}, owned) -- 빈 가게에는 진열대가 안 보임 (2026-11-24 사용자)
+end
+
+-- 주문 손님 기본 스툴 (1218 사용자 "주문 손님은 둥근 의자에 앉아서 기다려"): 가게가 열렸고 산 스툴(FurnitureKey stool)이 없으면
+-- Assets.Furniture.<G.Checkout.defaultStool>를 틀 부품 OrderSeat 바닥 자리에 "OrderStool"로 둠. 산 스툴이 생기거나 가게가 닫히면 치움
+local function syncDefaultStool(plot, open)
+	local m = plot.model:FindFirstChild("OrderStool")
+	local want = open and G.Checkout.defaultStool ~= nil
+	if want then
+		for _, c in ipairs(plot.model:GetChildren()) do
+			-- 기본 스툴 자신은 빼고 (1218 시험: 가구 3D에 FurnitureKey가 들어 있어 자기를 산 스툴로 보고 지웠다 만들기를 되풀이했음)
+			if c ~= m and c:IsA("Model") and c:GetAttribute("FurnitureKey") == "stool" and not c:GetAttribute("DefaultStool") then
+				want = false
+				break
+			end
+		end
+	end
+	local seat = want and plot.model:FindFirstChild("OrderSeat", true)
+	if not (seat and seat:IsA("BasePart")) then
+		if m then
+			m:Destroy()
+		end
+		return
+	end
+	if not m then
+		local a = game:GetService("ServerStorage"):FindFirstChild("Assets")
+		local f = a and a:FindFirstChild("Furniture")
+		local src = f and f:FindFirstChild(G.Checkout.defaultStool)
+		if not src then
+			return
+		end
+		m = src:Clone()
+		m.Name = "OrderStool"
+		m:SetAttribute("DefaultStool", true)
+		m:SetAttribute("FurnitureKey", nil) -- 산 가구로 안 보이게 (꾸미기·stoolSeat가 건드리지 않음)
+		m:SetAttribute("FurnitureId", nil)
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanTouch = false
+				d.CanCollide = true
+			end
+		end
+		m.Parent = plot.model
+	end
+	-- 기준점 = 바닥 가운데 (가구 상점 가구와 같음, BuildService FLOOR_Y 0.45)
+	local rot = seat.CFrame - seat.CFrame.Position
+	local cf = CFrame.new(seat.Position.X, plot.cframe.Y + 0.45, seat.Position.Z) * rot
+	if (m:GetPivot().Position - cf.Position).Magnitude > 1e-3 then
+		m:PivotTo(cf)
+	end
 end
 
 -- 진열 테이블 1·2·4 칸의 투명 아크릴 받침 (2026-12-02 사용자 사진): 칸 아래 윗면까지 세운 투명 블록 + 달고나 뒤 등판.
@@ -792,6 +867,9 @@ refreshShelf = function(index)
 		plotM.model:SetAttribute("ShopOpen", open) -- 클라이언트 ShelfClient가 누를 가구를 고름
 	end
 	setShopFurniture(shop, open, data ~= nil)
+	if plotM then
+		syncDefaultStool(plotM, open)
+	end
 	-- 작업대 앞 고정 진열 (D70): 진열장이 옮겨지면 그 칸 자리 표시를 새로 (아래에서 다시 만듦)
 	if syncWorkbench(shop, index, data ~= nil, refreshShelf) then
 		for k, s in pairs(shop.slots) do
@@ -1345,6 +1423,22 @@ local function queuePoint(index, k)
 	facing = Vector3.new(facing.X, 0, facing.Z)
 	local back = facing.Magnitude > 1e-3 and -facing.Unit or Vector3.new(0, 0, -1)
 	local p = stand + back * CHK.gap * (k - 1)
+	-- 1218 사용자 "세 번째 손님부터 뒤로 길게 말고 옆으로": sideFrom번째부터는 그 앞 손님 옆으로 gap씩 (주문 손님 의자 반대쪽)
+	local sf = CHK.sideFrom
+	if sf and k >= sf and not shop.stall then
+		local side = Vector3.new(-back.Z, 0, back.X)
+		local sign = shop.queueSideSign
+		if sign == nil then
+			sign = 1
+			local seat = plot.model:FindFirstChild("OrderSeat", true)
+			if seat and seat:IsA("BasePart") then
+				local sl = plot.cframe:PointToObjectSpace(seat.Position)
+				sign = (Vector3.new(sl.X, 0, sl.Z) - stand):Dot(side) > 0 and -1 or 1
+			end
+			shop.queueSideSign = sign
+		end
+		p = stand + back * CHK.gap * math.max(0, sf - 2) + side * sign * CHK.gap * (k - sf + 1)
+	end
 	local face = stand - back * 4
 	return local2world(plot, p.X, p.Z), local2world(plot, face.X, face.Z)
 end
@@ -1806,7 +1900,19 @@ function SalesService.orderSeat(index)
 	if st then
 		return st, true
 	end
-	-- 산 의자가 없으면 서서 기다림 (2026-11-30 사용자 "가게 안에 대기 의자 없게": 틀 의자 OrderChair는 빼고,
+	-- 1218: 산 의자가 없으면 기본 스툴(OrderStool, syncDefaultStool)에 앉음. 진열 갱신(refreshShelf)보다 주문 손님이 먼저 오면
+	-- 스툴이 아직 없어 서 있다가 나중에 생긴 스툴과 겹쳤음 (1218 시험) → 여기서도 먼저 맞춤
+	local od = shop.owner and Data.get(shop.owner)
+	syncDefaultStool(plot, od ~= nil and G.shopOpen(od))
+	local ds = plot.model:FindFirstChild("OrderStool")
+	if ds and ds:IsA("Model") then
+		local bcf, size = ds:GetBoundingBox()
+		local p = bcf.Position + Vector3.new(0, size.Y / 2, 0)
+		local look = shop.shelfLocal or (shop.standLocal or Vector3.new(0, 0, -25)) + Vector3.new(0, 0, 4)
+		local wl = plot.cframe * Vector3.new(look.X, 0, look.Z)
+		return CFrame.lookAt(p, Vector3.new(wl.X, p.Y, wl.Z)), true
+	end
+	-- 둘 다 없으면 서서 기다림 (2026-11-30 사용자 "가게 안에 대기 의자 없게": 틀 의자 OrderChair는 빼고,
 	-- 자리 표시 OrderSeat의 바닥 자리에 섬. 예전엔 OrderSeat 위에 앉았는데 1211 배치 뒤 의자와 어긋나 공중에 앉았음)
 	local seat = plot.model:FindFirstChild("OrderSeat", true)
 	if seat and seat:IsA("BasePart") then
