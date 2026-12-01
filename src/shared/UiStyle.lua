@@ -47,6 +47,8 @@ UI.C = {
 -- 반투명 (묶음 1218 사용자 "모든 팝업과 버튼 배경을 반투명하게", 주문 말풍선 0.3과 같게).
 -- 창 나무 판·안쪽·카드·버튼 면에 씀. 글씨는 진하게 두고 외곽선을 조금 굵게 해서 대비를 지킴. 0이면 예전처럼 불투명.
 UI.GLASS = 0.3
+-- 1218 사용자 "반응형 버튼 배경만 반투명, 홈 화면 버튼으로 뜨는 창들은 반투명 취소": 창·카드는 불투명 (0), 버튼만 GLASS
+UI.PANEL_GLASS = 0
 
 ---------------------------------------------------------------- 글꼴
 -- 한글은 Roblox가 굵기에 맞는 한글 글꼴로 대신 그린다. 숫자·영문은 둥근 Fredoka.
@@ -400,7 +402,7 @@ function UI.card(props)
 	local r = props.Radius or 16
 	props.Radius = nil
 	props.BackgroundColor3 = props.BackgroundColor3 or UI.C.cream
-	props.BackgroundTransparency = props.BackgroundTransparency or UI.GLASS
+	props.BackgroundTransparency = props.BackgroundTransparency or UI.PANEL_GLASS
 	local c = new("Frame", props, { UI.corner(r), UI.stroke(UI.C.line, 2) })
 	return c
 end
@@ -415,7 +417,7 @@ function UI.window(props)
 		Position = props.Position or UDim2.fromScale(0.5, 0.53),
 		Size = props.Size or UDim2.fromOffset(640, 400),
 		BackgroundColor3 = UI.C.cream,
-		BackgroundTransparency = UI.GLASS,
+		BackgroundTransparency = UI.PANEL_GLASS,
 		Visible = props.Visible == true,
 		ZIndex = z,
 		Parent = props.Parent,
@@ -440,7 +442,7 @@ function UI.window(props)
 		Position = UDim2.fromOffset(pad, top),
 		Size = UDim2.new(1, -pad * 2, 1, -top - pad),
 		BackgroundColor3 = UI.C.cream2,
-		BackgroundTransparency = UI.GLASS,
+		BackgroundTransparency = UI.PANEL_GLASS,
 		ZIndex = z + 1,
 		Parent = outer,
 	}, { UI.corner(20), UI.stroke(UI.C.softLine, 2) })
