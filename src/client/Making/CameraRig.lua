@@ -277,16 +277,42 @@ function CameraRig.goPoint(focus, height, tilt, ease, upDir)
 	end
 end
 
+-- 플레이 카메라로 돌아갈 때 캐릭터 뒤 눈높이 조금 위에서 캐릭터를 보게 놓음 (2026-12-01 묶음 1216 사진 req-1216-19:
+-- 만들기에서 X로 나오면 Custom 카메라가 마지막 항공샷 방향(거의 수직 아래)을 이어받아 캐릭터 머리 위로 올라가
+-- 노점 파라솔 천·가게 천장 속에 들어가 화면이 천으로 가득 찼음)
+local BACK_DIST, BACK_UP = 11, 3.5
+local function behindCharacter(cam)
+	local player = game:GetService("Players").LocalPlayer
+	local char = player and player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if hum then
+		cam.CameraSubject = hum
+	end
+	if not root then
+		return
+	end
+	local fwd = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	fwd = fwd.Magnitude > 1e-3 and fwd.Unit or Vector3.new(0, 0, -1)
+	local head = root.Position + Vector3.new(0, 1.5, 0)
+	cam.CFrame = CFrame.lookAt(head - fwd * BACK_DIST + Vector3.new(0, BACK_UP, 0), head)
+	cam.Focus = CFrame.new(head)
+end
+
 function CameraRig.release()
+	local cam = workspace.CurrentCamera
+	local held = bound or cam.CameraType == Enum.CameraType.Scriptable
 	if bound then
 		bound = false
 		RunService:UnbindFromRenderStep("DalgonaCamera")
 	end
 	current = nil
 	tracker = nil
-	local cam = workspace.CurrentCamera
-	cam.CameraType = Enum.CameraType.Custom
 	cam.FieldOfView = 70
+	if held then
+		behindCharacter(cam) -- Custom으로 바꾸기 전에 놓아야 플레이 카메라가 이 방향·거리를 이어받음
+	end
+	cam.CameraType = Enum.CameraType.Custom
 end
 
 return CameraRig
