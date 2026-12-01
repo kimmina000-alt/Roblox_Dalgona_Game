@@ -194,8 +194,31 @@ local function captionStyle(d)
 		end
 	end
 end
+-- 1220 사용자 "오른쪽 버튼 위아래 밝고 어두운 원형 삭제": 메뉴 버튼은 위 반짝이(Shine)·아래 턱(Lip)·그라데이션 없이 납작하게
+local function flatButton(d)
+	if not (d:IsA("TextButton") and d.Parent and d.Parent.Parent == menu) then
+		return
+	end
+	local face = d:FindFirstChild("Face")
+	local lip = d:FindFirstChild("Lip")
+	if lip then
+		lip:Destroy()
+	end
+	if face then
+		face.Size = UDim2.fromScale(1, 1)
+		local shine = face:FindFirstChild("Shine")
+		if shine then
+			shine:Destroy()
+		end
+		local grad = face:FindFirstChildOfClass("UIGradient")
+		if grad then
+			grad:Destroy()
+		end
+	end
+end
 menu.DescendantAdded:Connect(function(d)
 	task.defer(captionStyle, d)
+	task.defer(flatButton, d)
 end)
 -- 다른 스크립트도 같은 모양 버튼을 쓰게: 메뉴 버튼 하나 = 아이콘 버튼 + 아래 이름
 local function menuButton(name, icon, text, color, order)
