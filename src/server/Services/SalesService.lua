@@ -396,6 +396,28 @@ local function slotCFrame(shop, i, item)
 	return shop.top * CFrame.new(x, 0.12 + row * 0.35, z)
 end
 
+-- 자리 pos에서 look(수평 단위 벡터) 쪽으로 가장 가까운 카운터(가게 3D 부품 Role에 "카운터") 앞면까지 거리 (1218, 1220 스툴도 씀).
+-- 15보다 멀거나 옆으로 벗어난 카운터면 nil
+local function counterDistance(model, pos, look)
+	local best = nil
+	for _, d in ipairs(model:GetDescendants()) do
+		local role = d:IsA("BasePart") and d:GetAttribute("Role")
+		if type(role) == "string" and role:find("카운터") then
+			local cf, h = d.CFrame, d.Size / 2
+			local ext = math.abs(cf.RightVector:Dot(look)) * h.X + math.abs(cf.UpVector:Dot(look)) * h.Y + math.abs(cf.LookVector:Dot(look)) * h.Z
+			local rel = cf.Position - pos
+			local t = rel:Dot(look) - ext -- 앞면까지 거리
+			-- 옆으로 벗어난 카운터는 빼고 (자리에서 앞쪽에 걸치는 것만)
+			local off = rel - look * rel:Dot(look)
+			local flatOff = Vector3.new(off.X, 0, off.Z).Magnitude
+			if t > 0 and t < 15 and flatOff <= math.max(h.X, h.Z) + 0.5 and (not best or t < best) then
+				best = t
+			end
+		end
+	end
+	return best
+end
+
 local function buildShelf(shop, plot)
 	shop.plotModel = plot.model
 	local cf = plot.cframe * CFrame.new(SALES.shelf.pos)
@@ -478,21 +500,7 @@ local function buildShelf(shop, plot)
 		local look = Vector3.new(spotPart.CFrame.LookVector.X, 0, spotPart.CFrame.LookVector.Z)
 		if look.Magnitude > 1e-3 and G.Checkout.counterGap then
 			look = look.Unit
-			local best = nil
-			for _, d in ipairs(plot.model:GetDescendants()) do
-				local role = d:IsA("BasePart") and d:GetAttribute("Role")
-				if type(role) == "string" and role:find("카운터") then
-					local cf, h = d.CFrame, d.Size / 2
-					local ext = math.abs(cf.RightVector:Dot(look)) * h.X + math.abs(cf.UpVector:Dot(look)) * h.Y + math.abs(cf.LookVector:Dot(look)) * h.Z
-					local t = (cf.Position - spotPart.Position):Dot(look) - ext -- 앞면까지 거리
-					-- 옆으로 벗어난 카운터는 빼고 (자리에서 앞쪽 줄에 걸치는 것만)
-					local off = (cf.Position - spotPart.Position) - look * (cf.Position - spotPart.Position):Dot(look)
-					local flatOff = Vector3.new(off.X, 0, off.Z).Magnitude
-					if t > 0 and t < 15 and flatOff <= math.max(h.X, h.Z) + 0.5 and (not best or t < best) then
-						best = t
-					end
-				end
-			end
+			local best = counterDistance(plot.model, spotPart.Position, look)
 			if best and best > G.Checkout.counterGap then
 				local p = spotPart.Position + look * (best - G.Checkout.counterGap)
 				shop.standLocal = toLocal(p)
@@ -641,7 +649,19 @@ local function syncDefaultStool(plot, open)
 	end
 	-- 기준점 = 바닥 가운데 (가구 상점 가구와 같음, BuildService FLOOR_Y 0.45)
 	local rot = seat.CFrame - seat.CFrame.Position
-	local cf = CFrame.new(seat.Position.X, plot.cframe.Y + 0.45, seat.Position.Z) * rot
+	local pos = Vector3.new(seat.Position.X, plot.cframe.Y + 0.45, seat.Position.Z)
+	-- 1220 사용자 사진 25·26 "주문 손님 의자를 카운터에 더 붙여": 자리(OrderSeat)가 보는 쪽 카운터 앞면에서
+	-- 스툴 가운데까지 G.Checkout.stoolToCounter가 되게 당김 (카운터가 없거나 이미 가까우면 그대로)
+	local look = Vector3.new(seat.CFrame.LookVector.X, 0, seat.CFrame.LookVector.Z)
+	local want = G.Checkout.stoolToCounter
+	if want and look.Magnitude > 1e-3 then
+		look = look.Unit
+		local t = counterDistance(plot.model, seat.Position, look)
+		if t and t > want then
+			pos += look * (t - want)
+		end
+	end
+	local cf = CFrame.new(pos) * rot
 	if (m:GetPivot().Position - cf.Position).Magnitude > 1e-3 then
 		m:PivotTo(cf)
 	end
@@ -1635,6 +1655,13 @@ local function spawnCustomer(index)
 		end
 	end
 	local standL = stand + (shop.standSide or Vector3.xAxis) * sideSign * (2.6 + math.random() * 1.6)
+	-- 1220: 줄이 맨 앞부터 카운터를 따라 옆으로 서니(sideFrom 2), 고르는 자리는 줄 뒤(카운터 반대쪽)로 한 칸 물러서 겹치지 않게
+	if not shop.stall and CHK.sideFrom and CHK.sideFrom <= 2 and shop.shelfLocal then
+		local f = Vector3.new(shop.shelfLocal.X - stand.X, 0, shop.shelfLocal.Z - stand.Z)
+		if f.Magnitude > 1e-3 then
+			standL -= f.Unit * (CHK.gap + 0.6 + math.random() * 1.0)
+		end
+	end
 	local sx = stand.X
 	local side = math.random() < 0.5 and -1 or 1
 	local startP = local2world(plot, side * SALES.streetHalf, SALES.streetZ)
