@@ -1,7 +1,7 @@
 -- 노점 천막·파라솔 고정 시점 (묶음 1219, 사용자 사진 req-1219-3):
 --   내 노점 천막(또는 파라솔) 아래로 걸어 들어가면 작업대·진열대를 위에서 비스듬히 내려다보는 고정 화면이 되고,
 --   점프하면 천막 밖(들어오기 전 자리)으로 나가며 원래 플레이 카메라로 돌아감. 걸어서 나가도 돌아감.
--- 영역: 부지 안 StallDecor 모델(BuildService가 놓는 파라솔·천막) 속 Part "StallZone" (골목 3D 세션이 넣음).
+-- 영역: 부지 안 StallDecor 모델(BuildService가 놓는 파라솔·천막) 속 Part "StallZone" (골목 3D 세션, 속성 Kind·PlotIndex·OwnerUserId).
 --   상자 바닥 = 땅, 윗면 = 지붕·천 아래 (카메라가 이 높이 아래에 머묾). 없으면 모델 경계 상자로 대신 판정.
 -- 다른 카메라와 다투지 않음: 제작(CameraRig)이 잡고 있으면 손 떼고, 제작에서 나올 때 천막 안이면 CameraRig.afterRelease로
 --   바로 고정 시점으로 돌아옴 (1216 "나올 때 캐릭터 뒤로"는 천막 밖에서만). 꾸미기·인트로 등 다른 스크립트가 카메라를
@@ -43,7 +43,11 @@ local function myZone()
 	end
 	local z = decor:FindFirstChild("StallZone", true)
 	if z and z:IsA("BasePart") then
-		return { cf = z.CFrame, size = z.Size, ws = ws, decor = decor }
+		-- 골목 3D 세션 형식 (fix/stall-tent-1219 d3d93b4): 꾸미기 전체 상자 (바닥 = 노점 바닥, 윗면 = 천 끝).
+		-- 카메라는 지붕 아래에 있어야 하니 윗면을 15% 내려서 씀 (바닥은 그대로)
+		local h = z.Size.Y * 0.85
+		local bottom = z.CFrame * CFrame.new(0, -z.Size.Y / 2, 0)
+		return { cf = bottom * CFrame.new(0, h / 2, 0), size = Vector3.new(z.Size.X, h, z.Size.Z), ws = ws, decor = decor }
 	end
 	-- 대신: 모델 경계 상자 (모델 방향 기준). 천막은 벽 안쪽, 파라솔은 천 아래만 되게 조금 줄이고, 윗면은 지붕 아래로
 	local cf, size = decor:GetBoundingBox()
