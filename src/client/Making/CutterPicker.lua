@@ -16,6 +16,10 @@ local CREAM = UI.C.cream
 local INK = UI.C.ink
 -- 1218 "모든 팝업·버튼 배경 반투명": 나무 판·도안 카드 바탕을 UiStyle.GLASS(0.3)만큼 비침. 미리 보기 칸·등급 띠는 그대로
 local GLASS = UI.GLASS or 0.3
+-- 1219 "섬 마을" (UI 세션 fde1528): 크림 판 + 옅은 테두리 + 청록 제목 띠. UiStyle에 값이 없으면 시안 색
+local TEAL = UI.C.teal or Color3.fromRGB(63, 184, 164)
+local TEAL_D = UI.C.tealDark or Color3.fromRGB(42, 150, 132)
+local LINE = UI.C.softLine or Color3.fromRGB(227, 214, 176)
 
 local function new(class, props)
 	local o = Instance.new(class)
@@ -45,7 +49,7 @@ local function preview(parent, entry)
 		ZIndex = 33,
 		Parent = parent,
 	})
-	corner(vpf, 10)
+	corner(vpf, 13)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("Cutters")
 	local tpl = folder and folder:FindFirstChild("Cutter_" .. entry.id)
@@ -94,7 +98,7 @@ local function breadPreview(parent)
 		ZIndex = 33,
 		Parent = parent,
 	})
-	corner(vpf, 10)
+	corner(vpf, 13)
 	local ok, look = pcall(function()
 		return require(Shared:WaitForChild("DalgonaLook")).build({ s = "Circle", g = "Good", bread = true, id = 1 }, { diameter = 1.6, stick = false })
 	end)
@@ -136,35 +140,40 @@ function Picker.run(ctx, currentId)
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -10),
 		Size = UDim2.new(0.94, 0, 0.8, 0),
-		BackgroundColor3 = UI.C.wood,
+		BackgroundColor3 = UI.C.cream,
 		BackgroundTransparency = GLASS,
 		ZIndex = 31,
 		Parent = ui.root,
 	})
-	corner(panel, 20)
-	new("UIStroke", { Color = UI.C.woodDark, Thickness = 4, Parent = panel })
-	UI.gloss(0.2).Parent = panel
+	corner(panel, 28)
+	new("UIStroke", { Color = LINE, Thickness = 3, Parent = panel })
+	-- 제목 = 청록 띠 (둥근 알약, 흰 글씨)
 	local title = new("TextLabel", {
 		Text = "도안 고르기",
 		FontFace = UI.F.heavy,
-		TextSize = 26,
-		TextColor3 = UI.C.cream,
-		BackgroundTransparency = 1,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Position = UDim2.fromOffset(18, 8),
-		Size = UDim2.new(0.5, 0, 0, 34),
+		TextSize = 24,
+		TextColor3 = Color3.new(1, 1, 1),
+		BackgroundColor3 = TEAL,
+		BackgroundTransparency = GLASS,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Position = UDim2.fromOffset(14, 6),
+		Size = UDim2.fromOffset(0, 36),
+		AutomaticSize = Enum.AutomaticSize.X,
 		ZIndex = 32,
 		Parent = panel,
 	})
-	UI.stroke(UI.C.woodDark, 2.5, true).Parent = title
+	corner(title, 18)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22), Parent = title })
+	new("UIStroke", { Color = TEAL_D, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = title })
+	UI.stroke(TEAL_D, 2.2, true).Parent = title
 	new("TextLabel", {
 		Text = "등급이 높을수록 선이 많고 어려워요",
 		FontFace = UI.F.bold,
 		TextSize = 16,
-		TextColor3 = UI.C.tan,
+		TextColor3 = TEAL_D,
 		BackgroundTransparency = 1,
-		TextStrokeColor3 = UI.C.woodDark,
-		TextStrokeTransparency = 0.2,
+		TextStrokeColor3 = UI.C.cream,
+		TextStrokeTransparency = 0.3,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -18, 0, 8),
@@ -176,10 +185,10 @@ function Picker.run(ctx, currentId)
 		Name = "Grid",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(10, 46),
-		Size = UDim2.new(1, -20, 1, -54),
+		Position = UDim2.fromOffset(10, 50),
+		Size = UDim2.new(1, -20, 1, -58),
 		ScrollBarThickness = 6,
-		ScrollBarImageColor3 = UI.C.cream,
+		ScrollBarImageColor3 = TEAL,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -199,7 +208,7 @@ function Picker.run(ctx, currentId)
 	do
 		local G = require(Shared:WaitForChild("GrowthConfig"))
 		local card = new("TextButton", { Name = "Bread", Text = "", AutoButtonColor = true, BackgroundColor3 = CREAM, BackgroundTransparency = GLASS, LayoutOrder = 0, ZIndex = 32, Parent = scroll })
-		corner(card, 12)
+		corner(card, 16)
 		new("UIStroke", { Color = Color3.fromRGB(214, 150, 74), Thickness = currentId == "Bread" and 4 or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = card })
 		breadPreview(card)
 		new("TextLabel", { Text = "달고나빵", FontFace = UI.F.heavy, TextSize = 17, TextColor3 = INK, TextStrokeColor3 = CREAM, TextStrokeTransparency = 0.3, BackgroundTransparency = 1, Position = UDim2.new(0, 4, 1, -45), Size = UDim2.new(1, -8, 0, 20), ZIndex = 33, Parent = card })
@@ -222,7 +231,7 @@ function Picker.run(ctx, currentId)
 			ZIndex = 32,
 			Parent = scroll,
 		})
-		corner(card, 12)
+		corner(card, 16)
 		new("UIStroke", {
 			Color = g.color,
 			Thickness = entry.id == currentId and 4 or 2,
@@ -274,7 +283,7 @@ function Picker.run(ctx, currentId)
 				ZIndex = 34,
 				Parent = card,
 			})
-			corner(cover, 12)
+			corner(cover, 16)
 		end
 		card.Activated:Connect(function()
 			if locked then
