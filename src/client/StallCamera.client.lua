@@ -1,11 +1,12 @@
--- 노점 천막·파라솔 고정 시점 (묶음 1219, 사용자 사진 req-1219-3):
---   내 노점 천막(또는 파라솔) 아래로 걸어 들어가면 작업대·진열대를 위에서 비스듬히 내려다보는 고정 화면이 되고,
---   점프하면 천막 밖(들어오기 전 자리)으로 나가며 원래 플레이 카메라로 돌아감. 걸어서 나가도 돌아감.
--- 영역: 부지 안 StallDecor 모델(BuildService가 놓는 파라솔·천막) 속 Part "StallZone" (골목 3D 세션, 속성 Kind·PlotIndex·OwnerUserId).
---   상자 바닥 = 땅, 윗면 = 지붕·천 아래 (카메라가 이 높이 아래에 머묾). 없으면 모델 경계 상자로 대신 판정.
--- 다른 카메라와 다투지 않음: 제작(CameraRig)이 잡고 있으면 손 떼고, 제작에서 나올 때 천막 안이면 CameraRig.afterRelease로
---   바로 고정 시점으로 돌아옴 (1216 "나올 때 캐릭터 뒤로"는 천막 밖에서만). 꾸미기·인트로 등 다른 스크립트가 카메라를
---   옮기면(우리가 놓은 CFrame과 달라지면) 그동안 멈췄다가 그쪽이 Custom으로 돌려놓으면 다시 확인.
+-- 노점 천막·파라솔 안 자리 고정 (묶음 1219, 사용자 사진 req-1219-3 → 고쳐 달라고 함):
+--   내 노점 천막(또는 파라솔) 아래로 걸어 들어가면 캐릭터가 손 제작대 앞(만드는 사람 자리)에 서서 제작대를 봄.
+--   카메라는 평소 플레이 카메라 그대로 (돌려 보기·확대·축소 됨). 이동 막대·WASD로는 자리를 못 벗어나고(걷기 속도 0),
+--   점프하면 천막 밖(들어오기 전 자리)으로 나가며 걷기 속도가 돌아옴.
+--   만들기에서 X로 나오면 천막 안이면 다시 제작대 앞 자리에 섬 (CameraRig.afterRelease).
+-- 영역: 부지 안 StallDecor 모델 속 Part "StallZone" (골목 3D 세션 fix/stall-tent-1219 f1ebfd4: 바닥 = 땅,
+--   윗면 = 지붕 시작·천 가장자리, 속성 Kind·PlotIndex·OwnerUserId). 없으면 모델 경계 상자로 대신 판정.
+-- 걷기 속도: 들어올 때 값을 따로 저장해 두고 나갈 때 돌려줌. 만드는 동안 MakingClient가 0을 저장했다가 0으로 돌려놓아도
+--   자리 고정 중이라 그대로 맞음.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -15,22 +16,23 @@ local player = Players.LocalPlayer
 local Making = script.Parent:WaitForChild("Making")
 local CameraRig = require(Making:WaitForChild("CameraRig"))
 local Workstations = require(Making:WaitForChild("Workstations"))
-local ViewClear = Making:FindFirstChild("ViewClear") and require(Making.ViewClear)
 
-local FOV = 60
-local PITCH = math.rad(58) -- 내려다보는 각도 (사진 3: 위에서 비스듬히)
-local DIST_K = 0.58 -- 카메라 거리 = 작업대 상판 긴 변 × 이 값
 local CHECK_EVERY = 0.1
+local STAND_OUT = 1.8 -- 상판 앞 가장자리에서 이만큼 바깥에 섬
+local DRIFT = 1.2 -- 자리에서 이만큼 밀려나면 다시 세움
 
-local fixed = false -- 고정 시점 중
-local paused = false -- 다른 스크립트가 카메라를 잡아 잠시 멈춤
-local placed = nil -- 마지막으로 놓은 카메라 CFrame
+local locked = false -- 제작대 앞에 세워 둔 중
+local savedSpeed = nil -- 들어올 때 걷기 속도
 local lastOutside = nil -- 영역 밖에서 마지막으로 서 있던 자리 (점프로 나갈 곳)
 local acc = CHECK_EVERY
 
-local function rootPart()
+local function charParts()
 	local char = player.Character
 	return char and char:FindFirstChild("HumanoidRootPart"), char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function making()
+	return player:GetAttribute("Making") == true or CameraRig.busy()
 end
 
 -- 내 노점 영역: { cf, size, ws } 또는 nil
@@ -43,104 +45,83 @@ local function myZone()
 	end
 	local z = decor:FindFirstChild("StallZone", true)
 	if z and z:IsA("BasePart") then
-		-- 골목 3D 세션 형식 (fix/stall-tent-1219 f1ebfd4): 바닥 = 땅, 윗면 = 지붕 시작(천막)·천 가장자리(파라솔) 높이 → 그대로 씀
-		return { cf = z.CFrame, size = z.Size, ws = ws, decor = decor }
+		return { cf = z.CFrame, size = z.Size, ws = ws }
 	end
-	-- 대신: 모델 경계 상자 (모델 방향 기준). 천막은 벽 안쪽, 파라솔은 천 아래만 되게 조금 줄이고, 윗면은 지붕 아래로
 	local cf, size = decor:GetBoundingBox()
-	local key = decor:GetAttribute("StallKey")
-	local k = key == "parasol" and 0.8 or 0.9
+	local k = decor:GetAttribute("StallKey") == "parasol" and 0.8 or 0.9
 	local h = size.Y * 0.85
 	local bottom = cf.Position.Y - size.Y / 2
 	return {
 		cf = CFrame.new(cf.Position.X, bottom + h / 2, cf.Position.Z) * cf.Rotation,
 		size = Vector3.new(size.X * k, h, size.Z * k),
 		ws = ws,
-		decor = decor,
 	}
 end
 
 local function inside(zone, pos, margin)
 	local v = zone.cf:PointToObjectSpace(pos)
 	local m = margin or 0
-	return math.abs(v.X) <= zone.size.X / 2 + m and math.abs(v.Z) <= zone.size.Z / 2 + m and v.Y >= -zone.size.Y / 2 - 4 and v.Y <= zone.size.Y / 2
+	return math.abs(v.X) <= zone.size.X / 2 + m and math.abs(v.Z) <= zone.size.Z / 2 + m and v.Y >= -zone.size.Y / 2 - 4 and v.Y <= zone.size.Y / 2 + 2
 end
 
--- 고정 시점 자리: 작업대 앞(플레이어 쪽 +Z)에서 상판 가운데를 PITCH로 내려다봄. 지붕(영역 윗면) 아래로 높이 제한
-local function fixedPose(zone)
-	local ws = zone.ws
-	local origin = ws:GetPivot()
+-- 만드는 사람 자리: 작업대 프롬프트(상판 앞 가장자리 가운데, WorkstationBuilder PromptAtt) 바로 앞, 제작대를 보는 방향
+local function standCFrame(ws, root)
+	local fwd = ws:GetPivot():VectorToWorldSpace(Vector3.new(0, 0, 1)) -- 플레이어 쪽 (CameraRig와 같은 약속)
+	fwd = Vector3.new(fwd.X, 0, fwd.Z).Unit
 	local top = ws:FindFirstChild("TableTop")
-	local center, w
-	if top and top:IsA("BasePart") then
-		center = top.Position + Vector3.new(0, top.Size.Y / 2, 0)
-		w = math.max(top.Size.X, top.Size.Z)
+	local att = top and top:FindFirstChild("PromptAtt")
+	local edge
+	if att and att:IsA("Attachment") then
+		edge = att.WorldPosition
 	else
 		local cf, size = ws:GetBoundingBox()
-		center = cf.Position
-		w = math.max(size.X, size.Z)
+		edge = cf.Position + fwd * (math.min(size.X, size.Z) / 2)
 	end
-	local fwd = origin:VectorToWorldSpace(Vector3.new(0, 0, 1))
-	fwd = Vector3.new(fwd.X, 0, fwd.Z).Unit
-	local look = center - fwd * (w * 0.04)
-	local d = w * DIST_K
-	local up, back = d * math.sin(PITCH), d * math.cos(PITCH)
-	local ceiling = zone.cf.Position.Y + zone.size.Y / 2 - 0.4
-	if look.Y + up > ceiling and ceiling > look.Y + 2 then
-		local s = (ceiling - look.Y) / up
-		up, back = up * s, back * s
-	end
-	return CFrame.lookAt(look + fwd * back + Vector3.new(0, up, 0), look)
+	local p = Vector3.new(edge.X, root.Position.Y, edge.Z) + fwd * STAND_OUT
+	return CFrame.lookAt(p, p - fwd)
 end
 
-local function enter(zone)
-	local cam = workspace.CurrentCamera
-	fixed, paused = true, false
-	cam.CameraType = Enum.CameraType.Scriptable
-	cam.FieldOfView = FOV
-	placed = fixedPose(zone)
-	cam.CFrame = placed
-	if ViewClear then
-		ViewClear.start(zone.ws) -- 지붕·천·기둥이 작업대를 가리면 내 화면에서만 숨김
+local function placeAtStation(zone)
+	local root = charParts()
+	if root and player.Character then
+		player.Character:PivotTo(standCFrame(zone.ws, root))
 	end
 end
 
--- 플레이 카메라로: 캐릭터 뒤에서 보게 놓고 Custom (CameraRig.release와 같은 자리)
-local function leave()
-	local wasPaused = paused
-	fixed, paused, placed = false, false, nil
-	if ViewClear and not CameraRig.busy() then
-		ViewClear.stop()
+local function lock(zone)
+	local _, hum = charParts()
+	if not hum then
+		return
 	end
-	if wasPaused or CameraRig.busy() then
-		return -- 지금 카메라는 다른 스크립트 것
+	locked = true
+	if hum.WalkSpeed > 0 then
+		savedSpeed = hum.WalkSpeed
 	end
-	local cam = workspace.CurrentCamera
-	local root, hum = rootPart()
-	cam.FieldOfView = 70
-	if hum then
-		cam.CameraSubject = hum
-	end
-	if root then
-		local fwd = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-		fwd = fwd.Magnitude > 1e-3 and fwd.Unit or Vector3.new(0, 0, -1)
-		local head = root.Position + Vector3.new(0, 1.5, 0)
-		cam.CFrame = CFrame.lookAt(head - fwd * 11 + Vector3.new(0, 3.5, 0), head)
-		cam.Focus = CFrame.new(head)
-	end
-	cam.CameraType = Enum.CameraType.Custom
+	savedSpeed = savedSpeed or 16
+	hum.WalkSpeed = 0
+	placeAtStation(zone)
 end
 
--- 제작에서 나올 때 (CameraRig.release): 천막 안이면 바로 고정 시점
+local function unlock()
+	locked = false
+	local _, hum = charParts()
+	if hum and savedSpeed then
+		hum.WalkSpeed = savedSpeed
+	end
+	savedSpeed = nil
+end
+
+-- 만들기에서 나올 때 (CameraRig.release → 캐릭터 뒤로 카메라를 놓기 전): 천막 안이면 다시 제작대 앞에 세움.
+-- false를 돌려줘서 카메라는 1216처럼 캐릭터 뒤 → 제작대를 보는 방향으로 놓임
 CameraRig.afterRelease = function()
-	local root = rootPart()
+	local root = charParts()
 	local zone = root and myZone()
-	if zone and inside(zone, root.Position) then
-		enter(zone)
-		return true
-	end
-	if fixed then
-		fixed, paused, placed = false, false, nil
+	if zone and (locked or inside(zone, root.Position)) then
+		if not locked then
+			lock(zone)
+		else
+			placeAtStation(zone)
+		end
 	end
 	return false
 end
@@ -148,22 +129,26 @@ end
 -- 점프 = 천막 밖으로 (PC 스페이스·폰 점프 버튼 모두 JumpRequest)
 local jumping = false
 UserInputService.JumpRequest:Connect(function()
-	if not fixed or paused or jumping or CameraRig.busy() then
+	if not locked or jumping or making() then
 		return
 	end
-	local root, hum = rootPart()
+	if workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable then
+		return -- 꾸미기 등 다른 화면 중
+	end
+	local root, hum = charParts()
 	local zone = root and myZone()
 	if not (zone and hum and hum.Health > 0) then
+		unlock()
 		return
 	end
 	jumping = true
-	-- 나갈 곳: 들어오기 전 자리 (없으면 작업대 앞쪽 영역 끝 밖). 영역 가운데에서 1.5 더 멀리
 	local target = lastOutside
 	if not target or inside(zone, target, 0.5) then
 		local fwd = zone.ws:GetPivot():VectorToWorldSpace(Vector3.new(0, 0, 1))
-		local v = zone.cf:VectorToObjectSpace(Vector3.new(fwd.X, 0, fwd.Z).Unit)
+		fwd = Vector3.new(fwd.X, 0, fwd.Z).Unit
+		local v = zone.cf:VectorToObjectSpace(fwd)
 		local reach = math.abs(v.X) > math.abs(v.Z) and zone.size.X / 2 or zone.size.Z / 2
-		target = zone.cf.Position + Vector3.new(fwd.X, 0, fwd.Z).Unit * (reach + 2.5)
+		target = zone.cf.Position + fwd * (reach + 2.5)
 		target = Vector3.new(target.X, root.Position.Y, target.Z)
 	end
 	local away = Vector3.new(target.X - zone.cf.Position.X, 0, target.Z - zone.cf.Position.Z)
@@ -171,9 +156,9 @@ UserInputService.JumpRequest:Connect(function()
 		target += away.Unit * 1.5
 	end
 	local face = away.Magnitude > 1e-3 and away.Unit or root.CFrame.LookVector
+	unlock()
 	player.Character:PivotTo(CFrame.lookAt(target, target + face))
-	leave()
-	task.delay(0.3, function()
+	task.delay(0.4, function()
 		jumping = false
 	end)
 end)
@@ -184,59 +169,47 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	acc = 0
-	local cam = workspace.CurrentCamera
-	local root, hum = rootPart()
+	local root, hum = charParts()
 	if not (root and hum) or hum.Health <= 0 then
-		if fixed then
-			leave()
-		end
 		return
 	end
 	local zone = myZone()
-	local isIn = zone ~= nil and inside(zone, root.Position)
-	if not isIn and zone and not inside(zone, root.Position, 1) then
+	if not zone then
+		if locked then
+			unlock() -- 천막을 치웠거나 가게로 바뀜
+		end
+		return
+	end
+	local isIn = inside(zone, root.Position)
+	if not locked and not isIn and not inside(zone, root.Position, 1) then
 		lastOutside = root.Position
 	end
-	if CameraRig.busy() then
-		return -- 만드는 중: 제작 카메라 것 (끝나면 afterRelease)
+	if making() then
+		return -- 만드는 중: 끝나면 afterRelease
 	end
-	if fixed then
-		if not isIn then
-			leave()
-			return
-		end
-		if paused then
-			-- 다른 스크립트가 Custom으로 돌려놓으면 다시 고정
-			if cam.CameraType == Enum.CameraType.Custom then
-				enter(zone)
+	if workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable then
+		return -- 꾸미기·인트로 등 다른 화면 중
+	end
+	if locked then
+		if hum.WalkSpeed ~= 0 then
+			if hum.WalkSpeed > 0 then
+				savedSpeed = hum.WalkSpeed
 			end
-			return
+			hum.WalkSpeed = 0
 		end
-		-- 다른 스크립트가 카메라를 옮겼으면 그동안 손 뗌
-		if cam.CameraType ~= Enum.CameraType.Scriptable or (placed and (cam.CFrame.Position - placed.Position).Magnitude > 0.05) then
-			paused = true
-			if ViewClear then
-				ViewClear.stop()
-			end
-			return
+		-- 밀려나면(손님·물리) 다시 세움. 작업대를 옮겼으면 새 자리로
+		local want = standCFrame(zone.ws, root)
+		local off = Vector3.new(root.Position.X - want.Position.X, 0, root.Position.Z - want.Position.Z)
+		if off.Magnitude > DRIFT and not jumping then
+			player.Character:PivotTo(want)
 		end
-		-- 작업대·천막이 옮겨졌으면(꾸미기·성장) 따라감
-		local p = fixedPose(zone)
-		if (p.Position - placed.Position).Magnitude > 0.05 then
-			placed = p
-			cam.CFrame = p
-		end
-	elseif isIn and cam.CameraType == Enum.CameraType.Custom then
-		enter(zone)
+	elseif isIn and not jumping then
+		lock(zone)
 	end
 end)
 
 player.CharacterAdded:Connect(function()
-	if fixed then
-		fixed, paused, placed = false, false, nil
-		if ViewClear and not CameraRig.busy() then
-			ViewClear.stop()
-		end
-	end
+	locked = false
+	savedSpeed = nil
 	lastOutside = nil
 end)
