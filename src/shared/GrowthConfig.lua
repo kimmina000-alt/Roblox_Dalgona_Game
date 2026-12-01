@@ -557,8 +557,10 @@ G.FurnitureShop = {
 		-- 2026-12-01 묶음 1219 사용자 "작업대와 진열 테이블이 천막 한가운데": 둘을 합친 가운데 = x (4 + (-4 - 0.4 - 3.1)) / 2 ≈ -1.75, z 0.
 		-- 천막은 그 가운데. 파라솔은 기둥이 작업대·진열 테이블에 박히지 않게 둘 사이 틈(x -4 ~ -4.4) 뒤쪽(진열 테이블 뒤 끝 -0.67보다 가게 쪽)에 세워
 		-- 천이 가운데에 가깝게 (예전 -5.9 → -4.2)
-		{ stage = 2, key = "parasol", name = "파라솔", asset = "parasol", price = 7500, offset = Vector3.new(-4.2, 0, 0.6) },
-		{ stage = 3, key = "tent", name = "천막", asset = "tent", price = 20000, offset = Vector3.new(-1.75, 0, 0) },
+		{ stage = 2, key = "parasol", name = "파라솔", asset = "parasol", price = 7500, offset = Vector3.new(-4.2, 0, 0.6),
+			zone = Vector3.new(15, 10.8, 15) }, -- StallZone: 천 아래 (천 가장자리 높이 10.8, 천 15.1 × 15.9)
+		{ stage = 3, key = "tent", name = "천막", asset = "tent", price = 20000, offset = Vector3.new(-1.75, 0, 0),
+			zone = Vector3.new(14.5, 11.4, 14.5) }, -- StallZone: 벽 안쪽 (천막 15.5, 기둥·지붕 시작 높이 11.4)
 	},
 	-- 파라솔·천막 색 (1216 사용자 "꾸미기에서 파라솔을 누르면 색을 바꿔, 천막도"): 무료. 저장 d.stallColor[key] = 색 id ("orig" = 3D 원래 색).
 	-- 색이 들어가는 부품 = 에셋 안 속성 Tintable = true인 부품 (3D 세션이 표시). 표시가 없으면 아무 부품도 안 바뀜

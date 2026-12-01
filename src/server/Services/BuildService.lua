@@ -642,13 +642,14 @@ local function syncStall(i, d)
 	m:SetAttribute("StallDecor", def.key) -- UI 세션이 누른 모델을 알아봄 (1216)
 	applyStallColor(m, stallColorId(d, def.key))
 	-- 천막·파라솔 아래 영역 (1219, 제작 화면 세션 "천막 안에 들어가면 고정 카메라"): StallDecor 안 부품 "StallZone"
-	-- = 꾸미기 전체 상자(천 끝까지, 바닥 = 노점 자리 바닥), 방향 = 부지 방향. 투명·안 부딪힘·안 눌림(CanQuery false).
+	-- = 지붕·천 아래 서 있을 수 있는 곳 (가로세로·높이 = G.FurnitureShop.stall[].zone, 바닥 = 땅, 가운데 = 꾸미기 피벗),
+	-- 방향 = 부지 방향. 투명·안 부딪힘·안 눌림(CanQuery false). 제작 화면 세션은 상자 로컬 좌표로 안에 있는지 판정.
 	-- 속성 Kind = "parasol" | "tent", PlotIndex, OwnerUserId (부지 주인). 노점이 아니거나 1단계(없음)면 StallDecor째 없음
-	local bcf, bsize = m:GetBoundingBox()
+	local zsize = typeof(def.zone) == "Vector3" and def.zone or select(2, m:GetBoundingBox())
 	local zone = Instance.new("Part")
 	zone.Name = "StallZone"
-	zone.Size = bsize
-	zone.CFrame = bcf
+	zone.Size = zsize
+	zone.CFrame = m:GetPivot() * CFrame.new(0, zsize.Y / 2, 0)
 	zone.Transparency = 1
 	zone.Anchored = true
 	zone.CanCollide = false
