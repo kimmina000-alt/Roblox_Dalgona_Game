@@ -450,11 +450,9 @@ function EconomyService.canMake(player, shape)
 	return true
 end
 
--- 제작 시작 (세션이 열림): 나무젓가락 1쌍
+-- 제작 시작 (세션이 열림). 1216 (사용자 "만들기에 들어갔다가 X로 나오면 재료가 빠지면 안 됨"): 나무젓가락 1쌍은 시작 때가 아니라
+-- 한 판을 끝냈을 때(onMade) 뺌. 설탕·소다도 끝날 때 빼므로 취소하면 아무것도 안 씀 (canMake는 시작 전에 다 있는지만 봄)
 function EconomyService.onStart(player, _shape)
-	Data.update(player, function(d)
-		d.ingredients.chopsticks = math.max(0, (d.ingredients.chopsticks or 0) - G.ChopsticksPerRound)
-	end)
 	fire("started", player) -- 첫 60초 안내 (TutorialService)
 end
 
@@ -651,6 +649,8 @@ function EconomyService.onMade(player, shape, result)
 		for id, n in pairs(need) do
 			d.ingredients[id] = math.max(0, (d.ingredients[id] or 0) - n)
 		end
+		-- 나무젓가락 1쌍 (1216: 시작 때 → 끝날 때로)
+		d.ingredients.chopsticks = math.max(0, (d.ingredients.chopsticks or 0) - G.ChopsticksPerRound)
 		if G.storageRoom(d) > 0 or EconomyService.freeSlot(d, false, true) then -- 보관함이 꽉 차도 작업대 앞 진열에 빈 칸이 있으면
 			local item = {
 				id = EconomyService.newItemId(d),
