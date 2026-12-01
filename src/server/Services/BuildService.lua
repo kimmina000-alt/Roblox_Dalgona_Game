@@ -641,6 +641,24 @@ local function syncStall(i, d)
 	m:SetAttribute("StallKey", def.key)
 	m:SetAttribute("StallDecor", def.key) -- UI 세션이 누른 모델을 알아봄 (1216)
 	applyStallColor(m, stallColorId(d, def.key))
+	-- 천막·파라솔 아래 영역 (1219, 제작 화면 세션 "천막 안에 들어가면 고정 카메라"): StallDecor 안 부품 "StallZone"
+	-- = 꾸미기 전체 상자(천 끝까지, 바닥 = 노점 자리 바닥), 방향 = 부지 방향. 투명·안 부딪힘·안 눌림(CanQuery false).
+	-- 속성 Kind = "parasol" | "tent", PlotIndex, OwnerUserId (부지 주인). 노점이 아니거나 1단계(없음)면 StallDecor째 없음
+	local bcf, bsize = m:GetBoundingBox()
+	local zone = Instance.new("Part")
+	zone.Name = "StallZone"
+	zone.Size = bsize
+	zone.CFrame = bcf
+	zone.Transparency = 1
+	zone.Anchored = true
+	zone.CanCollide = false
+	zone.CanTouch = false
+	zone.CanQuery = false
+	zone.CastShadow = false
+	zone:SetAttribute("Kind", def.key)
+	zone:SetAttribute("PlotIndex", i)
+	zone:SetAttribute("OwnerUserId", plot.model:GetAttribute("OwnerUserId") or 0)
+	zone.Parent = m
 	m.Parent = plot.model
 end
 BuildService.syncStall = syncStall
