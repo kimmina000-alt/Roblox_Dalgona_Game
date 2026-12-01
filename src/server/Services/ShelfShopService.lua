@@ -317,7 +317,7 @@ local function restock()
 end
 
 -- 재입고 알림 (1217 사용자): 실제로 다시 채운 게 있을 때만, 골목 슈퍼·문방구 가까이 있는 사람에게 (멀리 있는 사람은 안 받음).
--- 채우기는 restockSeconds(5분)마다라 알림도 많아야 5분에 한 번. 같은 사람에게 notifyCooldown 안에 두 번은 안 보냄
+-- 채우기는 restockSeconds(1217부터 10분)마다라 알림도 많아야 10분에 한 번. 같은 사람에게 notifyCooldown 안에 두 번은 안 보냄
 local lastNotified = {} -- [player] = os.clock()
 local function shopsNear(root)
 	for _, d in ipairs(items) do
