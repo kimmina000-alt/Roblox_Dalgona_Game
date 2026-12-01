@@ -1381,7 +1381,7 @@ G.Tutorial = {
 	-- 플레이어 속성 Tutorial = 이 표의 번호. 서버가 넘김: buy = 설탕·소다를 다 가짐, presser·cutters = 그 도구를 삼.
 	-- presser·cutters는 돈이 모일 때까지 기다리는 단계 (클라가 안내 판을 작게 접음). 글은 StoryText.steps가 우선
 	steps = {
-		{ key = "buy", text = "먼저 골목 슈퍼에서 설탕이랑 소다를 사 와요. [슈퍼 가기]를 눌러 보세요", target = "shopButton" },
+		{ key = "buy", text = "먼저 골목 슈퍼에서 설탕이랑 소다를 사 와요. 돈 옆 [+]를 눌러 보세요", target = "shopButton" },
 		{ key = "go", text = "어서 와! 여기가 네 노점이란다. 반짝이는 작업대로 가 보렴", target = "workstation" },
 		{ key = "press", text = "작업대 앞에서 E를 누르면 달고나를 만들 수 있어", touchText = "작업대 앞에서 손 모양 버튼을 누르면 달고나를 만들 수 있어", target = "workstation" },
 		{ key = "make", text = "설탕을 녹이고 소다로 부풀린 다음 부어요. 위에 설탕을 뿌리면 달고나빵 완성!", target = nil },
