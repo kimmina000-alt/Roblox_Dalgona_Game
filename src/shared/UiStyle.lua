@@ -36,6 +36,12 @@ UI.C = {
 	bad = Color3.fromRGB(214, 64, 52),
 	gold = Color3.fromRGB(255, 206, 60),
 	pill = Color3.fromRGB(60, 36, 20), -- 자원 알약 바탕 (반투명)
+	-- 1218 사용자 "섬 마을 시안": 크림 판 + 청록 띠·탭 + 사탕 색 아이콘 칸 (창·버튼·알약·HUD가 씀. 위 나무색은 다른 화면이 그대로 씀)
+	teal = Color3.fromRGB(63, 184, 164),
+	tealDark = Color3.fromRGB(42, 150, 132),
+	tealLight = Color3.fromRGB(127, 211, 195),
+	cream2 = Color3.fromRGB(243, 234, 208),
+	softLine = Color3.fromRGB(227, 214, 176),
 }
 
 -- 반투명 (묶음 1218 사용자 "모든 팝업과 버튼 배경을 반투명하게", 주문 말풍선 0.3과 같게).
@@ -243,7 +249,7 @@ local DEPTH = 5
 function UI.button(props)
 	local color = props.Color or UI.C.yellow
 	local z = props.ZIndex or 1
-	local r = props.Round and "round" or (props.Radius or 14)
+	local r = props.Round and "round" or (props.Radius or 16)
 	-- 1218 반투명: 버튼 바탕(진한 그림자)은 투명, 아래 턱(Lip)만 따로 그려서 반투명 면 뒤로 진한 색이 비치지 않게
 	local btn = new("TextButton", {
 		Name = props.Name or "Button",
@@ -258,7 +264,7 @@ function UI.button(props)
 		ZIndex = z,
 		Visible = props.Visible ~= false,
 		Parent = props.Parent,
-	}, { UI.corner(r), UI.stroke(UI.C.woodDark, 2.5) })
+	}, { UI.corner(r), UI.stroke(UI.darker(color, 0.7), 2) }) -- 섬 마을: 진한 갈색 테두리 대신 같은 색 진하게
 	new("Frame", {
 		Name = "Lip",
 		AnchorPoint = Vector2.new(0, 1),
@@ -391,7 +397,7 @@ end
 ---------------------------------------------------------------- 판·카드
 -- 크림색 카드
 function UI.card(props)
-	local r = props.Radius or 14
+	local r = props.Radius or 16
 	props.Radius = nil
 	props.BackgroundColor3 = props.BackgroundColor3 or UI.C.cream
 	props.BackgroundTransparency = props.BackgroundTransparency or UI.GLASS
@@ -408,14 +414,14 @@ function UI.window(props)
 		AnchorPoint = props.AnchorPoint or Vector2.new(0.5, 0.5),
 		Position = props.Position or UDim2.fromScale(0.5, 0.53),
 		Size = props.Size or UDim2.fromOffset(640, 400),
-		BackgroundColor3 = UI.C.wood,
+		BackgroundColor3 = UI.C.cream,
 		BackgroundTransparency = UI.GLASS,
 		Visible = props.Visible == true,
 		ZIndex = z,
 		Parent = props.Parent,
-	}, { UI.corner(22), UI.stroke(UI.C.woodDark, 4), UI.gloss(0.2) })
-	-- 나무 결 (옅은 가로줄)
-	for i = 1, 3 do
+	}, { UI.corner(28), UI.stroke(UI.C.softLine, 3) })
+	-- (섬 마을 시안: 나무 결 없음)
+	for i = 1, 0 do
 		new("Frame", {
 			Name = "Grain",
 			Position = UDim2.new(0, 18, i / 4, 0),
@@ -433,50 +439,39 @@ function UI.window(props)
 		Name = "Body",
 		Position = UDim2.fromOffset(pad, top),
 		Size = UDim2.new(1, -pad * 2, 1, -top - pad),
-		BackgroundColor3 = UI.C.woodInner,
+		BackgroundColor3 = UI.C.cream2,
 		BackgroundTransparency = UI.GLASS,
 		ZIndex = z + 1,
 		Parent = outer,
-	}, { UI.corner(16), UI.stroke(UI.C.woodDark, 2) })
+	}, { UI.corner(20), UI.stroke(UI.C.softLine, 2) })
 	if props.Title then
+		-- 섬 마을: 청록 제목 띠 (둥근 알약, 흰 글씨)
 		local plank = new("Frame", {
 			Name = "Title",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.5, 0, 0, 4),
-			Size = UDim2.fromOffset(0, 54),
+			Size = UDim2.fromOffset(0, 50),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = UI.C.woodLight,
+			BackgroundColor3 = UI.C.teal,
 			ZIndex = z + 3,
 			Parent = outer,
 		}, {
-			UI.corner(12),
-			UI.stroke(UI.C.woodDark, 3),
-			UI.gloss(0.22),
-			new("UIPadding", { PaddingLeft = UDim.new(0, 34), PaddingRight = UDim.new(0, 34) }),
+			UI.corner(25),
+			UI.stroke(UI.C.tealDark, 2.5),
+			new("UIPadding", { PaddingLeft = UDim.new(0, 30), PaddingRight = UDim.new(0, 30) }),
 		})
 		UI.text({
 			Name = "Text",
 			Text = props.Title,
-			TextSize = 30,
-			TextColor3 = UI.C.cream,
-			Outline = UI.C.woodDark,
+			TextSize = 28,
+			TextColor3 = UI.C.white,
+			Outline = UI.C.tealDark,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Size = UDim2.fromScale(0, 1),
 			AutomaticSize = Enum.AutomaticSize.X,
 			ZIndex = z + 4,
 			Parent = plank,
 		})
-		-- 양 끝 못
-		for _, x in ipairs({ 0, 1 }) do
-			new("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(x, x == 0 and -18 or 18, 0.5, 0),
-				Size = UDim2.fromOffset(8, 8),
-				BackgroundColor3 = UI.C.woodDark,
-				ZIndex = z + 4,
-				Parent = plank,
-			}, { UI.corner("round") })
-		end
 	end
 	local close = UI.closeButton(outer, props.OnClose, z + 5)
 	return outer, body, close
@@ -490,12 +485,12 @@ function UI.pill(props)
 		Position = props.Position or UDim2.new(),
 		AnchorPoint = props.AnchorPoint or Vector2.zero,
 		Size = props.Size or UDim2.fromOffset(170, 40),
-		BackgroundColor3 = UI.C.pill,
-		BackgroundTransparency = 0.08,
+		BackgroundColor3 = UI.C.cream,
+		BackgroundTransparency = UI.GLASS * 0.5,
 		LayoutOrder = props.LayoutOrder or 0,
 		ZIndex = z,
 		Parent = props.Parent,
-	}, { UI.corner("round"), UI.stroke(UI.C.woodLight, 2) })
+	}, { UI.corner(14), UI.stroke(UI.C.softLine, 2) }) -- 섬 마을: 크림 둥근 칸
 	local icon = new("Frame", {
 		Name = "Icon",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -504,7 +499,7 @@ function UI.pill(props)
 		BackgroundColor3 = props.IconColor or UI.C.cream,
 		ZIndex = z + 1,
 		Parent = pill,
-	}, { UI.corner("round"), UI.stroke(UI.C.woodDark, 2.5), UI.gloss(0.2) })
+	}, { UI.corner(12), UI.stroke(UI.C.softLine, 2) }) -- 색 아이콘 칸 (둥근 네모)
 	if props.Icon then
 		UI.text({ Text = props.Icon, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = z + 2, Parent = icon })
 	end
@@ -513,7 +508,7 @@ function UI.pill(props)
 		Text = props.Text or "0",
 		FontFace = UI.F.round,
 		TextSize = props.TextSize or 22,
-		TextColor3 = UI.C.white,
+		TextColor3 = UI.C.ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Position = UDim2.fromOffset(30, 0),
 		Size = UDim2.new(1, -36, 1, 0),
@@ -606,8 +601,8 @@ function UI.bar(props)
 		Position = props.Position or UDim2.new(),
 		AnchorPoint = props.AnchorPoint or Vector2.zero,
 		Size = props.Size or UDim2.fromOffset(200, 16),
-		BackgroundColor3 = UI.C.woodDark,
-		BackgroundTransparency = 0.15,
+		BackgroundColor3 = UI.C.softLine, -- 섬 마을: 밝은 칸 (예전 진한 갈색)
+		BackgroundTransparency = 0,
 		ZIndex = z,
 		Parent = props.Parent,
 	}, { UI.corner("round") })

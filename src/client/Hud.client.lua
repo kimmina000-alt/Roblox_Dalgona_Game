@@ -37,20 +37,21 @@ local plank = new("Frame", {
 	-- 1218 사용자 "상단에 나란히 크기 맞춰서 정렬": 레벨·가게 이름판·돈·보관함·가방을 한 줄, 높이 40으로
 	Position = UDim2.fromOffset(28, 5),
 	Size = UDim2.fromOffset(210, ROW_H),
-	BackgroundColor3 = C.wood,
+	BackgroundColor3 = C.cream, -- 1218 섬 마을: 크림 둥근 칸
+	BackgroundTransparency = UI.GLASS * 0.5,
 	Parent = panel,
-}, { UI.corner(14), UI.stroke(C.woodDark, 3), UI.gloss(0.22) })
-local plotText = label({ Name = "Plot", Text = "달고나 가게", Position = UDim2.fromOffset(30, 1), Size = UDim2.new(1, -38, 0, 20), TextSize = 15, TextColor3 = C.cream, Outline = C.woodDark, ZIndex = 2, Parent = plank })
+}, { UI.corner(14), UI.stroke(C.softLine, 2) })
+local plotText = label({ Name = "Plot", Text = "달고나 가게", Position = UDim2.fromOffset(30, 1), Size = UDim2.new(1, -38, 0, 20), TextSize = 15, TextColor3 = C.ink, ZIndex = 2, Parent = plank })
 local _, expFill, expText = UI.bar({ Name = "ExpBar", Position = UDim2.fromOffset(30, 22), Size = UDim2.new(1, -40, 0, 13), Color = C.yellow, TextSize = 10, ZIndex = 2, Parent = plank })
 local lvCircle = new("Frame", {
 	Name = "LevelBadge",
 	Size = UDim2.fromOffset(50, 50),
-	BackgroundColor3 = C.woodLight,
+	BackgroundColor3 = C.teal, -- 섬 마을: 청록 동그라미
 	ZIndex = 3,
 	Parent = panel,
-}, { UI.corner("round"), UI.stroke(C.woodDark, 3.5), UI.gloss(0.3) })
-label({ Text = "LV", FontFace = UI.F.round, TextSize = 11, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 12), ZIndex = 4, Parent = lvCircle })
-local levelText = label({ Name = "Level", Text = "1", FontFace = UI.F.round, TextSize = 24, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 15), Size = UDim2.new(1, 0, 0, 28), ZIndex = 4, Parent = lvCircle })
+}, { UI.corner("round"), UI.stroke(C.cream, 3) })
+label({ Text = "LV", FontFace = UI.F.round, TextSize = 11, TextColor3 = C.cream, Outline = C.tealDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 12), ZIndex = 4, Parent = lvCircle })
+local levelText = label({ Name = "Level", Text = "1", FontFace = UI.F.round, TextSize = 24, TextColor3 = C.white, Outline = C.tealDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 15), Size = UDim2.new(1, 0, 0, 28), ZIndex = 4, Parent = lvCircle })
 
 -- 재료 줄 (0개면 빨갛게)
 local ingBar = new("Frame", {
@@ -62,12 +63,12 @@ local ingBar = new("Frame", {
 	ZIndex = 5,
 	Size = UDim2.fromOffset(0, 0),
 	AutomaticSize = Enum.AutomaticSize.XY,
-	BackgroundColor3 = C.pill,
-	BackgroundTransparency = 0.25,
+	BackgroundColor3 = C.cream, -- 섬 마을: 크림 말풍선 (글씨 진한 갈색)
+	BackgroundTransparency = UI.GLASS * 0.5,
 	Parent = panel,
 }, {
 	UI.corner(16),
-	UI.stroke(C.woodDark, 2),
+	UI.stroke(C.softLine, 2),
 	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }),
 	-- 재료가 8개(묶음 1204: 우유·커피)라 한 줄 4칸씩 접음. 묶음 1209: 디저트 재료는 그 메뉴가 열리는 레벨부터 (아래 dessertLevel)
 	new("UIGridLayout", { CellSize = UDim2.fromOffset(78, 28), CellPadding = UDim2.fromOffset(4, 2), FillDirectionMaxCells = 4, SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -91,7 +92,7 @@ for i, ing in ipairs(G.Ingredients) do
 		Text = ingPrefix(ing) .. "0",
 		FontFace = UI.F.round,
 		TextSize = 17,
-		TextColor3 = C.white,
+		TextColor3 = C.ink,
 		Position = UDim2.fromOffset(tx, 0),
 		Size = UDim2.new(1, -tx, 1, 0),
 		TextScaled = true,
@@ -135,7 +136,7 @@ stockText.Position = UDim2.fromOffset(24, 0)
 stockText.Size = UDim2.new(1, -28, 1, 0)
 
 -- 가방 버튼 (1218 사용자: 줄 끝 빨간 동그라미 자리): 누르면 재료 개수 칸을 펼치고 접음. 0개인 재료가 있으면 빨간 !
-local bagBtn = UI.button({ Name = "Bag", Text = "🎒", Color = C.woodLight, Round = true, TextSize = 24, Position = UDim2.fromOffset(BAG_X, 3), Size = UDim2.fromOffset(BAG_W, BAG_W + 2), ZIndex = 3, Parent = panel })
+local bagBtn = UI.button({ Name = "Bag", Text = "🎒", Color = C.teal, Round = true, TextSize = 24, Position = UDim2.fromOffset(BAG_X, 3), Size = UDim2.fromOffset(BAG_W, BAG_W + 2), ZIndex = 3, Parent = panel })
 local bagBadge = UI.badge(bagBtn, 4)
 bagBtn.Activated:Connect(function()
 	ingBar.Visible = not ingBar.Visible
@@ -146,16 +147,36 @@ local menu = new("Frame", {
 	Name = "Menu",
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -8, 0, 8),
-	Size = UDim2.fromOffset(72, 300),
-	BackgroundTransparency = 1,
+	Size = UDim2.fromOffset(88, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+	BackgroundColor3 = C.cream, -- 1218 섬 마을: 둥근 앱 아이콘 판
+	BackgroundTransparency = UI.GLASS * 0.5,
 	Parent = root,
-}, { new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }) })
+}, {
+	UI.corner(24),
+	UI.stroke(C.softLine, 2),
+	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 4) }),
+	new("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+})
 fit(menu)
+-- 다른 스크립트(성장·도감·꾸미기·배경음)가 넣는 칸의 이름 글씨도 크림 판에 맞게 진한 갈색으로 (흰 글씨 + 외곽선 → 갈색)
+local function captionStyle(d)
+	if d:IsA("TextLabel") and d.Parent and d.Parent.Parent == menu and d.Parent:IsA("Frame") and d.Parent.Name:match("Slot$") then
+		d.TextColor3 = C.ink
+		local st = d:FindFirstChildOfClass("UIStroke")
+		if st then
+			st:Destroy()
+		end
+	end
+end
+menu.DescendantAdded:Connect(function(d)
+	task.defer(captionStyle, d)
+end)
 -- 다른 스크립트도 같은 모양 버튼을 쓰게: 메뉴 버튼 하나 = 아이콘 버튼 + 아래 이름
 local function menuButton(name, icon, text, color, order)
 	local holder = new("Frame", { Name = name .. "Slot", LayoutOrder = order, Size = UDim2.fromOffset(72, 86), BackgroundTransparency = 1, Parent = menu })
-	local b = UI.button({ Name = name, Text = icon, Color = color, Radius = 18, TextSize = 32, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(64, 66), Parent = holder })
-	label({ Text = text, TextSize = 17, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 64), Size = UDim2.new(1, 0, 0, 20), Parent = holder })
+	local b = UI.button({ Name = name, Text = icon, Color = color, Radius = 20, TextSize = 32, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(64, 66), Parent = holder })
+	label({ Name = "Caption", Text = text, TextSize = 15, TextColor3 = C.ink, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 18), Parent = holder })
 	return b, holder
 end
 -- D54 (2026-11-25): 재료는 골목 슈퍼에 가서 삼 → [재료 상점] 버튼이 [슈퍼 가기] (누르면 바닥 길 안내, MarketClient).
@@ -473,7 +494,7 @@ local function apply(s)
 			shownIng += 1
 		end
 		ingText[ing.id].Text = ingPrefix(ing) .. n
-		ingText[ing.id].TextColor3 = n > 0 and C.white or Color3.fromRGB(255, 120, 110)
+		ingText[ing.id].TextColor3 = n > 0 and C.ink or C.bad
 		-- 보관 한도 안내 (D57): 냉장고·서랍장이 꽉 차면 "보관 한도 · 냉장고를 키워요"
 		local cap = s.ingredientMax and s.ingredientMax[ing.id] or G.IngredientMax
 		local full = n + ing.pack > cap
