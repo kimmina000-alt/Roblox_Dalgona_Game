@@ -335,7 +335,8 @@ local function announceRestock(kinds)
 	if kinds.cutter then
 		table.insert(names, "모양틀")
 	end
-	local text = (#names > 0 and table.concat(names, ", ") or "물건") .. "이 다시 들어왔어요! (골목 슈퍼 선반)"
+	-- 1218: 조사를 마지막 글자 받침에 맞춤 ("설탕·소다가", "모양틀이")
+	local text = G.josa(#names > 0 and table.concat(names, ", ") or "물건", "이", "가") .. " 다시 들어왔어요! (골목 슈퍼 선반)"
 	for _, player in ipairs(Players:GetPlayers()) do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")

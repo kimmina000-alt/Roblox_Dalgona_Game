@@ -687,7 +687,17 @@ G.Checkout = {
 	cashierSeconds = 0.8, -- 계산 알바 자동 계산 (맨 앞 손님마다)
 	-- [계산] 버튼 거리 (2026-11-26): 맨 앞 손님은 카운터 앞(CustomerSpot, 카운터 앞면에서 약 1.6), 주인은 카운터 뒤에서 약 9 →
 	-- PromptDistance 6 + 카운터 깊이 ≈ 10. 서버는 reach + 3(지연 여유)보다 멀면 거절
-	reach = 10,
+	-- 1218 사용자 사진(카운터 뒤 가까이·줄 옆 골목·카운터 앞 바깥·노점): 10 → 14. 버튼은 다른 버튼(만들기 등)이 가까워도 같이 보임
+	-- (CheckoutClient Exclusivity AlwaysShow). 손님도 카운터 쪽으로 counterGap까지 당겨 서서 카운터 뒤에서 약 8
+	reach = 14,
+	-- 1218 사용자 "손님들이 카운터에 좀 더 가깝게": 카운터 앞 자리(CustomerSpot)를 그 앞쪽 카운터(Role에 "카운터") 앞면에서
+	-- 이 거리(스터드)까지 당김. 앞면까지가 이보다 가깝거나 15보다 멀면 그대로
+	counterGap = 1.6,
+	-- 1218 사용자 "세 번째 손님부터 옆으로": 줄 k번째가 sideFrom 이상이면 뒤가 아니라 옆(주문 손님 의자 반대쪽)으로 gap씩
+	sideFrom = 3,
+	-- 1218 사용자 "주문 손님은 둥근 의자에 앉아서 기다려": 산 스툴이 없으면 이 가구(Assets.Furniture)를 주문 자리(OrderSeat)에 두고 앉힘.
+	-- 가게가 열렸을 때만 보임. nil이면 예전처럼 서서 기다림
+	defaultStool = "stool",
 	browsingMax = 3, -- 줄 말고 진열대 쪽에서 고르거나 기다리는 손님 (예전 G.Sales.maxCustomers 자리)
 }
 

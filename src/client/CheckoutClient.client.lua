@@ -89,8 +89,10 @@ local prompt = new("ProximityPrompt", {
 	ActionText = "계산",
 	ObjectText = "손님",
 	HoldDuration = 0,
-	MaxActivationDistance = CK.reach or 10, -- 카운터 뒤에서도 닿게 (G.Checkout.reach, 2026-11-26 판매 세션)
+	MaxActivationDistance = CK.reach or 14, -- 카운터 뒤에서도 닿게 (G.Checkout.reach, 2026-11-26 판매 세션, 1218 → 14)
 	RequiresLineOfSight = false,
+	-- 1218 사용자 사진(카운터 뒤·노점): 작업대 [만들기] 같은 다른 버튼이 더 가까우면 [계산]이 안 떴음 → 같이 보이게
+	Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow,
 	KeyboardKeyCode = Enum.KeyCode.E,
 	Enabled = false,
 })
