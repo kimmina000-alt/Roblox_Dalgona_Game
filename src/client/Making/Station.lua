@@ -203,9 +203,11 @@ function Station:innerRadius(h)
 end
 
 -- 보이는 국자 메시를 판정용 원기둥(Bowl) 가운데에 맞춤 (1229): 서버가 붙일 때 쓴 "그릇 중심 = 길이의 30.5% 끝쪽" 값이
--- 실제(32.3%)와 달라 그릇이 손잡이 쪽으로 약 0.07 밀려 있었음 → 반죽 원판이 테두리 한쪽으로 삐져나와 보임.
--- 서버 값도 고쳤지만(WorkstationBuilder MESH_BOWL_Z), 이미 Studio에 저장된 작업대도 맞게 내 화면에서 옮김. 높이는 그대로
-local MESH_BOWL_Z = 0.323
+-- 실제와 달라 반죽 원판이 손잡이 반대쪽 테두리로 삐져나와 보였음.
+-- 1차(4eb06cd)는 레이캐스트로 잰 32.3%를 썼는데 방향이 반대라 더 틀어짐 (정밀 충돌도 오목한 그릇 안쪽은 제대로 안 잡힘).
+-- 3차: Play 붓기 화면에서 메시를 직접 옮겨 보며 맞춘 값 28.7% (테두리가 반죽 둘레에 고르게 보임).
+-- 서버 값도 같이 고쳤지만(WorkstationBuilder MESH_BOWL_Z), 이미 Studio에 저장된 작업대도 맞게 내 화면에서 옮김. 높이는 그대로
+local MESH_BOWL_Z = 0.287
 function Station:centerLadleMesh()
 	local mesh, bowl = self.Ladle:FindFirstChild("Mesh"), self.Bowl
 	if not (mesh and mesh:IsA("BasePart") and bowl) then

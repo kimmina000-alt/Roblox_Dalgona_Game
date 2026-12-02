@@ -307,10 +307,11 @@ end
 
 -- 사용자가 만든 국자 메시(레퍼런스/dalgona_gukja.glb → ServerStorage.Assets.LadleMesh)가 있으면 그걸 쓴다.
 -- 게임 코드는 그대로 투명한 원기둥 "Bowl"(피벗, 크기 = 판정용 그릇)을 기준으로 움직이고, 메시는 Bowl에 맞춰 붙는다.
--- glb 분석: 그릇 지름 = 메시 X 크기, 그릇 중심은 경계 상자 중심에서 길이의 32.3%만큼 끝쪽 (1229에 다시 잼).
+-- glb 분석: 그릇 지름 = 메시 X 크기, 그릇 중심은 경계 상자 중심에서 길이의 28.7%만큼 끝쪽 (1229에 화면으로 다시 맞춤).
 -- Roblox로 가져오면 앞뒤가 뒤집혀서 그릇이 -Z 끝, 손잡이가 +Z 쪽이 된다.
--- 2026-12-02 (묶음 1229): 정밀 충돌로 잰 실제 그릇 중심은 32.3% (예전 30.5%면 그릇이 손잡이 쪽으로 약 0.07 밀림). 클라이언트 Station도 같은 값으로 맞춤
-local MESH_BOWL_Z = 0.323
+-- 2026-12-02 (묶음 1229): Play 붓기 화면에서 메시를 옮겨 보며 맞춘 그릇 중심 28.7% (예전 30.5%면 반죽이 손잡이 반대쪽으로 밀려 보임).
+-- 클라이언트 Station도 같은 값으로 맞춤
+local MESH_BOWL_Z = 0.287
 function Builder.attachLadleMesh(m)
 	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
 	local tpl = assets and assets:FindFirstChild("LadleMesh")
