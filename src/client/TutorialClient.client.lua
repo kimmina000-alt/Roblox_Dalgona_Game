@@ -546,7 +546,7 @@ RunService.RenderStepped:Connect(function(dt)
 		-- 1212 사용자: 완성 창(등급·완성도·뽑기 도전/포장 묻기, 결과 창)이 뜨면 안내 판을 제작 화면 아래로 (버튼을 가리지 않게)
 		local function shown(name)
 			local f = on and ms:FindFirstChild(name, true)
-			return f ~= nil and f:IsA("GuiObject") and f.Visible
+			return f and f:IsA("GuiObject") and f.Visible or false -- 1223: f가 false(제작 화면 꺼짐)일 때 오류 나던 것
 		end
 		gui.DisplayOrder = (shown("Ask") or shown("Result")) and (ms.DisplayOrder - 1) or 50
 	end
