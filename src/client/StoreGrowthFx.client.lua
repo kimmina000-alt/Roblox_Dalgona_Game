@@ -2,6 +2,7 @@
 --   새 단계 모델(속성 GrowAt): 바닥 먼지가 일고 반짝이가 피어오름 → 부품이 아래에서 솟고(벽·기둥·탁자)
 --   지붕·차양·파라솔 갓은 위에서 내려와 맞춰짐 (아래 부품부터 차례로, 살짝 넘쳤다 돌아오는 Back) → 마지막에 통통 튐.
 --   예전 단계 모델(속성 Leaving): 땅으로 가라앉으며 사라짐.
+--   1230: 지어지는 동안 뚝딱뚝딱 소리 (처음 나무 끄는 소리 + 부품 몇 개가 맞춰질 때 나무 툭툭).
 --   부품 자리는 내 화면에서만 움직임 (서버 값은 그대로, 연출이 끝나면 원래 자리).
 
 local RunService = game:GetService("RunService")
@@ -13,6 +14,30 @@ local SPREAD = 1.2 -- 맨 아래 부품 ~ 맨 위 부품 시작 간격
 local RISE = 9 -- 아래에서 솟는 깊이
 local DROP = 16 -- 위에서 내려오는 높이
 local LEAVE_TIME = 0.7
+
+-- 지어질 때 소리 (1230 사용자 "건물 지어질 때 효과음" → 3차 "망치 말고 뚝딱뚝딱 지어지는 소리", Roblox 기본 제공 ProSoundEffects)
+--   처음: 나무 끌어다 놓는 소리 "Wood Drag Railroad Tie 2" (3.1초), 부품이 맞춰질 때: 나무끼리 툭툭 "Wood Hits Wood 1·2·3"
+local HAMMER_BURST = "rbxassetid://9120843043"
+local HAMMER_HITS = { "rbxassetid://9120891273", "rbxassetid://9120891270", "rbxassetid://9120891455" }
+
+local function playAt(part, id, volume, speed)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = volume or 0.7
+	s.PlaybackSpeed = speed or 1
+	s.RollOffMinDistance = 20
+	s.RollOffMaxDistance = 160
+	s.Parent = part
+	s:Play()
+	s.Ended:Connect(function()
+		s:Destroy()
+	end)
+	task.delay(6, function()
+		if s.Parent then
+			s:Destroy()
+		end
+	end)
+end
 
 local function parts(m)
 	local list = {}
@@ -97,6 +122,7 @@ local function grow(m)
 		return
 	end
 	local pivot = m:GetPivot()
+	local baseScale = m:GetScale() -- 1230: 3D 모델 배율이 1이 아님(Stage1·2 = 2, 3~5 = 5) → 튀기는 크기는 이 배율에 곱함
 	local foot = m:GetAttribute("FootSize") or Vector3.new(20, 12, 20)
 
 	-- 모두 숨기고 원래 자리 기억
@@ -117,6 +143,7 @@ local function grow(m)
 	local sparkPart, sparkE = sparkles(pivot.Position, foot)
 	dustE:Emit(45)
 	sparkE.Rate = 45
+	playAt(dustPart, HAMMER_BURST, 0.45)
 
 	local last = 0
 	for i, e in ipairs(info) do
@@ -129,6 +156,10 @@ local function grow(m)
 			end
 			p.CFrame = e.home + Vector3.new(0, e.fromTop and DROP or -RISE, 0)
 			p.LocalTransparencyModifier = 0
+			-- 부품이 맞춰질 때 가끔 탕! (전부 치면 시끄러워서 몇 개만)
+			if i % math.max(math.floor(#info / 6), 1) == 0 and dustPart.Parent then
+				playAt(dustPart, HAMMER_HITS[(i % #HAMMER_HITS) + 1], 0.55, 0.95 + (i % 3) * 0.05)
+			end
 			local style = e.fromTop and Enum.EasingStyle.Bounce or Enum.EasingStyle.Back
 			TweenService:Create(p, TweenInfo.new(PART_TIME, style, Enum.EasingDirection.Out), { CFrame = e.home }):Play()
 		end)
@@ -155,7 +186,7 @@ local function grow(m)
 			if t >= keys[#keys][1] or not m.Parent then
 				conn:Disconnect()
 				if m.Parent then
-					m:ScaleTo(1)
+					m:ScaleTo(baseScale)
 				end
 				return
 			end
@@ -168,7 +199,7 @@ local function grow(m)
 					break
 				end
 			end
-			m:ScaleTo(s)
+			m:ScaleTo(baseScale * s)
 		end)
 	end)
 

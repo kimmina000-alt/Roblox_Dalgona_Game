@@ -1,14 +1,26 @@
--- 노점 → 작은 가게 → 큰 가게 성장 시험 (2026-12-02 묶음 1229, 사용자 "Store_1202의 1·2·3을 성장 단계로")
---   단독 시험용: 돈·레벨 조건 없음, 저장 안 함, 경제·가게 부지와 연결 안 함.
---   모델: ServerStorage.Assets.Store1202_Stage1 (파라솔 탁자 2개 + 입간판) / _Stage2 (빨강 지붕 작은 노점) / _Stage3 (파랑 지붕 큰 가게)
---     = 사용자 1202 store.glb ×5를 단계별로 나눈 것. 기준점 = 바닥 가운데, 앞 = -Z, 속성 FootSize = 크기.
---   자리: Workspace에 StoreGrowthSite(부품이나 모델)가 있으면 그 바닥 가운데, 없으면 (260, 0, -60) (골목 밖 빈 땅).
---   Workspace.StoreGrowth 폴더에 지금 단계 모델 하나 + 앞에 [성장] 버튼(ProximityPrompt, PromptStyle이 꾸밈).
---   누르면 지금 모델에 속성 Leaving → 클라이언트가 가라앉히고, 새 모델은 속성 GrowAt(서버 시각)과 함께 놓임 →
---   클라이언트 StoreGrowthFx가 먼지·반짝임 + 부품이 솟거나 내려와 맞춰지고 통통 튀는 연출.
---   시험: Play 중 서버에서 workspace.StoreGrowth:SetAttribute("SetStage", 1) 하면 그 단계로 다시 놓음.
+-- 가게 성장 시험 (2026-12-02 묶음 1229 → 1230 5단계, 사용자 결정)
+--   단독 시험용: 돈·레벨 조건 없음, 저장 안 함, 경제·가게 부지 6칸과 연결 안 함. 자리는 한 곳.
+--   단계 (성장 버튼으로 차례로, ServerStorage.Assets.Store1230_Stage<n>, 기준점 = 바닥 가운데, 앞 = -Z, 속성 FootSize):
+--     1 손 작업대(모양만)  2 작업대 + 파라솔  3 작은 나무 노점  4 중간 가게  5 큰 가게
+--     1·2단계는 3D 세션 Store1230_Stage1·2 (작업대 복제 + 파라솔). 없으면 작업대 틀(Assets.WorkstationTemplate / Workspace.WorkstationLayout) 겉모습 복제 +
+--     Assets.Store1230_ParasolTable의 파라솔(MatGroup=parasol 기둥 + 갓 Cone)로 여기서 만듦.
+--   자리: Workspace.StoreGrowthSite(부품이나 모델) 바닥 가운데 (부품 방향 그대로, 문 = -Z), 없으면 (260, 0, -60).
+--   Workspace.StoreGrowth 폴더: 지금 단계 모델 하나 + Furniture(놓은 가구) + 앞에 [성장]·[꾸미기] 버튼.
+--   성장: 지금 모델에 속성 Leaving → 클라이언트가 가라앉힘, 새 모델은 속성 GrowAt과 함께 → StoreGrowthFx 연출·망치 소리.
+--   꾸미기 (클라 StoreGrowthDecor, Remotes.StoreGrowthAction):
+--     색: MatGroup마다 팔레트(shared/StoreGrowthRules) 번호. 단계가 바뀌어도 그대로 칠함. light는 그 색으로 빛남(Light 색도).
+--         칠할 때 텍스처(TextureID)는 빼고 색만, 0번 = 원래 모습. Material(유리 Glass 등)은 건드리지 않음.
+--     가구: Assets.Furniture.<key>를 건물 안쪽(모델 속성 InteriorSize·InteriorCenter)에 놓고 옮김. 커지면 상대 자리를 지키며 새 안쪽에 넣음.
+--   간판: 부품 속성 SignBoard=true에 "<표시 이름>의 가게" (성장 버튼을 누른 사람).
+--   시험: Play 중 서버에서 workspace.StoreGrowth:SetAttribute("SetStage", 3) 하면 그 단계로 놓음.
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local R = require(Shared:WaitForChild("StoreGrowthRules"))
+local UI = require(Shared:WaitForChild("UiStyle"))
 
 local StoreGrowth = {}
 
@@ -16,7 +28,7 @@ local DEFAULT_SITE = CFrame.new(260, 0, -60)
 local LEAVE_TIME = 0.7 -- 예전 단계가 가라앉는 시간 (클라 연출과 맞춤)
 local NEW_DELAY = 0.45 -- 예전 단계가 가라앉기 시작하고 새 단계를 놓기까지
 local GROW_TIME = 2.6 -- 새 단계 연출 동안 버튼 잠금
-local MAX_STAGE = 3
+local MAX_STAGE = R.MAX_STAGE
 
 local function siteCFrame()
 	local m = workspace:FindFirstChild("StoreGrowthSite")
@@ -30,31 +42,333 @@ local function siteCFrame()
 	return DEFAULT_SITE
 end
 
-function StoreGrowth.init()
+---------------------------------------------------------------- 1·2단계 임시 모델
+local function stripGame(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("LuaSourceContainer") or d:IsA("ProximityPrompt") or d:IsA("ClickDetector") or d:IsA("Sound") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	for k in pairs(root:GetAttributes()) do
+		root:SetAttribute(k, nil)
+	end
+end
+
+-- 바닥 가운데 기준점 + FootSize 넣기 (방향은 그대로)
+local function setBase(m)
+	local cf, size = m:GetBoundingBox()
+	m.WorldPivot = cf - cf.UpVector * (size.Y / 2)
+	m:SetAttribute("FootSize", size)
+end
+
+local function workstationLook()
 	local assets = ServerStorage:FindFirstChild("Assets")
+	local src = assets and assets:FindFirstChild("WorkstationTemplate") or workspace:FindFirstChild("WorkstationLayout")
+	if not src then
+		return nil
+	end
+	local m = Instance.new("Model")
+	for _, c in ipairs(src:GetChildren()) do
+		if c:IsA("BasePart") or c:IsA("Model") or c:IsA("Folder") then
+			c:Clone().Parent = m
+		end
+	end
+	stripGame(m)
+	-- 작업대 방향: 틀 기준점 방향 그대로 (앞 = -Z)
+	local pv = src:IsA("Model") and src:GetPivot() or CFrame.new()
+	local cf, size = m:GetBoundingBox()
+	m.WorldPivot = CFrame.new(cf.X, cf.Y - size.Y / 2, cf.Z) * pv.Rotation
+	m:PivotTo(CFrame.new())
+	setBase(m)
+	m:PivotTo(CFrame.new())
+	return m
+end
+
+local function fallbackStage(n, assets)
+	local ws = workstationLook()
+	if not ws then
+		return nil
+	end
+	ws.Name = "Store1230_Stage" .. n
+	if n == 2 then
+		local pt = assets:FindFirstChild("Store1230_Parasol") or assets:FindFirstChild("Store1230_ParasolTable") -- 1230 2차: 파라솔 세트 이름이 Store1230_Parasol로 바뀜
+		if pt then
+			local foot = ws:GetAttribute("FootSize")
+			local pole
+			local picked = {}
+			for _, d in ipairs(pt:GetDescendants()) do
+				if d:IsA("BasePart") and (d:GetAttribute("MatGroup") == "parasol" or d.Name:match("^Cone")) then
+					table.insert(picked, d)
+					if d:GetAttribute("MatGroup") == "parasol" then
+						pole = d
+					end
+				end
+			end
+			-- 기둥을 작업대 오른쪽 옆에 세움 (갓은 같은 만큼 옮겨서 작업대 위를 덮음)
+			local base = pt:GetPivot()
+			local poleRel = pole and base:PointToObjectSpace(pole.Position) or Vector3.zero
+			local shift = CFrame.new(foot.X / 2 + 1.2 - poleRel.X, 0, -poleRel.Z) * base:Inverse()
+			for _, p in ipairs(picked) do
+				local c = p:Clone()
+				c:ClearAllChildren()
+				for _, ch in ipairs(p:GetChildren()) do
+					if ch:IsA("SurfaceAppearance") or ch:IsA("Light") then
+						ch:Clone().Parent = c
+					end
+				end
+				c.CFrame = shift * p.CFrame
+				c.Anchored = true
+				c:SetAttribute("MatGroup", "parasol")
+				c.Parent = ws
+			end
+		end
+		-- 기준점은 작업대 가운데 그대로 (파라솔이 옆에 붙어도 작업대가 자리 가운데), 크기만 다시
+		local _, size = ws:GetBoundingBox()
+		ws:SetAttribute("FootSize", size)
+	end
+	return ws
+end
+
+---------------------------------------------------------------- 단계 정보 (가구 안쪽 범위)
+local WALL = 1.5 -- 안쪽 범위가 없는 건물(3단계~): FootSize에서 벽 두께만큼 뺌
+
+local function stageInfo(m, site, n)
+	-- 3D 세션 속성: 3~5단계 InteriorSize·InteriorCenter, 1~5단계 InnerSize·InnerOffset (같은 뜻: 안쪽 크기 · 기준점에서 안쪽 가운데)
+	local inSize = m:GetAttribute("InteriorSize") or m:GetAttribute("InnerSize")
+	local inC = m:GetAttribute("InteriorCenter") or m:GetAttribute("InnerOffset")
+	local info
+	if typeof(inSize) == "Vector3" and typeof(inC) == "Vector3" then
+		info = { cx = inC.X, cz = inC.Z, sx = inSize.X, sz = inSize.Z, floor = inC.Y - inSize.Y / 2, blocks = {} }
+		if n <= 2 then
+			-- 노점: 범위에 작업대 자리도 들어 있어서 작업대(파라솔 말고) 상자는 막음
+			local mn, mx
+			local pv = m:GetPivot()
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") and d:GetAttribute("MatGroup") ~= "parasol" and d.Transparency < 1 then
+					-- 돌아간 부품도 정확한 상자로 (1230 시험: 반지름으로 잡으면 너무 커서 작업대 둘레 3칸에 가구가 안 들어갔음)
+					local cf = pv:ToObjectSpace(d.CFrame)
+					local h = d.Size / 2
+					local ex = math.abs(cf.RightVector.X) * h.X + math.abs(cf.UpVector.X) * h.Y + math.abs(cf.LookVector.X) * h.Z
+					local ez = math.abs(cf.RightVector.Z) * h.X + math.abs(cf.UpVector.Z) * h.Y + math.abs(cf.LookVector.Z) * h.Z
+					local lo, hi = Vector3.new(cf.X - ex, 0, cf.Z - ez), Vector3.new(cf.X + ex, 0, cf.Z + ez)
+					mn = mn and mn:Min(lo) or lo
+					mx = mx and mx:Max(hi) or hi
+				end
+			end
+			if mn then
+				local c, hs = (mn + mx) / 2, (mx - mn) / 2
+				table.insert(info.blocks, { c.X, c.Z, hs.X, hs.Z })
+			end
+		end
+	elseif n >= 3 then
+		local cf, size = m:GetBoundingBox()
+		local rel = m:GetPivot():PointToObjectSpace(cf.Position)
+		local foot = m:GetAttribute("FootSize") or size
+		info = { cx = rel.X, cz = rel.Z, sx = math.max(foot.X - WALL * 2, 2), sz = math.max(foot.Z - WALL * 2, 2), floor = 0, blocks = {} }
+	else
+		-- 노점(1·2단계): 작업대 둘레 바깥 마당, 작업대 자리는 막음
+		local cf, size = m:GetBoundingBox()
+		local rel = m:GetPivot():PointToObjectSpace(cf.Position)
+		info = {
+			cx = rel.X,
+			cz = rel.Z,
+			sx = size.X + 18,
+			sz = size.Z + 18,
+			floor = 0,
+			blocks = { { rel.X, rel.Z, size.X / 2, size.Z / 2 } },
+		}
+	end
+	-- 바닥 높이: 안쪽 가운데에서 아래로 쏴서 건물 바닥 윗면 (2스터드 넘게 높으면 카운터 등이라 무시)
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { m }
+	local from = site * Vector3.new(info.cx, info.floor + 2.5, info.cz)
+	local res = workspace:Raycast(from, -site.UpVector * 4, rp)
+	if res then
+		local y = site:PointToObjectSpace(res.Position).Y
+		if y > info.floor - 0.5 and y < info.floor + 2 then
+			info.floor = y
+		end
+	end
+	return info
+end
+
+---------------------------------------------------------------- 색·간판
+local warnedSA = false
+local function paint(m, colors)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local g = d:GetAttribute("MatGroup")
+			local c = g and R.color(g, colors[g])
+			if g and R.PALETTE[g] then
+				if d:GetAttribute("OrigColor") == nil then
+					d:SetAttribute("OrigColor", d.Color)
+					if d:IsA("MeshPart") then
+						d:SetAttribute("OrigTex", d.TextureID)
+					end
+				end
+				if R.KEEP_TEXTURE[g] then
+					-- 나뭇결 살리고 색만 (1230 3차): SurfaceAppearance.Color로 물들임. 3D 세션이 넣은 SurfaceAppearance가 있으면 그걸,
+					-- 없으면 TextureID로 하나 만들어 봄 (ColorMap을 코드로 못 넣으면 텍스처 그대로 두고 칠하지 않음)
+					local sa = d:FindFirstChildOfClass("SurfaceAppearance")
+					if not sa and d:IsA("MeshPart") and d.TextureID ~= "" and c then
+						local okMake = pcall(function()
+							local n = Instance.new("SurfaceAppearance")
+							n.Name = "TintSA"
+							n.ColorMap = d.TextureID
+							n.Parent = d
+							sa = n
+						end)
+						if not okMake and not warnedSA then
+							warnedSA = true
+							warn("[StoreGrowth] SurfaceAppearance를 코드로 만들 수 없음 → 나무는 텍스처 그대로 (3D 세션이 넣어 주면 칠해짐)")
+						end
+					end
+					if sa then
+						pcall(function()
+							sa.Color = c or Color3.new(1, 1, 1)
+						end)
+					elseif not (d:IsA("MeshPart") and d.TextureID ~= "") then
+						-- 그림 없는 나무 부품(작업대 Part·HandTable·3·4단계 간판판): 색을 그대로 바꿈
+						d.Color = c or d:GetAttribute("OrigColor")
+					end
+				elseif c then
+					d.Color = c
+					if d:IsA("MeshPart") then
+						d.TextureID = ""
+					end
+				else
+					d.Color = d:GetAttribute("OrigColor")
+					if d:IsA("MeshPart") then
+						d.TextureID = d:GetAttribute("OrigTex") or d.TextureID
+					end
+				end
+				if g == "light" then
+					for _, l in ipairs(d:GetDescendants()) do
+						if l:IsA("Light") then
+							if l:GetAttribute("OrigColor") == nil then
+								l:SetAttribute("OrigColor", l.Color)
+							end
+							l.Color = c or l:GetAttribute("OrigColor")
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- 간판판이 여러 조각이면 가장 큰 판에만 글씨 (1230 Stage4 Cube.045/Cube.0462, Stage5 Cube.0932/Cube.109)
+local function setSign(m, ownerName)
+	local best, bestA
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and d:GetAttribute("SignBoard") then
+			local a = d.Size.X * d.Size.Y
+			if not bestA or a > bestA then
+				best, bestA = d, a
+			end
+		end
+	end
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and d:GetAttribute("SignBoard") then
+			local gui = d:FindFirstChild("OwnerSign")
+			if not ownerName or ownerName == "" or d ~= best then
+				if gui then
+					gui:Destroy()
+				end
+			else
+				if not gui then
+					gui = Instance.new("SurfaceGui")
+					gui.Name = "OwnerSign"
+					gui.Face = Enum.NormalId.Front -- 앞 = -Z (모델 앞). 속성 SignFace가 있으면 그 면
+					local sf = d:GetAttribute("SignFace")
+					if typeof(sf) == "EnumItem" then
+						gui.Face = sf
+					elseif type(sf) == "string" then
+						pcall(function()
+							gui.Face = Enum.NormalId[sf]
+						end)
+					end
+					gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+					gui.PixelsPerStud = 40
+					gui.LightInfluence = 0.3
+					gui.Parent = d
+					local t = Instance.new("TextLabel")
+					t.Name = "Text"
+					t.BackgroundTransparency = 1
+					t.AnchorPoint = Vector2.new(0.5, 0.5)
+					t.Position = UDim2.fromScale(0.5, 0.5)
+					t.Size = UDim2.fromScale(0.86, 0.7)
+					t.FontFace = UI.F.heavy
+					t.TextScaled = true
+					t.TextColor3 = UI.C.ink
+					t.Parent = gui
+					local st = Instance.new("UIStroke")
+					st.Color = UI.C.white
+					st.Thickness = 3
+					st.Parent = t
+				end
+				gui.Text.Text = ownerName .. "의 가게"
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------- 시작
+function StoreGrowth.init()
+	-- 작업대 틀이 Workspace → ServerStorage로 옮겨지는 동안 기다릴 수 있어서 따로 돌림 (ServerMain을 막지 않게)
+	task.spawn(StoreGrowth.start)
+end
+
+function StoreGrowth.start()
+	local assets = ServerStorage:FindFirstChild("Assets")
+	if not assets then
+		warn("[StoreGrowth] ServerStorage.Assets 없음 → 끔")
+		return
+	end
 	local templates = {}
 	for i = 1, MAX_STAGE do
-		templates[i] = assets and assets:FindFirstChild("Store1202_Stage" .. i)
+		templates[i] = assets:FindFirstChild("Store1230_Stage" .. i)
+		if not templates[i] and i <= 2 then
+			for _ = 1, 20 do
+				templates[i] = fallbackStage(i, assets)
+				if templates[i] then
+					break
+				end
+				task.wait(0.5)
+			end
+			if templates[i] then
+				print("[StoreGrowth] Store1230_Stage" .. i .. " 없음 → 작업대 복제로 임시 모델")
+			end
+		end
 		if not templates[i] then
-			warn("[StoreGrowth] ServerStorage.Assets.Store1202_Stage" .. i .. " 없음 → 끔")
+			warn("[StoreGrowth] ServerStorage.Assets.Store1230_Stage" .. i .. " 없음 → 끔")
 			return
 		end
 	end
+	local furnAssets = assets:FindFirstChild("Furniture")
 
 	local site = siteCFrame()
 	local folder = Instance.new("Folder")
 	folder.Name = "StoreGrowth"
 	folder:SetAttribute("SiteCFrame", site)
 
-	local promptPart = Instance.new("Part")
-	promptPart.Name = "PromptPart"
-	promptPart.Anchored = true
-	promptPart.CanCollide = false
-	promptPart.CanTouch = false
-	promptPart.CanQuery = false
-	promptPart.Transparency = 1
-	promptPart.Size = Vector3.new(1, 1, 1)
-	promptPart.Parent = folder
+	local function promptAt(name)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.Transparency = 1
+		p.Size = Vector3.new(1, 1, 1)
+		p.Parent = folder
+		return p
+	end
+	local promptPart = promptAt("PromptPart")
+	local decorPart = promptAt("DecorPart")
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "GrowPrompt"
@@ -65,11 +379,50 @@ function StoreGrowth.init()
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = promptPart
 
+	-- [꾸미기]: 클라이언트 StoreGrowthDecor가 Triggered를 받아 창을 엶 (서버는 아무것도 안 함)
+	local decorPrompt = Instance.new("ProximityPrompt")
+	decorPrompt.Name = "DecorPrompt"
+	decorPrompt.ActionText = "꾸미기"
+	decorPrompt.ObjectText = "가게 꾸미기"
+	decorPrompt.KeyboardKeyCode = Enum.KeyCode.F
+	decorPrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	decorPrompt.HoldDuration = 0
+	decorPrompt.MaxActivationDistance = 14
+	decorPrompt.RequiresLineOfSight = false
+	decorPrompt.Parent = decorPart
+
+	local furnFolder = Instance.new("Folder")
+	furnFolder.Name = "Furniture"
+	furnFolder.Parent = folder
+
 	folder.Parent = workspace
 
 	local current
 	local stage = 0
 	local busy = false
+	local info -- 지금 단계 안쪽 범위
+	local colors = {} -- [MatGroup] = 팔레트 번호
+	local ownerName = ""
+	local items = {} -- 놓은 가구 { id, key, x, z, r, hx, hz, model }
+	local nextId = 1
+	local version = 0
+
+	local function bump()
+		version += 1
+		folder:SetAttribute("Version", version)
+	end
+
+	local function furnCFrame(f)
+		return site * CFrame.new(f.x, info.floor, f.z) * CFrame.Angles(0, f.r * math.pi / 2, 0)
+	end
+
+	local function placeFurniture()
+		for _, f in ipairs(items) do
+			if f.model then
+				f.model:PivotTo(furnCFrame(f))
+			end
+		end
+	end
 
 	local function place(n, animate)
 		n = math.clamp(n, 1, MAX_STAGE)
@@ -90,14 +443,25 @@ function StoreGrowth.init()
 			local m = templates[n]:Clone()
 			m.Name = "Stage" .. n
 			m:PivotTo(site)
+			paint(m, colors)
+			setSign(m, ownerName)
 			if animate then
 				m:SetAttribute("GrowAt", workspace:GetServerTimeNow())
 			end
 			m.Parent = folder
 			current = m
+			local newInfo = stageInfo(m, site, n)
+			if info then
+				R.carry(info, newInfo, items)
+			end
+			info = newInfo
+			folder:SetAttribute("FloorY", info.floor)
+			placeFurniture()
 			local foot = m:GetAttribute("FootSize") or Vector3.new(20, 10, 20)
-			promptPart.CFrame = site * CFrame.new(0, 4, -foot.Z / 2 - 2)
+			promptPart.CFrame = site * CFrame.new(-3, 4, -foot.Z / 2 - 2)
+			decorPart.CFrame = site * CFrame.new(3, 4, -foot.Z / 2 - 2)
 			prompt.ObjectText = string.format("가게 %d단계", n)
+			bump()
 			if n < MAX_STAGE then
 				task.delay(animate and GROW_TIME or 0, function()
 					if stage == n and current == m then
@@ -113,11 +477,12 @@ function StoreGrowth.init()
 		end
 	end
 
-	prompt.Triggered:Connect(function()
+	prompt.Triggered:Connect(function(player)
 		if busy or stage >= MAX_STAGE then
 			return
 		end
 		busy = true
+		ownerName = player.DisplayName
 		place(stage + 1, true)
 		task.delay(NEW_DELAY + GROW_TIME, function()
 			busy = false
@@ -133,8 +498,158 @@ function StoreGrowth.init()
 		end
 	end)
 
+	---------------------------------------------------------------- 꾸미기 요청
+	local function state()
+		local list = {}
+		for _, f in ipairs(items) do
+			table.insert(list, { id = f.id, key = f.key, x = f.x, z = f.z, r = f.r, hx = f.hx, hz = f.hz })
+		end
+		local catalog = {}
+		for _, c in ipairs(R.FURNITURE) do
+			if furnAssets and furnAssets:FindFirstChild(c.key) then
+				table.insert(catalog, c.key)
+			end
+		end
+		return {
+			ok = true,
+			stage = stage,
+			info = info,
+			colors = colors,
+			furn = list,
+			catalog = catalog,
+		}
+	end
+
+	local function findItem(id)
+		for i, f in ipairs(items) do
+			if f.id == id then
+				return f, i
+			end
+		end
+	end
+
+	local function fail(reason)
+		local s = state()
+		s.ok = false
+		s.reason = reason
+		return s
+	end
+
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	if not remotes then
+		remotes = Instance.new("Folder")
+		remotes.Name = "Remotes"
+		remotes.Parent = ReplicatedStorage
+	end
+	local fn = Instance.new("RemoteFunction")
+	fn.Name = "StoreGrowthAction"
+	fn.Parent = remotes
+
+	local last = {}
+	fn.OnServerInvoke = function(player, what, a, b, c, d)
+		if not info then
+			return { ok = false, reason = "준비 중" }
+		end
+		local now = os.clock()
+		if what ~= "get" and last[player] and now - last[player] < 0.05 then
+			return fail("천천히 눌러 주세요")
+		end
+		last[player] = now
+		if what == "get" then
+			return state()
+		elseif what == "color" then
+			local g, idx = a, tonumber(b)
+			if type(g) ~= "string" or not R.PALETTE[g] or not idx then
+				return fail("없는 색")
+			end
+			idx = math.floor(idx)
+			if idx < 0 or idx > #R.PALETTE[g] then
+				return fail("없는 색")
+			end
+			colors[g] = idx > 0 and idx or nil
+			if current then
+				paint(current, colors)
+			end
+			bump()
+			return state()
+		elseif what == "add" then
+			local key = a
+			local tpl = type(key) == "string" and furnAssets and furnAssets:FindFirstChild(key)
+			local known = false
+			for _, cdef in ipairs(R.FURNITURE) do
+				known = known or cdef.key == key
+			end
+			if not (tpl and known) then
+				return fail("없는 가구")
+			end
+			if #items >= R.MAX_FURNITURE then
+				return fail("가구는 " .. R.MAX_FURNITURE .. "개까지")
+			end
+			local _, size = tpl:GetBoundingBox()
+			local f = {
+				id = nextId,
+				key = key,
+				r = 0,
+				hx = math.ceil(size.X / 2 / R.SNAP) * R.SNAP,
+				hz = math.ceil(size.Z / 2 / R.SNAP) * R.SNAP,
+			}
+			local x, z = R.findSpot(info, items, f, info.cx, info.cz, 0)
+			if not x then
+				return fail("놓을 빈자리가 없어요")
+			end
+			nextId += 1
+			f.x, f.z = x, z
+			local m = tpl:Clone()
+			m.Name = "F" .. f.id
+			m:SetAttribute("FurnId", f.id)
+			m:SetAttribute("FurnKey", key)
+			for _, p in ipairs(m:GetDescendants()) do
+				if p:IsA("BasePart") then
+					p.Anchored = true
+				end
+			end
+			f.model = m
+			table.insert(items, f)
+			m:PivotTo(furnCFrame(f))
+			m.Parent = furnFolder
+			bump()
+			local s = state()
+			s.id = f.id
+			return s
+		elseif what == "move" then
+			local f = findItem(tonumber(a))
+			local x, z, r = tonumber(b), tonumber(c), tonumber(d)
+			if not (f and x and z and r) then
+				return fail("없는 가구")
+			end
+			r = math.floor(r) % 4
+			x, z = R.snap(x), R.snap(z)
+			local ok, reason = R.check(info, items, f, x, z, r)
+			if not ok then
+				return fail(reason)
+			end
+			f.x, f.z, f.r = x, z, r
+			f.model:PivotTo(furnCFrame(f))
+			bump()
+			return state()
+		elseif what == "remove" then
+			local f, i = findItem(tonumber(a))
+			if not f then
+				return fail("없는 가구")
+			end
+			table.remove(items, i)
+			f.model:Destroy()
+			bump()
+			return state()
+		end
+		return fail("모르는 요청")
+	end
+	Players.PlayerRemoving:Connect(function(p)
+		last[p] = nil
+	end)
+
 	place(1, false)
-	print(string.format("[StoreGrowth] 성장 시험 가게 1단계 (%.0f, %.0f, %.0f)", site.X, site.Y, site.Z))
+	print(string.format("[StoreGrowth] 성장 시험 가게 1단계 (%.0f, %.0f, %.0f), 5단계까지", site.X, site.Y, site.Z))
 end
 
 return StoreGrowth
