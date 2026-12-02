@@ -500,9 +500,21 @@ skip.Activated:Connect(function()
 end)
 
 -- 돈 (presser·cutters 단계가 돈이 모였는지 봄): HUD와 같은 PlayerState
+-- 1225: 돈이 처음 오거나 바뀌면 돈을 기다리는 단계(presser·cutters)를 다시 그림
+-- (접속 때 돈을 받기 전에 '접힌' 판으로 그려진 뒤 다시 안 그려져서, 이미 돈이 있어도 화살표가 꺼져 있던 것)
+local function setMoney(v)
+	v = tonumber(v)
+	if v == nil or v == money then
+		return
+	end
+	money = v
+	if current > 0 and TOOL_NAME[stepKey] then
+		show(current)
+	end
+end
 Remotes:WaitForChild("PlayerState").OnClientEvent:Connect(function(st)
-	if type(st) == "table" and type(st.coins) == "number" then
-		money = st.coins
+	if type(st) == "table" then
+		setMoney(st.coins)
 	end
 end)
 task.spawn(function()
@@ -510,7 +522,7 @@ task.spawn(function()
 		return Remotes:WaitForChild("GetPlayerState"):InvokeServer()
 	end)
 	if ok and type(st) == "table" and money == nil then
-		money = tonumber(st.coins)
+		setMoney(st.coins)
 	end
 end)
 
