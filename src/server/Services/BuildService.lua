@@ -802,6 +802,11 @@ local function action(player, what, key, x, z, r)
 		local cb = canBuild(d)
 		if not cb then
 			items = {}
+		elseif G.displayCompact(d) then
+			-- 1222: 새 가게는 붙은 작은 탁자 3개가 숨겨져 있어서 꾸미기에서도 뺌
+			for k in pairs(G.CompactHiddenBuild or {}) do
+				items[k] = nil
+			end
 		end
 		return { ok = true, layout = layout, items = items, area = info and areaOf(info) or B.area, cell = CELL, cloth = clothList(d), stallColor = stallColorInfo(d), canBuild = cb }
 	end

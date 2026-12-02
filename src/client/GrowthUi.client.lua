@@ -329,7 +329,8 @@ local function render()
 		end)
 	end
 	-- 진열장 6단계 (D57, 2026-11-26): GrowthAction("displayUp"), 상태 displayTier(0~5) · shelfSlots(지금 칸 수)
-	local DISPLAY = G.Display or {
+	-- 1222: 새 가게(작은 탁자·벽면 진열장 없음)는 서버 상태 displayCompact = true → 줄인 단계표 G.DisplayCompact
+	local DISPLAY = (state.displayCompact and G.DisplayCompact) or G.Display or {
 		{ name = "기본 진열장", level = 3, cost = 0, slots = 8 },
 		{ name = "유리 진열장 1", level = 4, cost = 600, slots = 16 },
 		{ name = "유리 진열장 2", level = 6, cost = 1500, slots = 24 },

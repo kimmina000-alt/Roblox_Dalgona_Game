@@ -306,12 +306,13 @@ end
 
 local function actionDisplayUp(player, d)
 	local tier = G.displayTier(d)
-	local nxt = G.Display[tier + 2]
+	local list = G.displayList(d) -- 1222: 새 가게는 G.DisplayCompact (작은 탁자·벽면 진열장 없음)
+	local nxt = list[tier + 2]
 	if not nxt then
 		return false, "진열장이 이미 가장 커요"
 	end
 	-- 벽면 진열장 칸(62~)은 가게 3D에 그 가구가 있어야 (3D 세션 WallDisplayCase, 사용자가 가져오면)
-	if tier + 1 >= G.DisplayWallTier and not hasWallCase(player) then
+	if list == G.Display and tier + 1 >= G.DisplayWallTier and not hasWallCase(player) then
 		return false, nxt.name .. "은(는) 준비 중이에요"
 	end
 	if not (d.shop and (d.shop.state == "rented" or d.shop.state == "owned")) then

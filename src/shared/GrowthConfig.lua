@@ -48,7 +48,7 @@ G.Save = {
 }
 
 -- 스키마 버전. 데이터 모양을 바꾸면 올리고 PlayerDataService.MIGRATIONS[새 버전]에 옮기는 함수를 넣는다.
-G.SchemaVersion = 21 -- v21 (2026-12-14 D77·D78, 묶음 1214): 돈 단위 = 원 (가진 돈·저장 안 돈 값 × G.MoneyScale), 도구 d.tools (이전 저장 = 둘 다 가짐), 인트로·새 안내 안 봄 / v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
+G.SchemaVersion = 22 -- v22 (2026-12-02 묶음 1222): builtinDisplay — 예전 가게(빌렸거나 진열장 단계·35~73칸 진열이 있던 저장)는 true, 새 가게는 작은 탁자·벽면 진열장 없이 G.DisplayCompact / v21 (2026-12-14 D77·D78, 묶음 1214): 돈 단위 = 원 (가진 돈·저장 안 돈 값 × G.MoneyScale), 도구 d.tools (이전 저장 = 둘 다 가짐), 인트로·새 안내 안 봄 / v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
 
 -- 새 플레이어 기본 데이터 (빠진 칸은 불러올 때 여기서 채움)
 G.DefaultData = {
@@ -80,6 +80,7 @@ G.DefaultData = {
 	bgmOff = false, -- 배경 음악 끔 (설정, GrowthAction("bgmOff", true/false)) → 플레이어 속성 BgmOff
 	-- bgmVolume: 배경 음악 크기 0~1 (1222, GrowthAction("bgmVolume", 숫자)). 없으면 1 → 플레이어 속성 BgmVolume (1이면 nil)
 	displayTier = 0, -- 진열장 단계 0~5 (D57, G.Display). GrowthAction("displayUp")
+	builtinDisplay = false, -- 1222: 가게에 붙은 작은 탁자 3개·벽면 진열장을 쓰는지 (새 저장 false = 숨김, G.DisplayCompact). v22에서 예전 가게는 true
 	storageTier = { fridge = 0, drawer = 0 }, -- 냉장고·서랍장 단계 0~3 (D57, G.StorageTiers). GrowthAction("storageUp", "fridge" | "drawer")
 	custDex = {}, -- 손님 도감 (D38): [손님 id] = { sold = 판 수, h = 받은 하트 보상 0~3 }
 	titles = { owned = {} }, -- 칭호 (D38): owned = 얻은 이름들, equipped = 단 칭호
@@ -1085,8 +1086,30 @@ G.Display = {
 G.DisplayMigrateTier = 4 -- 예전 61칸을 쓰던 저장은 선반 진열대 2(50칸)를 준 것으로 (v17)
 G.DisplayWallTier = 5 -- 이 단계부터 벽면 진열장 칸(62~) — 가게 3D에 WallDisplayCase가 없으면 그 단계는 아직 못 삼 (GrowthService)
 
+-- 1222 사용자 "처음 월세 내고 들어가면 놓인 작은 탁자 3개·벽면 진열장을 없애고 가구 상점에서 사서 쓰게":
+-- 새로 가게를 여는 저장(d.builtinDisplay == false)은 그 가구가 숨겨져서 진열장 단계가 남은 유리 진열장(1~4)·걸이판(5~34) 34칸만 엶.
+-- 칸 수·값을 남은 칸에 맞게 줄임 (값 ≈ 예전 값 × 새 칸 / 예전 칸, 벽면 진열장 단계 없음). 나머지 진열은 가구 상점 진열 가구(101~)
+G.DisplayCompact = {
+	{ name = "기본 진열장", level = 3, cost = 0, slots = 4 },
+	{ name = "유리 진열장 1", level = 4, cost = 10000, slots = 10 },
+	{ name = "유리 진열장 2", level = 6, cost = 25000, slots = 16 },
+	{ name = "선반 진열대 1", level = 10, cost = 60000, slots = 22 },
+	{ name = "선반 진열대 2", level = 15, cost = 200000, slots = 34 },
+}
+-- 붙은 진열 가구를 숨길 Role (새 가게) / 꾸미기에서 빼는 물건 key
+G.CompactHiddenRoles = { "작은 탁자", "작은 탁자 2", "작은 탁자 3", "벽면 진열장" }
+G.CompactHiddenBuild = { table1 = true, table2 = true, table3 = true }
+
+-- 이 저장이 쓰는 진열장 단계표: 예전부터 가게가 있던 저장(builtinDisplay true, 또는 값이 없으면)은 G.Display 그대로
+function G.displayCompact(d)
+	return d ~= nil and d.builtinDisplay == false
+end
+function G.displayList(d)
+	return G.displayCompact(d) and G.DisplayCompact or G.Display
+end
+
 function G.displayTier(d)
-	return math.clamp(math.floor(tonumber(d and d.displayTier) or 0), 0, #G.Display - 1)
+	return math.clamp(math.floor(tonumber(d and d.displayTier) or 0), 0, #G.displayList(d) - 1)
 end
 
 -- 작업대 앞 고정 진열 (D70, GDD 23장, 2026-11-29 확정): Lv1부터 무료 6칸, 노점 쟁반 5칸을 대신함. D57 단계와 따로 셈.
@@ -1121,7 +1144,7 @@ function G.shelfSlots(d)
 	if not G.shopOpen(d) then
 		return n
 	end
-	return n + math.min(G.Display[G.displayTier(d) + 1].slots, G.Sales.shelfSlots) + #G.furnSlots(d)
+	return n + math.min(G.displayList(d)[G.displayTier(d) + 1].slots, G.Sales.shelfSlots) + #G.furnSlots(d)
 end
 
 -- 가구 상점에서 산 진열 가구(미니 카운터) 칸 번호: slotBase + (가구 번호 - 1) × slotsEach + k. 가구 번호로 정해서 다른 가구를 팔아도 안 바뀜
@@ -1148,11 +1171,15 @@ end
 -- 칸 번호는 그대로라 저장(item.sl)은 안 바뀜. 단계마다 앞에서부터 G.shelfSlots개가 열림
 G.SlotOpenOrder = { { 1, 4 }, { 35, 61 }, { 5, 34 }, { 62, 73 } }
 
--- 진열장 단계 tier(0~5)에서 열린 칸 번호 목록 (가게가 열렸을 때)
-function G.openSlotsForTier(tier)
-	local n = math.min(G.Display[math.clamp(tier, 0, #G.Display - 1) + 1].slots, G.Sales.shelfSlots)
+-- 새 가게(d.builtinDisplay == false)는 작은 탁자·벽면 진열장이 없어서 유리 진열장 → 걸이판 순서만
+G.SlotOpenOrderCompact = { { 1, 4 }, { 5, 34 } }
+
+-- 진열장 단계 tier에서 열린 칸 번호 목록 (가게가 열렸을 때). d를 주면 그 저장의 단계표(G.displayList)를 씀
+function G.openSlotsForTier(tier, d)
+	local list = G.displayList(d)
+	local n = math.min(list[math.clamp(tier, 0, #list - 1) + 1].slots, G.Sales.shelfSlots)
 	local out = {}
-	for _, r in ipairs(G.SlotOpenOrder) do
+	for _, r in ipairs(list == G.DisplayCompact and G.SlotOpenOrderCompact or G.SlotOpenOrder) do
 		for i = r[1], math.min(r[2], G.Sales.shelfSlots) do
 			if #out >= n then
 				return out
@@ -1169,7 +1196,7 @@ function G.openSlots(d)
 	if not G.shopOpen(d) then
 		return out
 	end
-	for _, k in ipairs(G.openSlotsForTier(G.displayTier(d))) do
+	for _, k in ipairs(G.openSlotsForTier(G.displayTier(d), d)) do
 		table.insert(out, k)
 	end
 	for _, k in ipairs(G.furnSlots(d)) do -- 진열 가구 칸은 산 만큼 열림 (진열장 단계와 따로)
