@@ -1,6 +1,6 @@
 -- 가게 성장 시험(1230) [꾸미기] 창: 서버 StoreGrowthService와 짝 (Remotes.StoreGrowthAction, 저장 안 함)
 --   가게 앞 [꾸미기] 버튼(DecorPrompt, F) → 넓고 낮은 창 (휴대폰 가로 약 750x310에 들어가게)
---     [색] 탭: 재질 종류(나무·색 1~4·벽·검정·조명·파라솔) 고르고 → 팔레트 칸 하나 누르면 바로 칠함. "기본" = 원래 모습
+--     [색] 탭: 재질 종류(나무·색 1~4·벽·조명·파라솔) 고르고 → 팔레트 칸 하나 누르면 바로 칠함. "기본" = 원래 모습
 --     [가구] 탭: 가구 카드 누르면 가게 안 빈자리에 놓고 바로 옮기기. [놓은 가구 옮기기] = 땅에 놓인 가구를 눌러 고름
 --   옮기기: 창을 닫고 아래 띠 [돌리기] [치우기] [다 됐어요]. 화면을 누르거나 끌면 고른 가구가 그 자리로 (내 화면에서 먼저 움직이고
 --           초록/빨강 테두리로 놓을 수 있는지 보여 줌, 판정은 shared/StoreGrowthRules와 서버가 같이 함). [다 됐어요]를 누르면 서버에 놓음.
@@ -42,7 +42,16 @@ local root = UI.root(gui)
 local fit = UI.fitter(root)
 
 local W, H = 720, 270
-local win, body = UI.window({ Name = "DecorWindow", Title = "가게 꾸미기", Size = UDim2.fromOffset(W, H), Parent = root, ZIndex = 10 })
+-- 1230 3차 사용자 "색 선택 창을 화면 아래쪽으로": 아래 가운데에 붙임 (가게가 위쪽에 보이게). UIScale은 기준점(아래 가운데)에서 줄어듦
+local win, body = UI.window({
+	Name = "DecorWindow",
+	Title = "가게 꾸미기",
+	Size = UDim2.fromOffset(W, H),
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -10),
+	Parent = root,
+	ZIndex = 10,
+})
 fit(win, W, H)
 local Z = 12
 
@@ -121,8 +130,8 @@ local curGroup = R.GROUPS[1].id
 local refreshColors
 
 for i, g in ipairs(R.GROUPS) do
-	-- 9개(나무·색 1~4·벽·검정·조명·파라솔)가 한 줄에: 쪽 너비 590 = 9 × 60 + 8 × 5
-	local b = UI.button({ Text = g.name, Color = C.grey, TextSize = 15, Size = UDim2.fromOffset(60, 42), LayoutOrder = i, ZIndex = Z, Parent = groupRow })
+	-- 8개(나무·색 1~4·벽·조명·파라솔, 1230 3차에 검정 뺌)가 한 줄에: 쪽 너비 590 ≥ 8 × 68 + 7 × 5
+	local b = UI.button({ Text = g.name, Color = C.grey, TextSize = 16, Size = UDim2.fromOffset(68, 42), LayoutOrder = i, ZIndex = Z, Parent = groupRow })
 	groupBtns[g.id] = b
 	b.MouseButton1Click:Connect(function()
 		curGroup = g.id

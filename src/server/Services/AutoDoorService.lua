@@ -3,6 +3,15 @@
 --     DoorSlide (Vector3, 월드 방향) = 열렸을 때 옮겨 가는 거리 (새 슈퍼: 오른쪽 문이 왼쪽 문 앞으로 8.24)
 --     DoorRange (숫자, 기본 10) = 문 가운데에서 이 거리 안에 사람(캐릭터)이 있으면 열림. 모두 나가면 1초 뒤 닫힘
 --   부품은 Anchored 그대로 CFrame만 Tween (서버에서 움직여 모두에게 같게 보임). 열리면 문 부품 충돌을 꺼서 걸리지 않게 함.
+--
+-- 여닫이 문 (1230 3차 사용자: 5단계 문·4·5단계 창문·슈퍼 앞 나무 문). 속성 DoorKind가 있는 Model / BasePart / Folder가 문 한 짝
+--   (DoorKind가 있으면 위 미닫이 DoorSlide보다 먼저. 나중에 생긴 것(가게 성장 단계 복제 등)도 DescendantAdded로 붙음)
+--     DoorKind = "auto"  : 사람이 DoorRange(기본 8) 안에 오면 열리고, 모두 멀어지면 1초 뒤 닫힘
+--                "click" : 문짝을 클릭(탭)하면 열리고 다시 누르면 닫힘. 같은 DoorGroup(문자열, 없으면 같은 부모)끼리 같이 여닫음 (양쪽 창문)
+--     Hinge   = "+X" / "-X" / "+Z" / "-Z" : 문짝 자기 축(부품이면 부품 CFrame, 모델이면 GetBoundingBox 방향)에서 경첩이 붙은 가장자리
+--               또는 Vector3 = 문짝 기준 로컬 경첩 위치. 회전축은 문짝 위쪽(UpVector)
+--     OpenDir = "+Z" / "-Z" / "+X" / "-X" : 열릴 때 손잡이 쪽 끝이 가는 방향(문짝 로컬). 숫자면 회전 부호(+1 / -1). 없으면 "-Z"(앞쪽)
+--     OpenAngle = 열리는 각도(도, 기본 90)
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -15,6 +24,9 @@ local CLOSE_DELAY = 1.0
 local doors = {}
 
 local function add(m)
+	if m:GetAttribute("DoorKind") then
+		return -- 여닫이 문은 아래 addSwing
+	end
 	local parts = {}
 	local sum, n = Vector3.zero, 0
 	for _, d in ipairs(m:GetDescendants()) do
@@ -77,13 +89,230 @@ local function anyoneNear(door)
 	return false
 end
 
+---------------------------------------------------------------- 여닫이 문
+local RunService = game:GetService("RunService")
+local swings = {}
+local swingSet = {}
+local SWING_TIME = 0.5
+
+local AXES = {
+	["+X"] = Vector3.new(1, 0, 0),
+	["-X"] = Vector3.new(-1, 0, 0),
+	["+Z"] = Vector3.new(0, 0, 1),
+	["-Z"] = Vector3.new(0, 0, -1),
+}
+
+local function leafParts(leaf)
+	local list = {}
+	if leaf:IsA("BasePart") then
+		table.insert(list, leaf)
+	end
+	for _, d in ipairs(leaf:GetDescendants()) do
+		if d:IsA("BasePart") then
+			table.insert(list, d)
+		end
+	end
+	return list
+end
+
+-- 문짝 기준 틀과 크기
+local function leafFrame(leaf, parts)
+	if leaf:IsA("BasePart") then
+		return leaf.CFrame, leaf.Size
+	elseif leaf:IsA("Model") then
+		return leaf:GetBoundingBox()
+	end
+	-- Folder: 가장 큰 부품 방향으로 상자
+	local big, bigV
+	for _, p in ipairs(parts) do
+		local v = p.Size.X * p.Size.Y * p.Size.Z
+		if not bigV or v > bigV then
+			big, bigV = p, v
+		end
+	end
+	local rot = big.CFrame.Rotation
+	local mn, mx
+	for _, p in ipairs(parts) do
+		local c = (rot:Inverse() * p.CFrame)
+		local h = p.Size / 2
+		local e = Vector3.new(
+			math.abs(c.RightVector.X) * h.X + math.abs(c.UpVector.X) * h.Y + math.abs(c.LookVector.X) * h.Z,
+			math.abs(c.RightVector.Y) * h.X + math.abs(c.UpVector.Y) * h.Y + math.abs(c.LookVector.Y) * h.Z,
+			math.abs(c.RightVector.Z) * h.X + math.abs(c.UpVector.Z) * h.Y + math.abs(c.LookVector.Z) * h.Z
+		)
+		local lo, hi = c.Position - e, c.Position + e
+		mn = mn and mn:Min(lo) or lo
+		mx = mx and mx:Max(hi) or hi
+	end
+	return rot + rot * ((mn + mx) / 2), mx - mn
+end
+
+local function addSwing(leaf)
+	if swingSet[leaf] then
+		return
+	end
+	local kind = leaf:GetAttribute("DoorKind")
+	if kind ~= "auto" and kind ~= "click" then
+		return
+	end
+	local parts = leafParts(leaf)
+	if #parts == 0 then
+		return
+	end
+	local cf, size = leafFrame(leaf, parts)
+	local hinge = leaf:GetAttribute("Hinge")
+	local hingeLocal
+	if typeof(hinge) == "Vector3" then
+		hingeLocal = hinge
+	else
+		local ax = AXES[tostring(hinge or "-X")] or AXES["-X"]
+		hingeLocal = ax * (size / 2)
+	end
+	hingeLocal = Vector3.new(hingeLocal.X, 0, hingeLocal.Z)
+	local free = -hingeLocal * 2 -- 경첩에서 손잡이 쪽 끝
+	if free.Magnitude < 1e-3 then
+		free = Vector3.new(size.X, 0, 0)
+	end
+	local angle = math.rad(tonumber(leaf:GetAttribute("OpenAngle")) or 90)
+	local dirAttr = leaf:GetAttribute("OpenDir")
+	local sign
+	if type(dirAttr) == "number" then
+		sign = dirAttr >= 0 and 1 or -1
+	else
+		local want = AXES[tostring(dirAttr or "-Z")] or AXES["-Z"]
+		local a = CFrame.Angles(0, angle, 0) * free
+		local b = CFrame.Angles(0, -angle, 0) * free
+		sign = (a - free):Dot(want) >= (b - free):Dot(want) and 1 or -1
+	end
+	local homes = {}
+	for _, p in ipairs(parts) do
+		p.Anchored = true
+		homes[p] = { cf = p.CFrame, collide = p.CanCollide }
+	end
+	local door = {
+		leaf = leaf,
+		kind = kind,
+		parts = parts,
+		homes = homes,
+		pivot = cf * CFrame.new(hingeLocal),
+		angle = angle * sign,
+		alpha = 0,
+		target = 0,
+		center = cf.Position,
+		range = tonumber(leaf:GetAttribute("DoorRange")) or 8,
+		lastNear = 0,
+		group = leaf:GetAttribute("DoorGroup"),
+	}
+	swingSet[leaf] = door
+	table.insert(swings, door)
+	if kind == "click" then
+		for _, p in ipairs(parts) do
+			local cd = Instance.new("ClickDetector")
+			cd.Name = "DoorClick"
+			cd.MaxActivationDistance = 24
+			cd.Parent = p
+			cd.MouseClick:Connect(function()
+				local open = door.target < 0.5
+				for _, o in ipairs(swings) do
+					local same = (door.group ~= nil and o.group == door.group)
+						or (door.group == nil and o.group == nil and o.leaf.Parent == door.leaf.Parent)
+					if o.kind == "click" and (o == door or same) then
+						o.target = open and 1 or 0
+					end
+				end
+			end)
+		end
+	end
+end
+
+local function swingStep(door, dt)
+	if door.alpha == door.target then
+		return
+	end
+	local step = dt / SWING_TIME
+	if door.target > door.alpha then
+		door.alpha = math.min(door.target, door.alpha + step)
+	else
+		door.alpha = math.max(door.target, door.alpha - step)
+	end
+	local a = door.alpha
+	local eased = 1 - (1 - a) * (1 - a) -- 빨리 열리고 천천히 멈춤
+	local m = door.pivot * CFrame.Angles(0, door.angle * eased, 0) * door.pivot:Inverse()
+	for _, p in ipairs(door.parts) do
+		local h = door.homes[p]
+		if p.Parent then
+			p.CFrame = m * h.cf
+			p.CanCollide = a <= 0 and h.collide or false
+		end
+	end
+	local open = door.target >= 0.5
+	if door.leaf:GetAttribute("DoorOpen") ~= open then
+		door.leaf:SetAttribute("DoorOpen", open)
+	end
+end
+
+local function nearAny(pos, range)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local char = plr.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root and (root.Position - pos).Magnitude <= range then
+			return true
+		end
+	end
+	return false
+end
+
+local function startSwings()
+	workspace.DescendantAdded:Connect(function(d)
+		if d:GetAttribute("DoorKind") then
+			task.defer(function()
+				if d.Parent then
+					addSwing(d)
+				end
+			end)
+		end
+	end)
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		local check = acc >= 0.15
+		if check then
+			acc = 0
+		end
+		local now = os.clock()
+		for i = #swings, 1, -1 do
+			local door = swings[i]
+			if not door.leaf:IsDescendantOf(workspace) then
+				swingSet[door.leaf] = nil
+				table.remove(swings, i)
+			else
+				if check and door.kind == "auto" then
+					if nearAny(door.center, door.range) then
+						door.lastNear = now
+						door.target = 1
+					elseif door.target > 0 and now - door.lastNear >= CLOSE_DELAY then
+						door.target = 0
+					end
+				end
+				swingStep(door, dt)
+			end
+		end
+	end)
+end
+
 function AutoDoor.init()
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if (d:IsA("Model") or d:IsA("Folder")) and d:GetAttribute("AutoDoor") then
 			add(d)
 		end
 	end
-	print(string.format("[AutoDoor] 자동문 %d짝", #doors))
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:GetAttribute("DoorKind") then
+			addSwing(d)
+		end
+	end
+	startSwings()
+	print(string.format("[AutoDoor] 자동문 %d짝, 여닫이 %d짝", #doors, #swings))
 	if #doors == 0 then
 		return
 	end

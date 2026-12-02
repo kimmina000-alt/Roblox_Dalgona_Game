@@ -9,7 +9,7 @@ R.MAX_STAGE = 5
 R.SNAP = 0.5
 R.GAP = 0.1 -- 가구끼리 띄우는 틈
 
--- 재질 종류 (3D 세션 모델 부품 속성 MatGroup). glass·other는 칠하지 않음 (glass는 Material=Glass 그대로)
+-- 재질 종류 (3D 세션 모델 부품 속성 MatGroup). glass·other·black은 칠하지 않음 (glass는 Material=Glass 그대로, black은 1230 3차 사용자가 뺌)
 R.GROUPS = {
 	{ id = "wood.001", name = "나무" },
 	{ id = "color1", name = "색 1" },
@@ -17,7 +17,6 @@ R.GROUPS = {
 	{ id = "color3", name = "색 3" }, -- 1230 2차 사용자: color1~4로 세분화
 	{ id = "color4", name = "색 4" },
 	{ id = "wall", name = "벽" },
-	{ id = "black", name = "검정" },
 	{ id = "light", name = "조명" },
 	{ id = "parasol", name = "파라솔" },
 }
@@ -31,10 +30,12 @@ R.PALETTE = {
 	color3 = { rgb(240, 96, 88), rgb(255, 150, 160), rgb(255, 190, 80), rgb(255, 226, 120), rgb(140, 210, 120), rgb(90, 190, 180), rgb(110, 160, 235), rgb(170, 130, 220), rgb(250, 246, 236), rgb(70, 70, 80) },
 	color4 = { rgb(240, 96, 88), rgb(255, 150, 160), rgb(255, 190, 80), rgb(255, 226, 120), rgb(140, 210, 120), rgb(90, 190, 180), rgb(110, 160, 235), rgb(170, 130, 220), rgb(250, 246, 236), rgb(70, 70, 80) },
 	wall = { rgb(250, 244, 230), rgb(246, 226, 200), rgb(255, 214, 214), rgb(255, 236, 186), rgb(214, 236, 200), rgb(200, 230, 228), rgb(206, 220, 246), rgb(226, 212, 240), rgb(200, 196, 190), rgb(150, 130, 120) },
-	black = { rgb(40, 38, 40), rgb(70, 66, 64), rgb(110, 104, 100), rgb(84, 56, 40), rgb(46, 60, 90), rgb(40, 76, 64), rgb(110, 40, 44), rgb(180, 150, 90) },
 	light = { rgb(255, 214, 140), rgb(255, 244, 214), rgb(255, 170, 110), rgb(255, 130, 150), rgb(255, 230, 110), rgb(150, 230, 140), rgb(120, 220, 240), rgb(150, 170, 255), rgb(210, 150, 255) },
 	parasol = { rgb(240, 90, 80), rgb(255, 150, 160), rgb(255, 196, 70), rgb(140, 210, 120), rgb(80, 190, 200), rgb(90, 130, 230), rgb(170, 120, 220), rgb(250, 246, 236), rgb(60, 60, 70) },
 }
+
+-- 텍스처(무늬)를 살린 채 색만 바꾸는 재질 (1230 3차 사용자 "나무는 나뭇결 살리고 색만"): SurfaceAppearance.Color로 물들임
+R.KEEP_TEXTURE = { ["wood.001"] = true }
 
 function R.color(group, idx)
 	local list = R.PALETTE[group]

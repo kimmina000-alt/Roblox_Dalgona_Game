@@ -196,6 +196,7 @@ local function stageInfo(m, site, n)
 end
 
 ---------------------------------------------------------------- 색·간판
+local warnedSA = false
 local function paint(m, colors)
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
@@ -208,7 +209,29 @@ local function paint(m, colors)
 						d:SetAttribute("OrigTex", d.TextureID)
 					end
 				end
-				if c then
+				if R.KEEP_TEXTURE[g] then
+					-- 나뭇결 살리고 색만 (1230 3차): SurfaceAppearance.Color로 물들임. 3D 세션이 넣은 SurfaceAppearance가 있으면 그걸,
+					-- 없으면 TextureID로 하나 만들어 봄 (ColorMap을 코드로 못 넣으면 텍스처 그대로 두고 칠하지 않음)
+					local sa = d:FindFirstChildOfClass("SurfaceAppearance")
+					if not sa and d:IsA("MeshPart") and d.TextureID ~= "" and c then
+						local okMake = pcall(function()
+							local n = Instance.new("SurfaceAppearance")
+							n.Name = "TintSA"
+							n.ColorMap = d.TextureID
+							n.Parent = d
+							sa = n
+						end)
+						if not okMake and not warnedSA then
+							warnedSA = true
+							warn("[StoreGrowth] SurfaceAppearance를 코드로 만들 수 없음 → 나무는 텍스처 그대로 (3D 세션이 넣어 주면 칠해짐)")
+						end
+					end
+					if sa then
+						pcall(function()
+							sa.Color = c or Color3.new(1, 1, 1)
+						end)
+					end
+				elseif c then
 					d.Color = c
 					if d:IsA("MeshPart") then
 						d.TextureID = ""
