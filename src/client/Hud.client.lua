@@ -38,7 +38,7 @@ local root = UI.root(gui) -- HUD 조각은 Root 안, 상점 창은 gui 바로 �
 local fit = UI.fitter(root)
 
 local ROW_H = 40 -- 위 한 줄 높이 (1218)
-local BAG_X, BAG_W = 538, 44 -- 가방 버튼 자리
+local BAG_X, BAG_W = 550, 44 -- 가방 버튼 자리
 
 ---------------------------------------------------------------- 왼쪽 위: 레벨 동그라미 + 가게 이름판(EXP) + 재료 줄
 local panel = new("Frame", {
@@ -173,10 +173,15 @@ coinText.Text = UI.won(0)
 coinText.Size = UDim2.new(1, -16, 1, -6)
 coinText.Position = UDim2.fromOffset(8, 3)
 -- 1223 사용자 "재고 앞 아이콘 삭제": 아이콘 칸 숨기고 숫자를 가운데
-local stockPill, stockText, stockHolder = UI.pill({ Name = "Stock", LayoutOrder = 2, Size = UDim2.fromOffset(100, ROW_H), TextSize = 18, Parent = top })
+local stockPill, stockText, stockHolder = UI.pill({ Name = "Stock", LayoutOrder = 2, Size = UDim2.fromOffset(118, ROW_H), TextSize = 18, Parent = top })
 stockHolder.Visible = false
-stockText.Position = UDim2.fromOffset(6, 0)
-stockText.Size = UDim2.new(1, -12, 1, 0)
+-- 1225 사용자 "재고 숫자 앞에 달고나 그림": 갈색 동그라미 + 가운데 아이보리 별 (간판 그림 색: 갈색 184,114,69 / 아이보리 247,235,205)
+local DALGONA_BROWN = Color3.fromRGB(184, 114, 69)
+local DALGONA_IVORY = Color3.fromRGB(247, 235, 205)
+local stockIcon = new("Frame", { Name = "DalgonaIcon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = DALGONA_BROWN, ZIndex = 3, Parent = stockPill }, { UI.corner("round") })
+UI.text({ Name = "Star", Text = "★", TextColor3 = DALGONA_IVORY, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.72, 0.72), ZIndex = 4, Parent = stockIcon })
+stockText.Position = UDim2.fromOffset(38, 0)
+stockText.Size = UDim2.new(1, -44, 1, 0)
 -- 1223 사용자: 돈·재고 칸 테두리 없음
 for _, pl in ipairs({ coinPill, stockPill }) do
 	local st = pl:FindFirstChildOfClass("UIStroke")
