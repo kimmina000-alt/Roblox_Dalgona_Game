@@ -155,7 +155,7 @@ end
 
 -- 주문 말풍선 크기·배경 (1217 사용자: 작게, 별과 아래 글 사이 좁게, 배경 반투명)
 local BUBBLE_W = 150
-local BUBBLE_K = 0.5 -- 1222 사용자 "손님 말풍선을 1/2 크기로": 말풍선 전체(글씨 포함)를 반으로
+local BUBBLE_K = 2 / 3 -- 1223 사용자 "크기 기존(2배)에서 2/3로" (1222의 1/2은 너무 작았음): 원래 크기의 2/3
 local BUBBLE_ALPHA = 0.12 -- 1220: 덩어리 말풍선, 글씨가 잘 읽히게 조금 덜 투명 (예전 0.3)
 -- 막대가 있으면 별 아래 막대 → 글, 없으면 별 바로 아래 글. 말풍선 높이도 같이
 local function layout(b, hasBar)
@@ -192,7 +192,8 @@ local function buildBubble(plot)
 	local btn = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(BUBBLE_W, 82), Parent = bb }, {
 		new("UIScale", { Scale = BUBBLE_K }),
 	})
-	UI.blob({ Size = UDim2.new(1, 12, 1, 10), Position = UDim2.fromOffset(-6, -5), Color = C.cream, Transparency = BUBBLE_ALPHA, Seed = (plot:GetAttribute("OrderNeed") or 1) % 4 + 1, ZIndex = 0, Parent = btn })
+	-- 1223 사용자 "배경 모양 라운드 둥근 네모로 정리": 덩어리 대신 크림 둥근 네모 한 칸 (테두리 없음)
+	new("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = btn }, { UI.corner(18) })
 	-- 꼬리: 작은 동그라미 두 개 (생각 말풍선처럼)
 	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -2, 1, -4), Size = UDim2.fromOffset(12 * BUBBLE_K, 12 * BUBBLE_K), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.corner("round") })
 	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 1, 1, -1), Size = UDim2.fromOffset(7 * BUBBLE_K, 7 * BUBBLE_K), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.corner("round") })

@@ -8,6 +8,23 @@ local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
+-- 1224 사용자: 폰에서 게임을 시작하면 자동으로 가로 화면 (기기를 돌리면 가로 두 방향만 따라감)
+-- 접속 뒤 캐릭터가 생길 때 StarterGui 값(Sensor)으로 덮여서, 캐릭터가 생길 때마다·값이 바뀔 때마다 다시 넣음
+local function landscape()
+	if playerGui.ScreenOrientation ~= Enum.ScreenOrientation.LandscapeSensor then
+		pcall(function()
+			playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+		end)
+	end
+end
+landscape()
+playerGui:GetPropertyChangedSignal("ScreenOrientation"):Connect(function()
+	task.defer(landscape)
+end)
+player.CharacterAdded:Connect(function()
+	task.defer(landscape)
+	task.delay(1, landscape)
+end)
 local G = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -21,7 +38,7 @@ local root = UI.root(gui) -- HUD 조각은 Root 안, 상점 창은 gui 바로 �
 local fit = UI.fitter(root)
 
 local ROW_H = 40 -- 위 한 줄 높이 (1218)
-local BAG_X, BAG_W = 548, 44 -- 가방 버튼 자리
+local BAG_X, BAG_W = 538, 44 -- 가방 버튼 자리
 
 ---------------------------------------------------------------- 왼쪽 위: 레벨 동그라미 + 가게 이름판(EXP) + 재료 줄
 local panel = new("Frame", {
@@ -35,6 +52,7 @@ local panelScale = fit(panel)
 -- 1218 사용자 "레벨·돈·보관함을 위쪽 로블록스 버튼 옆으로": Roblox 위 메뉴 줄의 빈 칸(GuiService.TopbarInset, 화면 좌표)
 -- 왼쪽 끝 + 8에 줄 가운데를 맞춤. 이 gui는 Roblox 메뉴 줄 아래부터라서 root의 화면 위치를 빼서 root 기준 자리로 바꿈
 local GuiService = game:GetService("GuiService")
+local TOP_NUDGE = 6
 local function placeTop()
 	local okTb, tb = pcall(function()
 		return GuiService.TopbarInset
@@ -47,7 +65,7 @@ local function placeTop()
 	local origin = root.AbsolutePosition + inset
 	local k = panelScale.Scale
 	local rowCenter = (5 + ROW_H / 2) * k -- 패널 안 줄 가운데 (레벨 동그라미 50 / 2)
-	local cy = tb.Min.Y + tb.Height / 2
+	local cy = tb.Min.Y + tb.Height / 2 + TOP_NUDGE -- 1223 사용자: 왼쪽 Roblox 버튼과 맞춰 조금 내림
 	panel.Position = UDim2.fromOffset(math.floor(tb.Min.X + 8 - origin.X), math.floor(cy - rowCenter - origin.Y))
 end
 GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(placeTop)
@@ -65,7 +83,7 @@ local plank = new("Frame", {
 	BackgroundColor3 = C.cream, -- 1218 섬 마을: 크림 둥근 칸
 	BackgroundTransparency = 0, -- 1218 사용자: 홈 화면 칸도 불투명
 	Parent = panel,
-}, { UI.corner(20), UI.stroke(C.softLine, 2) }) -- 1222: 더 둥글게
+}, { UI.corner(20) }) -- 1222: 더 둥글게, 1223 사용자: 테두리 선 없음
 local plotText = label({ Name = "Plot", Text = "달고나 가게", Position = UDim2.fromOffset(30, 1), Size = UDim2.new(1, -38, 0, 20), TextSize = 15, TextColor3 = C.ink, ZIndex = 2, Parent = plank })
 local _, expFill, expText = UI.bar({ Name = "ExpBar", Position = UDim2.fromOffset(30, 22), Size = UDim2.new(1, -40, 0, 13), Color = C.yellow, TextSize = 10, ZIndex = 2, Parent = plank })
 local lvCircle = new("Frame", {
@@ -92,8 +110,7 @@ local ingBar = new("Frame", {
 	BackgroundTransparency = 0, -- 1218 사용자: 홈 화면 칸도 불투명
 	Parent = panel,
 }, {
-	UI.corner(16),
-	UI.stroke(C.softLine, 2),
+	UI.corner(16), -- 1223 사용자: 가방 팝업 테두리 없음
 	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }),
 	-- 재료가 8개(묶음 1204: 우유·커피)라 한 줄 4칸씩 접음. 묶음 1209: 디저트 재료는 그 메뉴가 열리는 레벨부터 (아래 dessertLevel)
 	new("UIGridLayout", { CellSize = UDim2.fromOffset(78, 28), CellPadding = UDim2.fromOffset(4, 2), FillDirectionMaxCells = 4, SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -152,17 +169,32 @@ coinText.TextScaled = true
 coinText.TextXAlignment = Enum.TextXAlignment.Center
 new("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 11, Parent = coinText })
 coinText.Text = UI.won(0)
--- + 누르면 재료 상점
-local plusBtn = UI.button({ Name = "Plus", Text = "+", Color = C.yellow, Radius = 10, TextSize = 20, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(30, 32), ZIndex = 3, Parent = coinPill })
-plusBtn.Face.Label.FontFace = UI.F.round
-local stockPill, stockText, stockHolder = UI.pill({ Name = "Stock", LayoutOrder = 2, Icon = "🍪", Size = UDim2.fromOffset(110, ROW_H), IconColor = C.tan, TextSize = 18, Parent = top })
-stockHolder.Size = UDim2.fromOffset(40, 40)
-stockText.Position = UDim2.fromOffset(24, 0)
-stockText.Size = UDim2.new(1, -28, 1, 0)
+-- 1223 사용자 "금액 칸의 + 삭제" + "슈퍼로 가는 버튼 없어도 돼 (재고 떨어지면 사러 가는 안내는 나중에)": 돈 칸은 보여 주기만
+coinText.Size = UDim2.new(1, -16, 1, -6)
+coinText.Position = UDim2.fromOffset(8, 3)
+-- 1223 사용자 "재고 앞 아이콘 삭제": 아이콘 칸 숨기고 숫자를 가운데
+local stockPill, stockText, stockHolder = UI.pill({ Name = "Stock", LayoutOrder = 2, Size = UDim2.fromOffset(100, ROW_H), TextSize = 18, Parent = top })
+stockHolder.Visible = false
+stockText.Position = UDim2.fromOffset(6, 0)
+stockText.Size = UDim2.new(1, -12, 1, 0)
+-- 1223 사용자: 돈·재고 칸 테두리 없음
+for _, pl in ipairs({ coinPill, stockPill }) do
+	local st = pl:FindFirstChildOfClass("UIStroke")
+	if st then
+		st:Destroy()
+	end
+end
 
 -- 가방 버튼 (1218 사용자: 줄 끝 빨간 동그라미 자리): 누르면 재료 개수 칸을 펼치고 접음. 0개인 재료가 있으면 빨간 !
 local bagBtn = UI.button({ Name = "Bag", Text = "🎒", Color = C.teal, Round = true, TextSize = 24, Position = UDim2.fromOffset(BAG_X, 3), Size = UDim2.fromOffset(BAG_W, BAG_W + 2), ZIndex = 3, Parent = panel })
 local bagBadge = UI.badge(bagBtn, 4)
+do -- 1223 사용자: 가방 배경 테두리 없음 (배경은 불투명)
+	local st = bagBtn:FindFirstChildOfClass("UIStroke")
+	if st then
+		st:Destroy()
+	end
+	bagBtn.Face.BackgroundTransparency = 0
+end
 bagBtn.Activated:Connect(function()
 	ingBar.Visible = not ingBar.Visible
 end)
@@ -197,6 +229,14 @@ local function flatButton(d)
 		return
 	end
 	local face = d:FindFirstChild("Face")
+	-- 1223 사용자 "배경 투명도 삭제, 테두리 선 삭제" (오른쪽 메뉴 버튼)
+	local st = d:FindFirstChildOfClass("UIStroke")
+	if st then
+		st:Destroy()
+	end
+	if face then
+		face.BackgroundTransparency = 0
+	end
 	local lip = d:FindFirstChild("Lip")
 	if lip then
 		lip:Destroy()
@@ -422,13 +462,6 @@ phoneBtn.Activated:Connect(function()
 		shop.Visible = false
 	else
 		openShopMode("phone")
-	end
-end)
-plusBtn.Activated:Connect(function()
-	if hasPhone() then
-		openShopMode("phone")
-	else
-		guide(true)
 	end
 end)
 -- 슈퍼 계산대 [장보기] (MarketClient가 부름)

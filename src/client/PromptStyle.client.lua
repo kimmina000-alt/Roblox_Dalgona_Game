@@ -152,7 +152,8 @@ local function build(prompt, inputType)
 		Parent = bb,
 	})
 	-- 1220 사용자: 말랑한 덩어리 모양 (갈색 테두리 없음, 크림). 판은 투명, 그 뒤에 덩어리
-	UI.blob({ Size = UDim2.new(1, 16, 1, 14), Position = UDim2.fromOffset(-8, -7), Color = C.cream, Seed = (#action % 4) + 1, ZIndex = 0, Parent = plate })
+	-- 1223 사용자 "이렇게 생긴 버튼 모두 도형 하나로 깔끔하게": 덩어리 대신 크림 둥근 네모 한 칸 (테두리 없음)
+	UI.new("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.cream, ZIndex = 0, Parent = plate }, { UI.corner(18) })
 	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
 	-- 키 동그라미 (노란 사탕)
 	local key = new("Frame", {
