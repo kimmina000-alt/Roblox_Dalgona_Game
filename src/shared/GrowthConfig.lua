@@ -78,6 +78,7 @@ G.DefaultData = {
 	stallDecor = 1, -- 노점 꾸미기 단계 (2026-11-30): 1 없음 · 2 파라솔 · 3 천막 (G.FurnitureShop.stall)
 	layout = {}, -- 건설 배치 (D53): [물건 key] = { x, z, r } (부지 로컬 격자, BuildService). 비면 처음 자리
 	bgmOff = false, -- 배경 음악 끔 (설정, GrowthAction("bgmOff", true/false)) → 플레이어 속성 BgmOff
+	-- bgmVolume: 배경 음악 크기 0~1 (1222, GrowthAction("bgmVolume", 숫자)). 없으면 1 → 플레이어 속성 BgmVolume (1이면 nil)
 	displayTier = 0, -- 진열장 단계 0~5 (D57, G.Display). GrowthAction("displayUp")
 	storageTier = { fridge = 0, drawer = 0 }, -- 냉장고·서랍장 단계 0~3 (D57, G.StorageTiers). GrowthAction("storageUp", "fridge" | "drawer")
 	custDex = {}, -- 손님 도감 (D38): [손님 id] = { sold = 판 수, h = 받은 하트 보상 0~3 }
