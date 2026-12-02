@@ -137,6 +137,8 @@ function Ui.new(player, steps)
 	self.touch = UserInputService.TouchEnabled
 	self.ref = self.touch and Vector2.new(820, 460) or Vector2.new(1280, 720)
 	self.btn = self.touch and 96 or 76
+	-- 1225 사용자 (사진 req-1225-2): 만드는 방법 안내 글씨는 모두 아래 설명("누르고 있는 동안…")과 같은 크기, 바탕은 불투명·테두리 없음
+	self.hint = self.touch and 22 or 18
 
 	local gui = new("ScreenGui", {
 		Name = "MakingScreen",
@@ -196,12 +198,12 @@ function Ui.new(player, steps)
 		-- 붓기·누르기(철판 화면, setPlateView)에서는 안내 문구를 작게 줄여 위 단계 줄에 바짝 붙임 → 철판을 안 가림 (2026-12-01 묶음 1213)
 		local plate = self.plateView
 		local pillScale = self.pill:FindFirstChild("PlateShrink") or new("UIScale", { Name = "PlateShrink", Parent = self.pill })
-		pillScale.Scale = plate and 0.72 or 1
+		pillScale.Scale = 1 -- 1225: 글씨 크기를 아래 설명과 같게 통일해서 철판 화면에서도 따로 줄이지 않음
 		local py = plate and qy - 6 or qy
 		self.pill.AnchorPoint = Vector2.new(0.5, 0)
 		self.pill.Position = UDim2.new(0.5, 0, 0, py)
 		self.sub.AnchorPoint = Vector2.new(0.5, 0)
-		self.sub.Position = UDim2.new(0.5, 0, 0, plate and py + 46 or qy + 62)
+		self.sub.Position = UDim2.new(0.5, 0, 0, py + self.hint + 26)
 		-- 누르기 두께 가로 게이지는 안내 문구 아래 (아래쪽은 누르는 손가락에 가려짐)
 		self.gauge.AnchorPoint = Vector2.new(0.5, 0)
 		self.gauge.Position = UDim2.new(0.5, 0, 0, qy + 96)
@@ -328,24 +330,23 @@ function Ui:_buildBottom()
 		Name = "Instruction",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -104), -- 2026-11-20: 위로 올림 (아래 끝은 손가락·홈 바에 가려짐)
-		Size = UDim2.fromOffset(0, 58),
+		Size = UDim2.fromOffset(0, self.hint + 20),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = TEAL,
-		BackgroundTransparency = GLASS,
+		BackgroundTransparency = 0, -- 1225: 불투명, 테두리 없음
 		Parent = self.root,
 	}, {
-		corner(29),
-		new("UIStroke", { Color = TEAL_D, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		corner((self.hint + 20) / 2),
 		UI.gloss(0.25),
-		new("UIPadding", { PaddingLeft = UDim.new(0, 30), PaddingRight = UDim.new(0, 30) }),
+		new("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22) }),
 	})
-	self.main = label({ Text = "", TextSize = 26, TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Parent = pill })
+	self.main = label({ Text = "", TextSize = self.hint, TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Parent = pill })
 	outline(TEAL_D, 2.2).Parent = self.main
 	self.pill = pill
 	self.sub = label({
 		Name = "Sub",
 		Text = "",
-		TextSize = self.touch and 22 or 18,
+		TextSize = self.hint,
 		TextColor3 = SUB_INK,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -70),
@@ -579,7 +580,7 @@ function Ui:_buildHeight()
 		new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(40, 150, 60) }),
 	})
 	label({ Text = "적당", TextSize = 11, TextColor3 = Color3.fromRGB(20, 110, 40), Position = UDim2.new(1, 2, 0.5, -7), Size = UDim2.fromOffset(28, 14), TextXAlignment = Enum.TextXAlignment.Left, Parent = self.heightBand })
-	self.heightGuide = label({ Text = "", TextSize = 15, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.1, BackgroundColor3 = TEAL_D, Position = UDim2.new(1, 8, 0.5, -16), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 4, Parent = track })
+	self.heightGuide = label({ Text = "", TextSize = self.hint, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0, BackgroundColor3 = TEAL_D, Position = UDim2.new(1, 8, 0.5, -16), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 4, Parent = track })
 	corner(12).Parent = self.heightGuide
 	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), Parent = self.heightGuide })
 	self.heightKnob = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = track }, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
@@ -597,9 +598,9 @@ function Ui:_buildHeight()
 	local bubble = label({
 		-- PC는 W/S 키로도 (2026-11-21)
 		Text = self.touch and "이 줄을 위로 끌면 국자가 올라가고\n온도가 내려가요 ▼" or "이 줄을 위로 끌거나 W 키 → 국자가 올라가고\n온도가 내려가요 ▼ (S 키는 내림)",
-		TextSize = 21,
+		TextSize = self.hint,
 		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = GLASS,
+		BackgroundTransparency = 0,
 		BackgroundColor3 = Color3.fromRGB(40, 150, 60),
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 0, 0, -8),
@@ -616,9 +617,9 @@ function Ui:_buildHeight()
 	local msg = label({
 		Name = "HeightMsg",
 		Text = "",
-		TextSize = 20,
+		TextSize = self.hint,
 		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = GLASS,
+		BackgroundTransparency = 0,
 		BackgroundColor3 = TEAL_D,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromOffset(0, 40),
@@ -634,9 +635,9 @@ function Ui:_buildHeight()
 	local wt = label({
 		Name = "WorldTip",
 		Text = "",
-		TextSize = 16,
+		TextSize = self.hint,
 		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = GLASS,
+		BackgroundTransparency = 0,
 		BackgroundColor3 = TEAL_D,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromOffset(0, 34),
@@ -650,7 +651,7 @@ function Ui:_buildHeight()
 	self.worldTip = wt
 	-- 도구를 가리키는 통통 튀는 화살표 (2026-11-20 "누름판 선택하라고 할 때 화살표로 가리키기")
 	local arrow = new("Frame", { Name = "PointArrow", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(120, 96), BackgroundTransparency = 1, Visible = false, ZIndex = 9, Parent = self.root })
-	self.arrowTag = label({ Text = "", TextSize = 16, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = GLASS, BackgroundColor3 = TEAL_D, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 9, Parent = arrow })
+	self.arrowTag = label({ Text = "", TextSize = self.hint, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0, BackgroundColor3 = TEAL_D, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 9, Parent = arrow })
 	corner(16).Parent = self.arrowTag
 	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = self.arrowTag })
 	label({ Text = "▼", TextSize = 52, TextColor3 = Color3.fromRGB(255, 120, 160), TextStrokeColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(60, 56), ZIndex = 9, Parent = arrow })
@@ -668,7 +669,7 @@ function Ui:setPad(visible, u, v, active, ringFrac)
 		-- 2026-11-20 "오른쪽 분홍 버튼 삭제": 판 위 점은 숨김 (링 = 설탕 원만 남김)
 		self.padDot = new("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromRGB(255, 120, 160), ZIndex = 6, Parent = pad }, { corner(11) })
 		new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Parent = self.padDot })
-		label({ Text = "여기를 누르고 끌어요", TextSize = 15, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.new(1, 0, 0, 20), ZIndex = 5, Parent = pad })
+		label({ Text = "여기를 누르고 끌어요", TextSize = self.hint, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.new(1, 0, 0, self.hint + 4), ZIndex = 5, Parent = pad })
 		self.pad = pad
 	end
 	self.pad.Visible = visible
@@ -711,7 +712,7 @@ function Ui:setMoldPad(visible, cavs, fills, active, r)
 	if not self.moldPad then
 		local pad = new("Frame", { Name = "MoldPad", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.56, 0), Size = UDim2.fromOffset(self.touch and 230 or 260, self.touch and 230 or 260), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, Visible = false, ZIndex = 5, Parent = self.root }, { corner(16) })
 		new("UIStroke", { Color = Color3.new(1, 1, 1), Transparency = 0.5, Thickness = 2, Parent = pad })
-		label({ Text = "칸을 누르고 있으면 부어요", TextSize = 15, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.new(1, 0, 0, 20), ZIndex = 5, Parent = pad })
+		label({ Text = "칸을 누르고 있으면 부어요", TextSize = self.hint, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.new(1, 0, 0, self.hint + 4), ZIndex = 5, Parent = pad })
 		self.moldCavs = {}
 		self.moldPad = pad
 	end
@@ -763,7 +764,7 @@ function Ui:setPpPad(visible)
 	if not self.ppPad then
 		local pad = new("Frame", { Name = "PpopgiPad", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.56, 0), Size = UDim2.fromOffset(self.touch and 230 or 260, self.touch and 230 or 260), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, ClipsDescendants = true, Visible = false, ZIndex = 5, Parent = self.root }, { corner(16) })
 		new("UIStroke", { Color = Color3.new(1, 1, 1), Transparency = 0.5, Thickness = 2, Parent = pad })
-		label({ Text = "여기를 누르고 따라 그려요", TextSize = 15, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.new(1, 0, 0, 20), ZIndex = 5, Parent = pad })
+		label({ Text = "여기를 누르고 따라 그려요", TextSize = self.hint, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.new(1, 0, 0, self.hint + 4), ZIndex = 5, Parent = pad })
 		-- 바늘 자리
 		self.ppNeedle = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.fromRGB(255, 90, 90), ZIndex = 7, Parent = pad }, { corner(7) })
 		new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Parent = self.ppNeedle })
@@ -933,7 +934,7 @@ function Ui:setHeight(visible, h01, danger, active, band, anchor)
 		msg.BackgroundColor3 = info[state][2]
 		msg.Visible = true
 		msg.TextTransparency = 0
-		msg.BackgroundTransparency = GLASS
+		msg.BackgroundTransparency = 0
 		if self.heightTween then
 			self.heightTween:Cancel()
 		end
@@ -1079,9 +1080,9 @@ function Ui:_buildResult()
 
 	self.toastLabel = label({
 		Text = "",
-		TextSize = 18,
+		TextSize = self.hint,
 		TextColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = GLASS,
+		BackgroundTransparency = 0,
 		BackgroundColor3 = TEAL_D,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 74),
