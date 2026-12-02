@@ -1,0 +1,170 @@
+-- 가게 성장 시험(1230) 규칙: 서버 StoreGrowthService·클라이언트 StoreGrowthDecor가 같이 씀
+--   팔레트(재질 종류 MatGroup마다 고를 색), 시험 자리에 놓는 가구 목록, 가구 자리 검사·새 건물로 옮겨 넣기.
+--   좌표 = 시험 자리(StoreGrowth 폴더 속성 SiteCFrame) 기준 로컬 스터드. 가구 = { id, key, x, z, r(0~3, 90°씩), hx, hz(r=0일 때 반 크기) }
+--   건물 안쪽 범위 = 단계 정보 { cx, cz, sx, sz, floor, blocks = { {cx, cz, hx, hz} } } (모델 속성 InteriorSize·InteriorCenter)
+
+local R = {}
+
+R.MAX_STAGE = 5
+R.SNAP = 0.5
+R.GAP = 0.1 -- 가구끼리 띄우는 틈
+
+-- 재질 종류 (3D 세션 모델 부품 속성 MatGroup). glass·other는 칠하지 않음 (glass는 Material=Glass 그대로)
+R.GROUPS = {
+	{ id = "wood.001", name = "나무" },
+	{ id = "color1", name = "색 1" },
+	{ id = "color2", name = "색 2" },
+	{ id = "wall", name = "벽" },
+	{ id = "black", name = "검정" },
+	{ id = "light", name = "조명" },
+	{ id = "parasol", name = "파라솔" },
+}
+
+local rgb = Color3.fromRGB
+-- 색 번호 0 = 원래 모습(모델 텍스처 그대로), 1~ = 아래 색
+R.PALETTE = {
+	["wood.001"] = { rgb(196, 140, 88), rgb(160, 104, 60), rgb(122, 78, 46), rgb(86, 56, 36), rgb(226, 190, 140), rgb(238, 222, 196), rgb(170, 120, 100), rgb(132, 150, 110), rgb(120, 150, 170) },
+	color1 = { rgb(240, 96, 88), rgb(255, 150, 160), rgb(255, 190, 80), rgb(255, 226, 120), rgb(140, 210, 120), rgb(90, 190, 180), rgb(110, 160, 235), rgb(170, 130, 220), rgb(250, 246, 236), rgb(70, 70, 80) },
+	color2 = { rgb(240, 96, 88), rgb(255, 150, 160), rgb(255, 190, 80), rgb(255, 226, 120), rgb(140, 210, 120), rgb(90, 190, 180), rgb(110, 160, 235), rgb(170, 130, 220), rgb(250, 246, 236), rgb(70, 70, 80) },
+	wall = { rgb(250, 244, 230), rgb(246, 226, 200), rgb(255, 214, 214), rgb(255, 236, 186), rgb(214, 236, 200), rgb(200, 230, 228), rgb(206, 220, 246), rgb(226, 212, 240), rgb(200, 196, 190), rgb(150, 130, 120) },
+	black = { rgb(40, 38, 40), rgb(70, 66, 64), rgb(110, 104, 100), rgb(84, 56, 40), rgb(46, 60, 90), rgb(40, 76, 64), rgb(110, 40, 44), rgb(180, 150, 90) },
+	light = { rgb(255, 214, 140), rgb(255, 244, 214), rgb(255, 170, 110), rgb(255, 130, 150), rgb(255, 230, 110), rgb(150, 230, 140), rgb(120, 220, 240), rgb(150, 170, 255), rgb(210, 150, 255) },
+	parasol = { rgb(240, 90, 80), rgb(255, 150, 160), rgb(255, 196, 70), rgb(140, 210, 120), rgb(80, 190, 200), rgb(90, 130, 230), rgb(170, 120, 220), rgb(250, 246, 236), rgb(60, 60, 70) },
+}
+
+function R.color(group, idx)
+	local list = R.PALETTE[group]
+	return list and idx and list[idx]
+end
+
+-- 시험 자리에 놓을 수 있는 가구 (ServerStorage.Assets.Furniture.<asset>, 바닥에 놓는 것만)
+R.FURNITURE = {
+	{ key = "stool", name = "손님 의자" },
+	{ key = "table1", name = "진열 테이블 1" },
+	{ key = "table2", name = "진열 테이블 2" },
+	{ key = "table3", name = "테이블보 테이블" },
+	{ key = "table4", name = "진열 테이블 4" },
+	{ key = "miniCounter", name = "미니 카운터" },
+	{ key = "counter", name = "카운터" },
+	{ key = "dessertBar", name = "디저트 바" },
+	{ key = "drawer", name = "장식 서랍장" },
+	{ key = "aSign", name = "입간판" },
+}
+R.MAX_FURNITURE = 24
+
+function R.furnName(key)
+	for _, f in ipairs(R.FURNITURE) do
+		if f.key == key then
+			return f.name
+		end
+	end
+	return key
+end
+
+function R.half(f, r)
+	r = r or f.r or 0
+	if r % 2 == 1 then
+		return f.hz, f.hx
+	end
+	return f.hx, f.hz
+end
+
+local function snap(v)
+	return math.floor(v / R.SNAP + 0.5) * R.SNAP
+end
+R.snap = snap
+
+local function hit(ax, az, ahx, ahz, bx, bz, bhx, bhz)
+	return math.abs(ax - bx) < ahx + bhx + R.GAP - 1e-4 and math.abs(az - bz) < ahz + bhz + R.GAP - 1e-4
+end
+
+-- 자리 검사: ok, 이유
+function R.check(info, list, f, x, z, r)
+	local hx, hz = R.half(f, r)
+	if math.abs(x - info.cx) + hx > info.sx / 2 + 1e-4 or math.abs(z - info.cz) + hz > info.sz / 2 + 1e-4 then
+		return false, "가게 안쪽에만 놓을 수 있어요"
+	end
+	for _, b in ipairs(info.blocks or {}) do
+		if hit(x, z, hx, hz, b[1], b[2], b[3], b[4]) then
+			return false, "작업대와 겹쳐요"
+		end
+	end
+	for _, o in ipairs(list) do
+		if o.id ~= f.id then
+			local ohx, ohz = R.half(o)
+			if hit(x, z, hx, hz, o.x, o.z, ohx, ohz) then
+				return false, "다른 가구와 겹쳐요"
+			end
+		end
+	end
+	return true
+end
+
+-- 범위 안으로 당기기 (가구가 범위보다 크면 가운데)
+local function clampIn(info, f, x, z, r)
+	local hx, hz = R.half(f, r)
+	local mx, mz = math.max(info.sx / 2 - hx, 0), math.max(info.sz / 2 - hz, 0)
+	return snap(math.clamp(x, info.cx - mx, info.cx + mx)), snap(math.clamp(z, info.cz - mz, info.cz + mz))
+end
+R.clampIn = clampIn
+
+-- (x, z) 근처 빈자리 찾기: 가까운 칸부터 링으로. 못 찾으면 nil
+function R.findSpot(info, list, f, x, z, r)
+	local maxRing = math.ceil(math.max(info.sx, info.sz) / R.SNAP)
+	for ring = 0, maxRing do
+		local best, bestD
+		for i = -ring, ring do
+			for j = -ring, ring do
+				if math.max(math.abs(i), math.abs(j)) == ring then
+					local px, pz = clampIn(info, f, x + i * R.SNAP, z + j * R.SNAP, r)
+					if R.check(info, list, f, px, pz, r) then
+						local d = (px - x) ^ 2 + (pz - z) ^ 2
+						if not bestD or d < bestD then
+							best, bestD = { px, pz }, d
+						end
+					end
+				end
+			end
+		end
+		if best then
+			return best[1], best[2]
+		end
+	end
+	return nil
+end
+
+-- 단계가 바뀔 때: 예전 안쪽 가운데 기준 상대 자리를 지키며 새 안쪽에 넣고 안 겹치게. list를 바꿔서 돌려줌
+--   못 넣은 가구는 돌려서도 해 보고, 그래도 안 되면 가운데로 당긴 자리(겹칠 수 있음)에 둠
+function R.carry(oldInfo, newInfo, list)
+	local placed = {}
+	-- 안쪽 가운데에 가까운 것부터 (가운데 가구가 자리를 먼저 잡음)
+	local order = table.clone(list)
+	table.sort(order, function(a, b)
+		local da = (a.x - oldInfo.cx) ^ 2 + (a.z - oldInfo.cz) ^ 2
+		local db = (b.x - oldInfo.cx) ^ 2 + (b.z - oldInfo.cz) ^ 2
+		return da < db
+	end)
+	for _, f in ipairs(order) do
+		local rx, rz = f.x - oldInfo.cx, f.z - oldInfo.cz
+		-- 새 범위가 작으면 상대 거리도 줄임 (가게 안 배치 모양을 비율로 유지)
+		local kx = math.min(1, newInfo.sx / math.max(oldInfo.sx, 1))
+		local kz = math.min(1, newInfo.sz / math.max(oldInfo.sz, 1))
+		local tx, tz = newInfo.cx + rx * kx, newInfo.cz + rz * kz
+		local done = false
+		for _, r in ipairs({ f.r, (f.r + 1) % 4 }) do
+			local px, pz = R.findSpot(newInfo, placed, f, tx, tz, r)
+			if px then
+				f.x, f.z, f.r = px, pz, r
+				done = true
+				break
+			end
+		end
+		if not done then
+			f.x, f.z = clampIn(newInfo, f, tx, tz, f.r)
+		end
+		table.insert(placed, f)
+	end
+	return list
+end
+
+return R
