@@ -442,14 +442,29 @@ local toastQueue = {}
 local toastBusy = false
 local function playToast(r)
 	toastBusy = true
-	local card = UI.card({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -10), Size = UDim2.fromOffset(460, 92), ZIndex = 40, Parent = root })
-	card:FindFirstChildOfClass("UIStroke").Color = C.woodDark
-	card:FindFirstChildOfClass("UIStroke").Thickness = 3.5
+	-- 1222 사용자: 섬 마을 모양 (진한 갈색 테두리 없음): 크림 둥근 판 + 옅은 선, 청록 제목 알약, 아이콘은 연한 노랑 둥근 칸
+	local card = UI.card({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -10), Size = UDim2.fromOffset(460, 92), Radius = 26, ZIndex = 40, Parent = root })
+	card:FindFirstChildOfClass("UIStroke").Color = C.softLine
+	card:FindFirstChildOfClass("UIStroke").Thickness = 2.5
 	fit(card, 460, 92) -- 알림은 창 배율
-	local icon = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(66, 66), BackgroundColor3 = C.gold, ZIndex = 41, Parent = card }, { UI.corner("round"), UI.stroke(C.woodDark, 3), UI.gloss(0.25) })
-	UI.text({ Text = r.icon or "📖", TextSize = 36, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 42, Parent = icon })
-	local rib = UI.text({ Text = r.title or "도감 등록!", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(92, 0), Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 0, BackgroundColor3 = C.wood, TextSize = 17, TextColor3 = C.cream, Outline = C.woodDark, ZIndex = 42, Parent = card })
-	UI.corner(8).Parent = rib
+	local icon = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(66, 66), BackgroundColor3 = Color3.fromRGB(255, 231, 168), ClipsDescendants = true, ZIndex = 41, Parent = card }, { UI.corner(20) })
+	-- 새 손님: 손 그림 대신 그 손님 초상화 (도감 그림, 제목 "새 손님!" · 글 "<이름> · 처음 만남", 서버가 customer id를 주면 그것)
+	local portrait = r.customer and CUSTOMER_PORTRAIT[r.customer] or nil
+	if not portrait and type(r.text) == "string" and (r.title or ""):find("손님") then
+		local nm = r.text:match("^(.-) · ") or r.text
+		for _, t in ipairs(G.Customers and G.Customers.types or {}) do
+			if t.name == nm then
+				portrait = CUSTOMER_PORTRAIT[t.id]
+			end
+		end
+	end
+	if portrait then
+		new("ImageLabel", { Image = portrait, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, Size = UDim2.fromScale(1, 1), ZIndex = 42, Parent = icon }, { UI.corner(20) })
+	else
+		UI.text({ Text = r.icon or "📖", TextSize = 36, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 42, Parent = icon })
+	end
+	local rib = UI.text({ Text = r.title or "도감 등록!", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(92, 0), Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 0, BackgroundColor3 = C.teal, TextSize = 17, TextColor3 = C.white, Outline = C.tealDark, ZIndex = 42, Parent = card })
+	UI.corner(14).Parent = rib
 	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = rib })
 	UI.text({ Text = r.text or "", Position = UDim2.fromOffset(92, 20), Size = UDim2.new(1, -104, 0, 30), TextSize = 20, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 41, Parent = card })
 	UI.text({ Text = r.reward or "", Position = UDim2.fromOffset(92, 52), Size = UDim2.new(1, -104, 0, 26), TextSize = 19, FontFace = UI.F.round, TextColor3 = C.good, ZIndex = 41, Parent = card })

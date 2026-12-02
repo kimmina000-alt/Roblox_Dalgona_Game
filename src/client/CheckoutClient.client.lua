@@ -175,6 +175,17 @@ local function watch(m)
 		return
 	end
 	customers[m] = true
+	-- 1222 사용자 "손님 말풍선을 1/2 크기로" ("냠" 같은 말): 서버가 머리에 붙인 Bubble(150 × 40)을 내 화면에서 반으로 (글씨는 TextScaled라 같이 줄어듦)
+	local function halfBubble(d)
+		if d:IsA("BillboardGui") and d.Name == "Bubble" and not d:GetAttribute("Halved") then
+			d:SetAttribute("Halved", true)
+			d.Size = UDim2.fromOffset(d.Size.X.Offset * 0.5, d.Size.Y.Offset * 0.5)
+		end
+	end
+	for _, d in ipairs(m:GetDescendants()) do
+		halfBubble(d)
+	end
+	m.DescendantAdded:Connect(halfBubble)
 	m.AncestryChanged:Connect(function(_, parent)
 		if not parent then
 			customers[m] = nil
@@ -308,7 +319,7 @@ task.spawn(function()
 			local plot = myPlot()
 			local n = plot and (plot:GetAttribute("QueueCount") or queueCount(plot)) or 0 -- 서버 부지 속성 QueueCount
 			if n > 0 then
-				toast(string.format("🧾 손님 %d명이 계산을 기다려요! 카운터로 가요", n))
+				toast(string.format("손님 %d명이 계산을 기다려요! 카운터로 가요", n)) -- 1222: 아이콘 지움
 			end
 		end
 		was = making.Enabled

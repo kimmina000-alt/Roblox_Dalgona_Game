@@ -65,7 +65,7 @@ local plank = new("Frame", {
 	BackgroundColor3 = C.cream, -- 1218 섬 마을: 크림 둥근 칸
 	BackgroundTransparency = 0, -- 1218 사용자: 홈 화면 칸도 불투명
 	Parent = panel,
-}, { UI.corner(14), UI.stroke(C.softLine, 2) })
+}, { UI.corner(20), UI.stroke(C.softLine, 2) }) -- 1222: 더 둥글게
 local plotText = label({ Name = "Plot", Text = "달고나 가게", Position = UDim2.fromOffset(30, 1), Size = UDim2.new(1, -38, 0, 20), TextSize = 15, TextColor3 = C.ink, ZIndex = 2, Parent = plank })
 local _, expFill, expText = UI.bar({ Name = "ExpBar", Position = UDim2.fromOffset(30, 22), Size = UDim2.new(1, -40, 0, 13), Color = C.yellow, TextSize = 10, ZIndex = 2, Parent = plank })
 local lvCircle = new("Frame", {
@@ -174,23 +174,20 @@ local menu = new("Frame", {
 	Position = UDim2.new(1, -8, 0, 8),
 	Size = UDim2.fromOffset(88, 0),
 	AutomaticSize = Enum.AutomaticSize.Y,
-	BackgroundColor3 = C.cream, -- 1218 섬 마을: 둥근 앱 아이콘 판
-	BackgroundTransparency = 0, -- 1218 사용자: 홈 화면 칸도 불투명
+	BackgroundTransparency = 1, -- 1222 사용자: 메뉴 버튼을 묶은 아이보리 판 지움
 	Parent = root,
 }, {
-	UI.corner(24),
-	UI.stroke(C.softLine, 2),
 	new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 4) }),
 	new("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 fit(menu)
--- 다른 스크립트(성장·도감·꾸미기·배경음)가 넣는 칸의 이름 글씨도 크림 판에 맞게 진한 갈색으로 (흰 글씨 + 외곽선 → 갈색)
+-- 다른 스크립트(성장·도감·꾸미기·배경음)가 넣는 칸의 이름 글씨도 같은 모양으로
 local function captionStyle(d)
+	-- 1222: 판이 없어져서 세상 위에서 읽히게 흰 글씨 + 진한 외곽선
 	if d:IsA("TextLabel") and d.Parent and d.Parent.Parent == menu and d.Parent:IsA("Frame") and d.Parent.Name:match("Slot$") then
-		d.TextColor3 = C.ink
-		local st = d:FindFirstChildOfClass("UIStroke")
-		if st then
-			st:Destroy()
+		d.TextColor3 = C.white
+		if not d:FindFirstChildOfClass("UIStroke") then
+			UI.stroke(C.woodDark, 2, true).Parent = d
 		end
 	end
 end
@@ -224,7 +221,7 @@ end)
 local function menuButton(name, icon, text, color, order)
 	local holder = new("Frame", { Name = name .. "Slot", LayoutOrder = order, Size = UDim2.fromOffset(72, 86), BackgroundTransparency = 1, Parent = menu })
 	local b = UI.button({ Name = name, Text = icon, Color = color, Radius = 20, TextSize = 32, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(64, 66), Parent = holder })
-	label({ Name = "Caption", Text = text, TextSize = 15, TextColor3 = C.ink, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 18), Parent = holder })
+	label({ Name = "Caption", Text = text, TextSize = 15, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 18), Parent = holder })
 	return b, holder
 end
 -- D54 (2026-11-25): 재료는 골목 슈퍼에 가서 삼 → [재료 상점] 버튼이 [슈퍼 가기] (누르면 바닥 길 안내, MarketClient).
@@ -479,8 +476,10 @@ local toast = UI.card({
 	ZIndex = 20,
 	Parent = root,
 })
-toast:FindFirstChildOfClass("UIStroke").Color = C.woodDark
-toast:FindFirstChildOfClass("UIStroke").Thickness = 3
+-- 1222 사용자: 알림도 섬 마을 모양 (진한 갈색 테두리 → 옅은 선, 알약처럼 둥글게)
+toast:FindFirstChildOfClass("UIStroke").Color = C.softLine
+toast:FindFirstChildOfClass("UIStroke").Thickness = 2.5
+toast:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0.5, 0)
 new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18), Parent = toast })
 fit(toast, 600, 44) -- 알림 글씨는 창 배율 (읽혀야 함)
 local toastText = label({ Text = "", TextSize = 19, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21, Parent = toast })

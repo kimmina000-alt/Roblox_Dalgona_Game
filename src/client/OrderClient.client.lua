@@ -155,6 +155,7 @@ end
 
 -- 주문 말풍선 크기·배경 (1217 사용자: 작게, 별과 아래 글 사이 좁게, 배경 반투명)
 local BUBBLE_W = 150
+local BUBBLE_K = 0.5 -- 1222 사용자 "손님 말풍선을 1/2 크기로": 말풍선 전체(글씨 포함)를 반으로
 local BUBBLE_ALPHA = 0.12 -- 1220: 덩어리 말풍선, 글씨가 잘 읽히게 조금 덜 투명 (예전 0.3)
 -- 막대가 있으면 별 아래 막대 → 글, 없으면 별 바로 아래 글. 말풍선 높이도 같이
 local function layout(b, hasBar)
@@ -163,7 +164,9 @@ local function layout(b, hasBar)
 	end
 	b.hasBar = hasBar
 	b.tagL.Position = UDim2.fromOffset(0, hasBar and 62 or 44)
-	b.bb.Size = UDim2.fromOffset(BUBBLE_W, (hasBar and 80 or 62) + 10)
+	local h = hasBar and 80 or 62
+	b.btn.Size = UDim2.fromOffset(BUBBLE_W, h) -- 원래 크기로 그리고 UIScale로 반
+	b.bb.Size = UDim2.fromOffset(BUBBLE_W * BUBBLE_K, (h + 10) * BUBBLE_K)
 end
 
 local function buildBubble(plot)
@@ -176,7 +179,7 @@ local function buildBubble(plot)
 	local bb = new("BillboardGui", {
 		Name = "OrderBubble",
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		Size = UDim2.fromOffset(BUBBLE_W, 92), -- 1217 사용자 "주문 창 크기 줄이기" (예전 190 × 112), 높이는 막대 유무로 layout이 맞춤
+		Size = UDim2.fromOffset(BUBBLE_W * BUBBLE_K, 92 * BUBBLE_K), -- 1217 사용자 "주문 창 크기 줄이기" (예전 190 × 112), 높이는 막대 유무로 layout이 맞춤
 		StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0),
 		MaxDistance = 80,
 		LightInfluence = 0,
@@ -186,11 +189,13 @@ local function buildBubble(plot)
 		Parent = gui,
 	})
 	-- 1220 사용자: 말랑한 덩어리 말풍선 (갈색 테두리 없음, 크림 반투명은 덩어리 전체에 한 번만 → 겹친 곳이 진해지지 않음)
-	local btn = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -10), Parent = bb })
+	local btn = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(BUBBLE_W, 82), Parent = bb }, {
+		new("UIScale", { Scale = BUBBLE_K }),
+	})
 	UI.blob({ Size = UDim2.new(1, 12, 1, 10), Position = UDim2.fromOffset(-6, -5), Color = C.cream, Transparency = BUBBLE_ALPHA, Seed = (plot:GetAttribute("OrderNeed") or 1) % 4 + 1, ZIndex = 0, Parent = btn })
 	-- 꼬리: 작은 동그라미 두 개 (생각 말풍선처럼)
-	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -4, 1, -8), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.corner("round") })
-	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 2, 1, -1), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.corner("round") })
+	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -2, 1, -4), Size = UDim2.fromOffset(12 * BUBBLE_K, 12 * BUBBLE_K), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.corner("round") })
+	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 1, 1, -1), Size = UDim2.fromOffset(7 * BUBBLE_K, 7 * BUBBLE_K), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.corner("round") })
 	local e = ShapeCatalog.get(plot:GetAttribute("OrderShape") or "")
 	local gr = e and ShapeCatalog.grade(e.grade)
 	local q = plot:GetAttribute("OrderMinQ") or "Normal"
@@ -206,7 +211,7 @@ local function buildBubble(plot)
 	local total = type(untilT) == "number" and math.max(1, untilT - workspace:GetServerTimeNow()) or 1
 	-- 2026-12-04 (서버 feat/order-1204): 주문 손님은 시간 제한 없음 → OrderUntil = nil이면 시계 막대를 숨김
 	barBack.Visible = type(untilT) == "number"
-	bubbles[plot] = { bb = bb, fill = fill, label = label, countL = countL, tagL = tagL, total = total, untilT = untilT, name = e and e.name or "?" }
+	bubbles[plot] = { bb = bb, btn = btn, fill = fill, label = label, countL = countL, tagL = tagL, total = total, untilT = untilT, name = e and e.name or "?" }
 	layout(bubbles[plot], type(untilT) == "number")
 end
 
