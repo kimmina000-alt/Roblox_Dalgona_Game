@@ -357,7 +357,7 @@ function UI.closeButton(parent, onClick, z)
 		Parent = parent,
 	})
 	b.Face.Label.FontFace = UI.F.round
-	new("UIStroke", { Color = UI.C.white, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b.Face })
+	-- 1227 사용자: X 흰 테두리 고리도 없음 (예전 Face에 흰 UIStroke 3)
 	if onClick then
 		b.Activated:Connect(onClick)
 	end
