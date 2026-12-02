@@ -230,6 +230,9 @@ local function paint(m, colors)
 						pcall(function()
 							sa.Color = c or Color3.new(1, 1, 1)
 						end)
+					elseif not (d:IsA("MeshPart") and d.TextureID ~= "") then
+						-- 그림 없는 나무 부품(작업대 Part·HandTable·3·4단계 간판판): 색을 그대로 바꿈
+						d.Color = c or d:GetAttribute("OrigColor")
 					end
 				elseif c then
 					d.Color = c
