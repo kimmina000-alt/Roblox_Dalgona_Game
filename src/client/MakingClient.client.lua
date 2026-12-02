@@ -718,28 +718,40 @@ end
 -- 내 가게 작업대 연결 (17b): 작업대가 생기거나 바뀌면 Station을 새로 만듦 (만드는 중에는 안 바꿈).
 -- 다른 가게 작업대의 E는 내 화면에서 끔. 가게를 아직 못 받았으면 한 번 안내
 local promptHooked = setmetatable({}, { __mode = "k" }) -- 같은 작업대를 다시 연결해도 [만들기]가 두 번 안 불리게 (1222)
+-- 고른 도안 틀 메시는 내 화면에서만 만든 부품이라 서버가 옮겨도 안 따라감 → 지금 틀 자리에 다시 끼움.
+-- 내 화면에서 작업대를 줄여 둔 동안(ViewScale)이면 원래 크기로 잠깐 펴고 끼운 뒤 다시 줄임 (줄인 자리에 큰 메시가 안 생기게)
+local function refitCutter(m, cutter)
+	local shapeId = cutter and cutter:GetAttribute("ShapeId")
+	if not shapeId then
+		return
+	end
+	local shrunk = ViewScale and (m:GetAttribute("ViewScale") or 1) ~= 1
+	pcall(function()
+		if shrunk then
+			ViewScale.setFull(m, true)
+		end
+		-- 틀은 옮기지 않고(서버가 이미 새 자리에 놓음) 도안 메시만 그 자리에 다시 만듦
+		require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CutterRig")).apply(cutter, shapeId)
+	end)
+	if shrunk then
+		pcall(ViewScale.setFull, m, false)
+	end
+end
+-- 1223 (1222 시험: 접속 뒤 처음 노점 → 가게로 옮길 때만 도안 메시가 8스터드 떨어진 자리에 남음. 화면 줄이기(ViewScale)가 옛 자리를
+-- 기억한 채 새 기준점으로 다시 줄여서 생김): 매초 감시가 메시와 틀 중심(Root)이 CUTTER_DRIFT보다 벌어졌으면 다시 끼움
+local CUTTER_DRIFT = 3
+local function cutterDrifted(cutter)
+	local root = cutter and cutter:FindFirstChild("Root")
+	local mesh = cutter and cutter:FindFirstChild("Mesh")
+	return root ~= nil and mesh ~= nil and mesh:IsA("BasePart") and (mesh.Position - root.Position).Magnitude > CUTTER_DRIFT
+end
 local function bindStation(m)
 	station = Station.new(m)
 	-- 1222 사용자 "노점에서 가게로 옮길 때 소다·모양틀이 노점 자리에 남아요": Station은 도구 제자리(rest)를 만들 때 한 번 재서,
 	-- 서버가 작업대를 가게 안으로 옮긴 뒤에도 옛 자리로 되돌렸음. 서버가 놓을 때마다 바꾸는 ViewOrigin을 기억해 두고,
 	-- 바뀌면 아래 감시가 Station을 다시 만듦
 	station.boundOrigin = m:GetAttribute("ViewOrigin")
-	-- 고른 도안 틀 메시는 내 화면에서만 만든 부품이라 서버가 옮겨도 안 따라감 → 지금 틀 자리에 다시 끼움.
-	-- 내 화면에서 작업대를 줄여 둔 동안(ViewScale)이면 원래 크기로 잠깐 펴고 끼운 뒤 다시 줄임 (줄인 자리에 큰 메시가 안 생기게)
-	local shapeId = station.Cutter and station.Cutter:GetAttribute("ShapeId")
-	if shapeId then
-		local shrunk = ViewScale and (m:GetAttribute("ViewScale") or 1) ~= 1
-		pcall(function()
-			if shrunk then
-				ViewScale.setFull(m, true)
-			end
-			-- 틀은 옮기지 않고(서버가 이미 새 자리에 놓음) 도안 메시만 그 자리에 다시 만듦
-			require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CutterRig")).apply(station.Cutter, shapeId)
-		end)
-		if shrunk then
-			pcall(ViewScale.setFull, m, false)
-		end
-	end
+	refitCutter(m, station.Cutter)
 	Toon.apply(m) -- 도구 만화 외곽선
 	CameraRig.init(m:GetPivot(), m)
 	if not promptHooked[station.Prompt] then
@@ -792,6 +804,8 @@ task.spawn(function()
 				end
 			elseif station and not station.model.Parent then
 				station = nil -- 가게를 비움
+			elseif station and station.model == mine and cutterDrifted(station.Cutter) then
+				refitCutter(mine, station.Cutter) -- 1223: 도안 메시가 틀에서 떨어져 있으면 다시 끼움
 			end
 		end
 		for _, ws in ipairs(Workstations.all()) do
