@@ -2096,12 +2096,19 @@ function SalesService.init(dataService, economyService, plotService)
 			return { ok = false, reason = "내 가게에서만 계산할 수 있어요" }
 		end
 		-- 맨 앞 손님 가까이에서만 (2026-11-26, G.Checkout.reach + 지연 여유 3)
-		local front = shop.queue[1]
+		-- 1222: 계산할 손님(firstBuyer, 디저트 손님 건너뜀)이나 줄 맨 앞 자리(아직 걸어오는 중이어도) 중 가까운 쪽으로 잼
+		local front = firstBuyer(shop)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if front and front.model.Parent and root then
-			local p = front.model:GetPivot().Position
-			local flat = Vector3.new(p.X - root.Position.X, 0, p.Z - root.Position.Z)
-			if flat.Magnitude > (CHK.reach or 10) + 3 then
+			local function flatTo(p)
+				return Vector3.new(p.X - root.Position.X, 0, p.Z - root.Position.Z).Magnitude
+			end
+			local d = flatTo(front.model:GetPivot().Position)
+			local ok0, spot = pcall(queuePoint, index, 1)
+			if ok0 and typeof(spot) == "Vector3" then
+				d = math.min(d, flatTo(spot))
+			end
+			if d > (CHK.reach or 10) + 3 then
 				return { ok = false, reason = "카운터 앞 손님 가까이에서 계산해요" }
 			end
 		end

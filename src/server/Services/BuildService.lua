@@ -796,7 +796,14 @@ local function action(player, what, key, x, z, r)
 				cloth = rec.def.furn == "table3" and (rec.nodes[1] and rec.nodes[1].inst:GetAttribute("Cloth")) or nil, -- 테이블보 색 (1203)
 			}
 		end
-		return { ok = true, layout = layout, items = items, area = info and areaOf(info) or B.area, cell = CELL, cloth = clothList(d), stallColor = stallColorInfo(d) }
+		-- 1222 사용자 사진 10·11 "노점에서 파라솔을 바꾸려고 꾸미기를 누르면 가게 안 가구(작은 탁자 3 등)가 골라짐":
+		-- 가게를 빌리기 전(노점)에는 옮길 가구 목록을 비워서 화면(BuildClient itemAt)이 가게 가구를 못 고르게 함 →
+		-- 누르면 파라솔·천막(StallDecor)만 골라짐 (색 바꾸기). canBuild = 가구를 옮기고 살 수 있는지
+		local cb = canBuild(d)
+		if not cb then
+			items = {}
+		end
+		return { ok = true, layout = layout, items = items, area = info and areaOf(info) or B.area, cell = CELL, cloth = clothList(d), stallColor = stallColorInfo(d), canBuild = cb }
 	end
 	if what == "shop" then
 		local owned = {}

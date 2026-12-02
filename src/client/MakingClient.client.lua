@@ -717,13 +717,37 @@ end
 
 -- 내 가게 작업대 연결 (17b): 작업대가 생기거나 바뀌면 Station을 새로 만듦 (만드는 중에는 안 바꿈).
 -- 다른 가게 작업대의 E는 내 화면에서 끔. 가게를 아직 못 받았으면 한 번 안내
+local promptHooked = setmetatable({}, { __mode = "k" }) -- 같은 작업대를 다시 연결해도 [만들기]가 두 번 안 불리게 (1222)
 local function bindStation(m)
 	station = Station.new(m)
+	-- 1222 사용자 "노점에서 가게로 옮길 때 소다·모양틀이 노점 자리에 남아요": Station은 도구 제자리(rest)를 만들 때 한 번 재서,
+	-- 서버가 작업대를 가게 안으로 옮긴 뒤에도 옛 자리로 되돌렸음. 서버가 놓을 때마다 바꾸는 ViewOrigin을 기억해 두고,
+	-- 바뀌면 아래 감시가 Station을 다시 만듦
+	station.boundOrigin = m:GetAttribute("ViewOrigin")
+	-- 고른 도안 틀 메시는 내 화면에서만 만든 부품이라 서버가 옮겨도 안 따라감 → 지금 틀 자리에 다시 끼움.
+	-- 내 화면에서 작업대를 줄여 둔 동안(ViewScale)이면 원래 크기로 잠깐 펴고 끼운 뒤 다시 줄임 (줄인 자리에 큰 메시가 안 생기게)
+	local shapeId = station.Cutter and station.Cutter:GetAttribute("ShapeId")
+	if shapeId then
+		local shrunk = ViewScale and (m:GetAttribute("ViewScale") or 1) ~= 1
+		pcall(function()
+			if shrunk then
+				ViewScale.setFull(m, true)
+			end
+			-- 틀은 옮기지 않고(서버가 이미 새 자리에 놓음) 도안 메시만 그 자리에 다시 만듦
+			require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CutterRig")).apply(station.Cutter, shapeId)
+		end)
+		if shrunk then
+			pcall(ViewScale.setFull, m, false)
+		end
+	end
 	Toon.apply(m) -- 도구 만화 외곽선
 	CameraRig.init(m:GetPivot(), m)
-	station.Prompt.Triggered:Connect(function()
-		task.spawn(startMaking, false)
-	end)
+	if not promptHooked[station.Prompt] then
+		promptHooked[station.Prompt] = true
+		station.Prompt.Triggered:Connect(function()
+			task.spawn(startMaking, false)
+		end)
+	end
 end
 -- 새 배치 미리 보기 작업대(WorkstationPreviewV3, 2026-11-21)에서도 만들 수 있게: 그 E를 누르면 잠깐 그 작업대로 연결.
 -- 다 만들면 아래 감시가 다시 내 가게 작업대로 연결함 (만드는 중에는 안 바꿈)
@@ -758,7 +782,9 @@ task.spawn(function()
 	while true do
 		local mine = Workstations.mine()
 		if not running then
-			if mine and Workstations.ready(mine) and (not station or station.model ~= mine) then
+			-- 1222: 같은 작업대라도 서버가 다른 자리(노점 ↔ 가게 안)로 옮겼으면(ViewOrigin 바뀜) 다시 연결
+			local moved = station ~= nil and station.model == mine and mine ~= nil and mine:GetAttribute("ViewOrigin") ~= station.boundOrigin
+			if mine and Workstations.ready(mine) and (not station or station.model ~= mine or moved) then
 				local ok, err = pcall(bindStation, mine)
 				if not ok then
 					warn("[Making] workstation bind failed:", err)
