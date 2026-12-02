@@ -104,7 +104,16 @@ end
 local function clampIn(info, f, x, z, r)
 	local hx, hz = R.half(f, r)
 	local mx, mz = math.max(info.sx / 2 - hx, 0), math.max(info.sz / 2 - hz, 0)
-	return snap(math.clamp(x, info.cx - mx, info.cx + mx)), snap(math.clamp(z, info.cz - mz, info.cz + mz))
+	-- 칸에 맞춘 뒤에도 범위 안 (1230 시험: 가장자리에서 반올림이 범위 밖으로 밀어 서버가 거절했음)
+	local function fitIn(v, c, m)
+		local lo = math.ceil((c - m) / R.SNAP - 1e-6) * R.SNAP
+		local hi = math.floor((c + m) / R.SNAP + 1e-6) * R.SNAP
+		if lo > hi then
+			return snap(c)
+		end
+		return math.clamp(snap(v), lo, hi)
+	end
+	return fitIn(x, info.cx, mx), fitIn(z, info.cz, mz)
 end
 R.clampIn = clampIn
 
