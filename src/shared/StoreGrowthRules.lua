@@ -170,7 +170,13 @@ function R.carry(oldInfo, newInfo, list)
 		end
 		if not done then
 			-- 자리가 모자라면: 가구끼리는 겹쳐도 작업대 위만은 피함, 그것도 안 되면 범위 안으로만
+			-- (노점 1단계는 작업대 둘레가 3스터드뿐이라 큰 탁자는 안 들어감 → 범위를 넓혀 작업대 바로 옆 바깥에 둠)
 			local px, pz = R.findSpot(newInfo, {}, f, tx, tz, f.r)
+			if not px then
+				local wide = table.clone(newInfo)
+				wide.sx, wide.sz = newInfo.sx + 16, newInfo.sz + 16
+				px, pz = R.findSpot(wide, placed, f, tx, tz, f.r)
+			end
 			if px then
 				f.x, f.z = px, pz
 			else
