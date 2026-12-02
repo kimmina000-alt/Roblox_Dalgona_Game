@@ -7,11 +7,13 @@
 -- 여닫이 문 (1230 3차 사용자: 5단계 문·4·5단계 창문·슈퍼 앞 나무 문). 속성 DoorKind가 있는 Model / BasePart / Folder가 문 한 짝
 --   (DoorKind가 있으면 위 미닫이 DoorSlide보다 먼저. 나중에 생긴 것(가게 성장 단계 복제 등)도 DescendantAdded로 붙음)
 --     DoorKind = "auto"  : 사람이 DoorRange(기본 8) 안에 오면 열리고, 모두 멀어지면 1초 뒤 닫힘
---                "click" : 문짝을 클릭(탭)하면 열리고 다시 누르면 닫힘. 같은 DoorGroup(문자열, 없으면 같은 부모)끼리 같이 여닫음 (양쪽 창문)
+--                "click"·"window" : 문짝을 클릭(탭)하면 열리고 다시 누르면 닫힘. 같은 DoorGroup(문자열, 없으면 같은 부모)끼리 같이 여닫음 (양쪽 창문)
 --     Hinge   = "+X" / "-X" / "+Z" / "-Z" : 문짝 자기 축(부품이면 부품 CFrame, 모델이면 GetBoundingBox 방향)에서 경첩이 붙은 가장자리
 --               또는 Vector3 = 문짝 기준 로컬 경첩 위치. 회전축은 문짝 위쪽(UpVector)
 --     OpenDir = "+Z" / "-Z" / "+X" / "-X" : 열릴 때 손잡이 쪽 끝이 가는 방향(문짝 로컬). 숫자면 회전 부호(+1 / -1). 없으면 "-Z"(앞쪽)
 --     OpenAngle = 열리는 각도(도, 기본 90)
+--   3D 세션 방식(1230 3차, 우선): 문짝 Model의 WorldPivot = 경첩, HingeAxis(Vector3), OpenDir(Vector3 = 손잡이 쪽이 가는 방향)는
+--     단계 모델(속성 FootSize가 있는 위 Model) 기준, HingeSpace = "World"면 월드 기준. 회전 부호는 OpenDir 쪽으로 가는 쪽을 고름
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -147,11 +149,26 @@ local function leafFrame(leaf, parts)
 	return rot + rot * ((mn + mx) / 2), mx - mn
 end
 
+-- 문짝을 감싼 단계 모델(가게 성장 Stage<n>, 속성 FootSize) 틀. 없으면 월드
+local function ownerFrame(leaf)
+	local a = leaf.Parent
+	while a and a ~= workspace do
+		if a:IsA("Model") and a:GetAttribute("FootSize") then
+			return a:GetPivot()
+		end
+		a = a.Parent
+	end
+	return CFrame.new()
+end
+
 local function addSwing(leaf)
 	if swingSet[leaf] then
 		return
 	end
 	local kind = leaf:GetAttribute("DoorKind")
+	if kind == "window" then
+		kind = "click" -- 3D 세션 표시: 창문 = 클릭으로 여닫음
+	end
 	if kind ~= "auto" and kind ~= "click" then
 		return
 	end
@@ -160,29 +177,48 @@ local function addSwing(leaf)
 		return
 	end
 	local cf, size = leafFrame(leaf, parts)
-	local hinge = leaf:GetAttribute("Hinge")
-	local hingeLocal
-	if typeof(hinge) == "Vector3" then
-		hingeLocal = hinge
-	else
-		local ax = AXES[tostring(hinge or "-X")] or AXES["-X"]
-		hingeLocal = ax * (size / 2)
-	end
-	hingeLocal = Vector3.new(hingeLocal.X, 0, hingeLocal.Z)
-	local free = -hingeLocal * 2 -- 경첩에서 손잡이 쪽 끝
-	if free.Magnitude < 1e-3 then
-		free = Vector3.new(size.X, 0, 0)
-	end
 	local angle = math.rad(tonumber(leaf:GetAttribute("OpenAngle")) or 90)
+	local pivotPos, axis, free, want
+	local hingeAxis = leaf:GetAttribute("HingeAxis")
 	local dirAttr = leaf:GetAttribute("OpenDir")
+	if leaf:IsA("Model") and (typeof(hingeAxis) == "Vector3" or leaf:GetAttribute("HingeSpace")) then
+		-- 3D 세션 방식 (1230 3차): 문짝 Model의 기준점(WorldPivot) = 경첩, HingeAxis·OpenDir는 단계 모델 기준(HingeSpace "World"면 월드)
+		local frame = leaf:GetAttribute("HingeSpace") == "World" and CFrame.new() or ownerFrame(leaf)
+		pivotPos = leaf:GetPivot().Position
+		axis = frame:VectorToWorldSpace(typeof(hingeAxis) == "Vector3" and hingeAxis or Vector3.yAxis).Unit
+		local d = cf.Position - pivotPos
+		free = d - axis * d:Dot(axis)
+		want = typeof(dirAttr) == "Vector3" and frame:VectorToWorldSpace(dirAttr) or nil
+	else
+		-- 문자열 방식: Hinge "+X"…(문짝 자기 축의 가장자리) 또는 Vector3(문짝 로컬), OpenDir "+Z"… 또는 숫자
+		local hinge = leaf:GetAttribute("Hinge")
+		local hingeLocal
+		if typeof(hinge) == "Vector3" then
+			hingeLocal = hinge
+		else
+			local ax = AXES[tostring(hinge or "-X")] or AXES["-X"]
+			hingeLocal = ax * (size / 2)
+		end
+		hingeLocal = Vector3.new(hingeLocal.X, 0, hingeLocal.Z)
+		pivotPos = cf * hingeLocal
+		axis = cf.UpVector
+		free = cf:VectorToWorldSpace(-hingeLocal * 2)
+		if type(dirAttr) ~= "number" then
+			want = cf:VectorToWorldSpace(AXES[tostring(dirAttr or "-Z")] or AXES["-Z"])
+		end
+	end
+	if free.Magnitude < 1e-3 then
+		free = cf.RightVector * size.X
+	end
 	local sign
 	if type(dirAttr) == "number" then
 		sign = dirAttr >= 0 and 1 or -1
-	else
-		local want = AXES[tostring(dirAttr or "-Z")] or AXES["-Z"]
-		local a = CFrame.Angles(0, angle, 0) * free
-		local b = CFrame.Angles(0, -angle, 0) * free
+	elseif want then
+		local a = CFrame.fromAxisAngle(axis, angle) * free
+		local b = CFrame.fromAxisAngle(axis, -angle) * free
 		sign = (a - free):Dot(want) >= (b - free):Dot(want) and 1 or -1
+	else
+		sign = 1
 	end
 	local homes = {}
 	for _, p in ipairs(parts) do
@@ -194,7 +230,8 @@ local function addSwing(leaf)
 		kind = kind,
 		parts = parts,
 		homes = homes,
-		pivot = cf * CFrame.new(hingeLocal),
+		pivotPos = pivotPos,
+		axis = axis,
 		angle = angle * sign,
 		alpha = 0,
 		target = 0,
@@ -237,7 +274,7 @@ local function swingStep(door, dt)
 	end
 	local a = door.alpha
 	local eased = 1 - (1 - a) * (1 - a) -- 빨리 열리고 천천히 멈춤
-	local m = door.pivot * CFrame.Angles(0, door.angle * eased, 0) * door.pivot:Inverse()
+	local m = CFrame.new(door.pivotPos) * CFrame.fromAxisAngle(door.axis, door.angle * eased) * CFrame.new(-door.pivotPos)
 	for _, p in ipairs(door.parts) do
 		local h = door.homes[p]
 		if p.Parent then
