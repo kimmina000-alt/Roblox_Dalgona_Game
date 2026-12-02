@@ -258,12 +258,11 @@ function Ui:_buildChips()
 		Size = UDim2.fromOffset(0, self.touch and 52 or 44),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = PAPER,
-		BackgroundTransparency = GLASS,
+		BackgroundTransparency = 0, -- 1225 사용자: 단계 줄 불투명, 테두리 없음
 		LayoutOrder = 1,
 		Parent = self.topRow,
 	}, {
 		corner(22),
-		edge(2.5),
 		new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
@@ -366,14 +365,14 @@ function Ui:_buildCorners()
 		Name = "Exit",
 		Size = UDim2.fromOffset(size, size),
 		BackgroundColor3 = UI.C.red,
-		BackgroundTransparency = GLASS,
+		BackgroundTransparency = 0, -- 1225 사용자: X 불투명, 테두리 없음
 		Text = "X",
 		TextSize = self.touch and 26 or 22,
 		FontFace = UI.F.round,
 		TextColor3 = Color3.new(1, 1, 1),
 		LayoutOrder = 2,
 		Parent = self.topRow,
-	}, { corner(size / 2), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }), outline(UI.darker(UI.C.red, 0.45), 2), UI.gloss(0.2) })
+	}, { corner(size / 2), outline(UI.darker(UI.C.red, 0.45), 2) })
 	x.Activated:Connect(function()
 		if self.onExit then
 			self.onExit()
