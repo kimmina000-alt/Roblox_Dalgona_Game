@@ -2,7 +2,7 @@
 --   단독 시험용: 돈·레벨 조건 없음, 저장 안 함, 경제·가게 부지 6칸과 연결 안 함. 자리는 한 곳.
 --   단계 (성장 버튼으로 차례로, ServerStorage.Assets.Store1230_Stage<n>, 기준점 = 바닥 가운데, 앞 = -Z, 속성 FootSize):
 --     1 손 작업대(모양만)  2 작업대 + 파라솔  3 작은 나무 노점  4 중간 가게  5 큰 가게
---     1·2단계 모델이 없으면 작업대 틀(Assets.WorkstationTemplate / Workspace.WorkstationLayout) 겉모습 복제 +
+--     1·2단계는 3D 세션 Store1230_Stage1·2 (작업대 복제 + 파라솔). 없으면 작업대 틀(Assets.WorkstationTemplate / Workspace.WorkstationLayout) 겉모습 복제 +
 --     Assets.Store1230_ParasolTable의 파라솔(MatGroup=parasol 기둥 + 갓 Cone)로 여기서 만듦.
 --   자리: Workspace.StoreGrowthSite(부품이나 모델) 바닥 가운데 (부품 방향 그대로, 문 = -Z), 없으면 (260, 0, -60).
 --   Workspace.StoreGrowth 폴더: 지금 단계 모델 하나 + Furniture(놓은 가구) + 앞에 [성장]·[꾸미기] 버튼.
@@ -135,10 +135,31 @@ end
 local WALL = 1.5 -- 안쪽 범위가 없는 건물(3단계~): FootSize에서 벽 두께만큼 뺌
 
 local function stageInfo(m, site, n)
-	local inSize, inC = m:GetAttribute("InteriorSize"), m:GetAttribute("InteriorCenter")
+	-- 3D 세션 속성: 3~5단계 InteriorSize·InteriorCenter, 1~5단계 InnerSize·InnerOffset (같은 뜻: 안쪽 크기 · 기준점에서 안쪽 가운데)
+	local inSize = m:GetAttribute("InteriorSize") or m:GetAttribute("InnerSize")
+	local inC = m:GetAttribute("InteriorCenter") or m:GetAttribute("InnerOffset")
 	local info
 	if typeof(inSize) == "Vector3" and typeof(inC) == "Vector3" then
 		info = { cx = inC.X, cz = inC.Z, sx = inSize.X, sz = inSize.Z, floor = inC.Y - inSize.Y / 2, blocks = {} }
+		if n <= 2 then
+			-- 노점: 범위에 작업대 자리도 들어 있어서 작업대(파라솔 말고) 상자는 막음
+			local mn, mx
+			local pv = m:GetPivot()
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") and d:GetAttribute("MatGroup") ~= "parasol" and d.Transparency < 1 then
+					local p = pv:PointToObjectSpace(d.Position)
+					local h = d.Size / 2
+					local r = math.max(h.X, h.Z)
+					local lo, hi = Vector3.new(p.X - r, 0, p.Z - r), Vector3.new(p.X + r, 0, p.Z + r)
+					mn = mn and mn:Min(lo) or lo
+					mx = mx and mx:Max(hi) or hi
+				end
+			end
+			if mn then
+				local c, hs = (mn + mx) / 2, (mx - mn) / 2
+				table.insert(info.blocks, { c.X, c.Z, hs.X, hs.Z })
+			end
+		end
 	elseif n >= 3 then
 		local cf, size = m:GetBoundingBox()
 		local rel = m:GetPivot():PointToObjectSpace(cf.Position)
