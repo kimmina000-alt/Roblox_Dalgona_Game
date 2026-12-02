@@ -62,6 +62,7 @@ local function snapshot(player, data)
 		end)(),
 		storageTier = { fridge = G.storageTier(data, "fridge"), drawer = G.storageTier(data, "drawer") },
 		displayTier = G.displayTier(data),
+		displayCompact = G.displayCompact(data) or nil, -- 1222: true면 진열장 단계표 = G.DisplayCompact (GrowthUi)
 		shelfSlots = G.shelfSlots(data),
 		stock = G.storedCount(data), -- 보관함 (진열대 칸은 따로, D42)
 		-- 보관함 도안별 재고 (2026-11-29 UI 세션 요청: HUD 보관함 칸 → 도안별 재고 창). 진열 칸(sl) 것은 빼고, 들고 있는 것은 넣음.

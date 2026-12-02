@@ -548,6 +548,18 @@ local function buildShelf(shop, plot)
 		local node = shop.areas.table1.Parent
 		table.insert(shop.stallOnly, (node and node:IsA("Model") and node ~= plot.model) and node or shop.areas.table1)
 	end
+	-- 1222: 새 가게(d.builtinDisplay == false)면 숨기는 붙은 진열 가구 (작은 탁자 2·3, 벽면 진열장. 작은 탁자 1은 위 stallOnly와 같이 셈)
+	shop.compactHide = {}
+	for _, role in ipairs(G.CompactHiddenRoles or {}) do
+		if role ~= AREA_ROLES.table1 then
+			local part = findRole(plot.model, role)
+			local node = part and part.Parent
+			local root = (node and node:IsA("Model") and node ~= plot.model) and node or part
+			if root then
+				table.insert(shop.compactHide, root)
+			end
+		end
+	end
 	-- 작은 탁자 3개 테이블보 (tableCloth)는 2026-11-30 사용자 "테이블보 올라간 것만 삭제"로 안 깜 (G.ShopCloth.enabled)
 	if G.ShopCloth and G.ShopCloth.enabled then
 		for _, key in ipairs({ "table1", "table2", "table3" }) do
@@ -595,14 +607,15 @@ local function setGroupVisible(roots, open)
 end
 
 -- 가게 열림/닫힘·빈 가게에 따라 가구 보이기: 카운터·유리 진열장 = 가게가 열려야, 가게 앞 작은 탁자(노점 진열) = 주인이 있어야
-local function setShopFurniture(shop, open, owned)
-	local key = tostring(open) .. tostring(owned)
+local function setShopFurniture(shop, open, owned, compact)
+	local key = tostring(open) .. tostring(owned) .. tostring(compact)
 	if shop.furnitureKey == key then
 		return
 	end
 	shop.furnitureKey = key
 	setGroupVisible(shop.shopOnly or {}, open)
-	setGroupVisible(shop.stallOnly or {}, owned) -- 빈 가게에는 진열대가 안 보임 (2026-11-24 사용자)
+	setGroupVisible(shop.stallOnly or {}, owned and not compact) -- 빈 가게에는 진열대가 안 보임 (2026-11-24 사용자), 새 가게도 (1222)
+	setGroupVisible(shop.compactHide or {}, not compact) -- 1222: 새 가게는 작은 탁자 2·3·벽면 진열장 숨김 (가구 상점에서 삼)
 end
 
 -- 주문 손님 기본 스툴 (1218 사용자 "주문 손님은 둥근 의자에 앉아서 기다려"): 가게가 열렸고 산 스툴(FurnitureKey stool)이 없으면
@@ -886,7 +899,7 @@ refreshShelf = function(index)
 	if plotM and plotM.model:GetAttribute("ShopOpen") ~= open then
 		plotM.model:SetAttribute("ShopOpen", open) -- 클라이언트 ShelfClient가 누를 가구를 고름
 	end
-	setShopFurniture(shop, open, data ~= nil)
+	setShopFurniture(shop, open, data ~= nil, G.displayCompact(data))
 	if plotM then
 		syncDefaultStool(plotM, open)
 	end
@@ -2096,12 +2109,19 @@ function SalesService.init(dataService, economyService, plotService)
 			return { ok = false, reason = "내 가게에서만 계산할 수 있어요" }
 		end
 		-- 맨 앞 손님 가까이에서만 (2026-11-26, G.Checkout.reach + 지연 여유 3)
-		local front = shop.queue[1]
+		-- 1222: 계산할 손님(firstBuyer, 디저트 손님 건너뜀)이나 줄 맨 앞 자리(아직 걸어오는 중이어도) 중 가까운 쪽으로 잼
+		local front = firstBuyer(shop)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if front and front.model.Parent and root then
-			local p = front.model:GetPivot().Position
-			local flat = Vector3.new(p.X - root.Position.X, 0, p.Z - root.Position.Z)
-			if flat.Magnitude > (CHK.reach or 10) + 3 then
+			local function flatTo(p)
+				return Vector3.new(p.X - root.Position.X, 0, p.Z - root.Position.Z).Magnitude
+			end
+			local d = flatTo(front.model:GetPivot().Position)
+			local ok0, spot = pcall(queuePoint, index, 1)
+			if ok0 and typeof(spot) == "Vector3" then
+				d = math.min(d, flatTo(spot))
+			end
+			if d > (CHK.reach or 10) + 3 then
 				return { ok = false, reason = "카운터 앞 손님 가까이에서 계산해요" }
 			end
 		end

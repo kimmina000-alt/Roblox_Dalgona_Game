@@ -84,18 +84,24 @@ local function buildBar(m)
 end
 
 ---------------------------------------------------------------- [계산] 버튼 (내 가게 맨 앞 손님)
-local prompt = new("ProximityPrompt", {
-	Name = "CheckoutPrompt",
-	ActionText = "계산",
-	ObjectText = "손님",
-	HoldDuration = 0,
-	MaxActivationDistance = CK.reach or 14, -- 카운터 뒤에서도 닿게 (G.Checkout.reach, 2026-11-26 판매 세션, 1218 → 14)
-	RequiresLineOfSight = false,
-	-- 1218 사용자 사진(카운터 뒤·노점): 작업대 [만들기] 같은 다른 버튼이 더 가까우면 [계산]이 안 떴음 → 같이 보이게
-	Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow,
-	KeyboardKeyCode = Enum.KeyCode.E,
-	Enabled = false,
-})
+-- 1222 사용자 "앞 손님을 계산하면 버튼이 다음 손님한테 붙어 따라가는데, 멀어졌다 다시 와야 계산됨":
+-- 같은 ProximityPrompt를 다른 손님 머리로 옮기면(Parent 바꾸기) 플레이어가 범위를 나갔다 들어와야 다시 떴음 →
+-- 맨 앞 손님이 바뀔 때마다 버튼을 새로 만들어 붙임 (아래 newPrompt, Triggered는 onTriggered)
+local function newPrompt()
+	return new("ProximityPrompt", {
+		Name = "CheckoutPrompt",
+		ActionText = "계산",
+		ObjectText = "손님",
+		HoldDuration = 0,
+		MaxActivationDistance = CK.reach or 14, -- 카운터 뒤에서도 닿게 (G.Checkout.reach, 2026-11-26 판매 세션, 1218 → 14)
+		RequiresLineOfSight = false,
+		-- 1218 사용자 사진(카운터 뒤·노점): 작업대 [만들기] 같은 다른 버튼이 더 가까우면 [계산]이 안 떴음 → 같이 보이게
+		Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow,
+		KeyboardKeyCode = Enum.KeyCode.E,
+		Enabled = false,
+	})
+end
+local prompt = nil
 local front = nil -- 지금 [계산]이 붙은 손님
 
 local function effect(m, coins, tip)
@@ -139,7 +145,7 @@ local function effect(m, coins, tip)
 end
 
 local busy = false
-prompt.Triggered:Connect(function()
+local function onTriggered()
 	if busy or not front then
 		return
 	end
@@ -158,7 +164,7 @@ prompt.Triggered:Connect(function()
 	else
 		toast((ok and type(res) == "table" and res.reason) or (r and "계산할 수 없어요" or "계산 서버가 아직 없어요"))
 	end
-end)
+end
 
 ---------------------------------------------------------------- 손님 찾기 · 매 프레임 갱신
 local customers = {} -- [model] = true (줄 속성을 볼 손님들)
@@ -275,8 +281,17 @@ RunService.Heartbeat:Connect(function(dt)
 	if newFront ~= front then
 		front = newFront
 		local head = front and headOf(front)
-		prompt.Parent = head
-		prompt.Enabled = head ~= nil
+		-- 1222: 옮겨 붙이지 않고 새로 만듦 (위 newPrompt 설명)
+		if prompt then
+			prompt:Destroy()
+			prompt = nil
+		end
+		if head then
+			prompt = newPrompt()
+			prompt.Triggered:Connect(onTriggered)
+			prompt.Parent = head
+			prompt.Enabled = true
+		end
 	end
 end)
 

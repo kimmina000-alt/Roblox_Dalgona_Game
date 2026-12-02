@@ -358,6 +358,24 @@ PlayerDataService.MIGRATIONS = {
 		data.introDone = true
 		data.tutorialDone = true
 	end,
+	[22] = function(data)
+		-- v21 → v22 (2026-12-02 묶음 1222 사용자 "처음 월세 내고 들어가면 놓인 작은 탁자 3개·벽면 진열장 없애기"):
+		-- 새로 가게를 여는 저장만 그 가구를 숨기고 칸(35~73)을 닫음 (G.DisplayCompact). 이미 가게를 빌렸거나 가졌던 저장,
+		-- 진열장 단계를 산 저장, 그 칸에 달고나가 놓인 저장은 예전대로(builtinDisplay = true) → 진열품이 안 사라짐.
+		-- 처음 온 플레이어(빈 데이터)는 건드리지 않음 → 기본값 false
+		if data.coins == nil then
+			return
+		end
+		local shop = type(data.shop) == "table" and data.shop or {}
+		local keep = shop.state == "rented" or shop.state == "owned" or (tonumber(data.displayTier) or 0) > 0
+		for _, it in ipairs(type(data.stock) == "table" and data.stock or {}) do
+			local sl = type(it) == "table" and tonumber(it.sl)
+			if sl and sl >= 35 and sl <= 73 then
+				keep = true
+			end
+		end
+		data.builtinDisplay = keep
+	end,
 }
 
 local JOB_ID = (game.JobId ~= "" and game.JobId) or ("studio-" .. HttpService:GenerateGUID(false))
