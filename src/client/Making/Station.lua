@@ -94,6 +94,21 @@ function Station.new(m)
 		Material = self.Contents.Material,
 		Transparency = self.Contents.Transparency,
 	}
+	-- 국자 속 내용물 윗면 (1229 두 번째: 붓기에서 국자를 기울이면 반죽 원기둥 아래쪽이 국자 바깥으로 삐져나와 보임).
+	-- 그릇은 아래로 갈수록 좁아서 원기둥 하나로는 윗면 지름(테두리에 맞게)과 아래쪽(벽 안)을 같이 맞출 수 없음 →
+	-- Contents(두께 = 반죽 양, 붓기·소다가 읽음)는 바닥 지름으로 줄이고, 윗면에 얇은 원판 ContentsTop을 따로 얹어 테두리까지 채움.
+	-- 색·재질·투명도는 setContents/reset 때 Contents를 따라감. 국자 모델 안이라 같이 기울고 붓기 숨기기도 같이 됨
+	local top = self.Ladle:FindFirstChild("ContentsTop")
+	if not top then
+		top = Instance.new("Part")
+		top.Name = "ContentsTop"
+		top.Shape = Enum.PartType.Cylinder
+		top.Anchored, top.CanCollide, top.CanQuery, top.CanTouch, top.CastShadow = true, false, false, false, false
+		top.TopSurface, top.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		top.Parent = self.Ladle
+	end
+	self.ContentsTop = top
+	self:fitContents()
 	self.heaps = {
 		WoodSpoon = { part = self.WoodSpoon:WaitForChild("Heap") },
 		SodaSpoon = { part = self.SodaSpoon:WaitForChild("Heap") },
@@ -206,6 +221,28 @@ function Station:centerLadleMesh()
 	end
 end
 
+-- 내용물 원기둥은 바닥 높이의 국자 안쪽 지름, 윗면 원판은 윗면 높이의 안쪽 지름 (둘 다 벽에서 조금 띄움)
+local TOP_T = 0.02
+function Station:fitContents()
+	local c, top = self.Contents, self.ContentsTop
+	local v = c.Size.X
+	local hTop = self.Bowl.CFrame:PointToObjectSpace(c.CFrame * Vector3.new(v / 2, 0, 0)).X
+	local dBot = 2 * (self:innerRadius(hTop - v) - 0.03)
+	c.Size = Vector3.new(v, dBot, dBot)
+	if top then
+		local dTop = 2 * (self:innerRadius(hTop) - 0.03)
+		top.Size = Vector3.new(TOP_T, dTop, dTop)
+		top.CFrame = c.CFrame * CFrame.new(v / 2 - TOP_T / 2, 0, 0)
+		top.Color, top.Material = c.Color, c.Material
+		-- 붓기가 국자를 숨긴 동안(속성 PourOrigT)은 그쪽이 투명도를 맡음
+		if top:GetAttribute("PourOrigT") == nil then
+			top.Transparency = c.Transparency
+		else
+			top:SetAttribute("PourOrigT", c.Transparency)
+		end
+	end
+end
+
 function Station:contentsTopY()
 	local c = self.Contents
 	if c.Transparency >= 1 then
@@ -226,10 +263,8 @@ function Station:setContents(props)
 	end
 	for k, v in pairs(props) do
 		if k == "thickness" then
-			-- 지름 = 윗면 높이의 국자 안쪽 지름보다 조금 작게 (1229: 예전엔 늘 1.42로 고정이라 국자 안쪽이 좁은 높이에서 테두리 밖으로 나옴).
-			-- 두께(Size.X)는 그대로 둬서 붓기·소다가 읽는 반죽 양은 같음
-			local d = 2 * (self:innerRadius(self.floor + v) - 0.03)
-			c.Size = Vector3.new(v, d, d)
+			-- 지름은 아래 fitContents가 맞춤 (1229). 두께(Size.X)는 그대로 둬서 붓기·소다가 읽는 반죽 양은 같음
+			c.Size = Vector3.new(v, c.Size.Y, c.Size.Z)
 			-- 바닥(국자 윗면)을 기준으로 위로 쌓이게
 			local base = self.Bowl.CFrame * CFrame.new(self.floor + v / 2, 0, 0)
 			c.CFrame = base
@@ -237,6 +272,7 @@ function Station:setContents(props)
 			c[k] = v
 		end
 	end
+	self:fitContents()
 end
 
 function Station:setHeap(name, amount01, color)
@@ -290,6 +326,7 @@ function Station:reset(keepPlaces)
 	c.Color = r.Color
 	c.Material = r.Material
 	c.Transparency = r.Transparency
+	self:fitContents()
 	for name, h in pairs(self.heaps) do
 		h.part.Size = h.size
 		h.part.Color = h.color
