@@ -558,24 +558,16 @@ if close then
 	end)
 end
 
+-- [꾸미기] 버튼: 부품(DecorPart)이 스트리밍으로 늦게 들어와도 되게 ProximityPromptService로 받음
+game:GetService("ProximityPromptService").PromptTriggered:Connect(function(p)
+	if p.Name == "DecorPrompt" and folder and p:IsDescendantOf(folder) and not moving then
+		openWindow()
+		showTab("color")
+	end
+end)
+
 local function hook(f)
 	folder = f
-	local function bindPrompt(part)
-		local p = part:WaitForChild("DecorPrompt", 10)
-		if p then
-			p.Triggered:Connect(function()
-				if moving then
-					return
-				end
-				openWindow()
-				showTab("color")
-			end)
-		end
-	end
-	local dp = f:WaitForChild("DecorPart", 10)
-	if dp then
-		bindPrompt(dp)
-	end
 	-- 다른 사람이 바꾸거나 단계가 바뀌면 창 내용 새로
 	f:GetAttributeChangedSignal("Version"):Connect(function()
 		if win.Visible then
