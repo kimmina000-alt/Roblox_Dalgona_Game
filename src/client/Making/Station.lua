@@ -65,6 +65,7 @@ function Station.new(m)
 		self.Ladle:PivotTo(self.rest.Ladle)
 		-- 보이는 누름판 메시를 판정용 원판(Disc) 가운데에 맞춤: 편집 틀에서 메시만 옆으로 밀리면 누를 때 달고나와
 		-- 비켜나 보임 (2026-11-23 "누름판이 달고나와 살짝 옆으로"). 높이는 그대로
+		self:centerLadleMesh()
 		local disc, pm = self.Presser:FindFirstChild("Disc"), self.Presser:FindFirstChild("Mesh")
 		if disc and pm and pm:IsA("BasePart") then
 			local off = pm.Position - disc.Position
@@ -158,6 +159,53 @@ function Station:ladleAt(h, tilt)
 	return cf
 end
 
+-- 국자 메시 그릇 안쪽 반지름 (2026-12-02 묶음 1229 "달고나 반죽 국자랑 위치 안 맞음", 사진 req-1229-ladle-batter):
+-- Studio에서 국자 메시를 정밀 충돌(PreciseConvexDecomposition)로 복제해 Bowl 축에서 8방향 레이캐스트로 잰 값.
+-- { Bowl 중심에서 축 방향 높이, 안쪽 반지름 } 둘 다 테두리 반지름(bowlRadius 0.85) 비율. 바닥은 약 -0.22
+local INNER = {
+	{ -0.14, 0.54 },
+	{ -0.07, 0.66 },
+	{ 0.0, 0.755 },
+	{ 0.07, 0.78 },
+	{ 0.14, 0.80 },
+	{ 0.21, 0.825 },
+	{ 0.28, 0.845 },
+	{ 0.33, 0.86 },
+}
+function Station:innerRadius(h)
+	local k = self.bowlRadius
+	local x = h / k
+	if x <= INNER[1][1] then
+		return INNER[1][2] * k
+	end
+	for i = 2, #INNER do
+		local a, b = INNER[i - 1], INNER[i]
+		if x <= b[1] then
+			return (a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])) * k
+		end
+	end
+	return INNER[#INNER][2] * k
+end
+
+-- 보이는 국자 메시를 판정용 원기둥(Bowl) 가운데에 맞춤 (1229): 서버가 붙일 때 쓴 "그릇 중심 = 길이의 30.5% 끝쪽" 값이
+-- 실제(32.3%)와 달라 그릇이 손잡이 쪽으로 약 0.07 밀려 있었음 → 반죽 원판이 테두리 한쪽으로 삐져나와 보임.
+-- 서버 값도 고쳤지만(WorkstationBuilder MESH_BOWL_Z), 이미 Studio에 저장된 작업대도 맞게 내 화면에서 옮김. 높이는 그대로
+local MESH_BOWL_Z = 0.323
+function Station:centerLadleMesh()
+	local mesh, bowl = self.Ladle:FindFirstChild("Mesh"), self.Bowl
+	if not (mesh and mesh:IsA("BasePart") and bowl) then
+		return
+	end
+	local dy = bowl.Size.X / 2 + 0.08 - mesh.Size.Y / 2
+	local c = mesh.CFrame:PointToWorldSpace(Vector3.new(0, -dy, -mesh.Size.Z * MESH_BOWL_Z))
+	local axis = bowl.CFrame.RightVector -- 원기둥 축 = 국자 위쪽
+	local off = c - bowl.Position
+	off -= axis * off:Dot(axis)
+	if off.Magnitude > 0.01 and off.Magnitude < self.bowlRadius * 0.5 then
+		mesh.CFrame = mesh.CFrame - off
+	end
+end
+
 function Station:contentsTopY()
 	local c = self.Contents
 	if c.Transparency >= 1 then
@@ -178,8 +226,10 @@ function Station:setContents(props)
 	end
 	for k, v in pairs(props) do
 		if k == "thickness" then
-			local s = c.Size
-			c.Size = Vector3.new(v, s.Y, s.Z)
+			-- 지름 = 윗면 높이의 국자 안쪽 지름보다 조금 작게 (1229: 예전엔 늘 1.42로 고정이라 국자 안쪽이 좁은 높이에서 테두리 밖으로 나옴).
+			-- 두께(Size.X)는 그대로 둬서 붓기·소다가 읽는 반죽 양은 같음
+			local d = 2 * (self:innerRadius(self.floor + v) - 0.03)
+			c.Size = Vector3.new(v, d, d)
 			-- 바닥(국자 윗면)을 기준으로 위로 쌓이게
 			local base = self.Bowl.CFrame * CFrame.new(self.floor + v / 2, 0, 0)
 			c.CFrame = base
