@@ -15,7 +15,7 @@ local UI = require(Shared:WaitForChild("UiStyle"))
 local CREAM = UI.C.cream
 local INK = UI.C.ink
 -- 1218 "모든 팝업·버튼 배경 반투명": 나무 판·도안 카드 바탕을 UiStyle.GLASS(0.3)만큼 비침. 미리 보기 칸·등급 띠는 그대로
-local GLASS = UI.GLASS or 0.3
+local GLASS = 0 -- 1222 사용자 "만들기 화면 팝업 반투명 없애기": 도안 고르기 판·카드도 불투명 (예전 UI.GLASS)
 -- 1219 "섬 마을" (UI 세션 fde1528): 크림 판 + 옅은 테두리 + 청록 제목 띠. UiStyle에 값이 없으면 시안 색
 local TEAL = UI.C.teal or Color3.fromRGB(63, 184, 164)
 local TEAL_D = UI.C.tealDark or Color3.fromRGB(42, 150, 132)
@@ -145,7 +145,7 @@ function Picker.run(ctx, currentId)
 		ZIndex = 31,
 		Parent = ui.root,
 	})
-	corner(panel, 28)
+	corner(panel, 36) -- 1222: 더 둥글게
 	new("UIStroke", { Color = LINE, Thickness = 3, Parent = panel })
 	-- 제목 = 청록 띠 (둥근 알약, 흰 글씨)
 	local title = new("TextLabel", {
@@ -156,7 +156,7 @@ function Picker.run(ctx, currentId)
 		BackgroundColor3 = TEAL,
 		BackgroundTransparency = GLASS,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.fromOffset(14, 6),
+		Position = UDim2.fromOffset(20, 8),
 		Size = UDim2.fromOffset(0, 36),
 		AutomaticSize = Enum.AutomaticSize.X,
 		ZIndex = 32,
@@ -208,7 +208,7 @@ function Picker.run(ctx, currentId)
 	do
 		local G = require(Shared:WaitForChild("GrowthConfig"))
 		local card = new("TextButton", { Name = "Bread", Text = "", AutoButtonColor = true, BackgroundColor3 = CREAM, BackgroundTransparency = GLASS, LayoutOrder = 0, ZIndex = 32, Parent = scroll })
-		corner(card, 16)
+		corner(card, 20)
 		new("UIStroke", { Color = Color3.fromRGB(214, 150, 74), Thickness = currentId == "Bread" and 4 or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = card })
 		breadPreview(card)
 		new("TextLabel", { Text = "달고나빵", FontFace = UI.F.heavy, TextSize = 17, TextColor3 = INK, TextStrokeColor3 = CREAM, TextStrokeTransparency = 0.3, BackgroundTransparency = 1, Position = UDim2.new(0, 4, 1, -45), Size = UDim2.new(1, -8, 0, 20), ZIndex = 33, Parent = card })
@@ -231,7 +231,7 @@ function Picker.run(ctx, currentId)
 			ZIndex = 32,
 			Parent = scroll,
 		})
-		corner(card, 16)
+		corner(card, 20)
 		new("UIStroke", {
 			Color = g.color,
 			Thickness = entry.id == currentId and 4 or 2,

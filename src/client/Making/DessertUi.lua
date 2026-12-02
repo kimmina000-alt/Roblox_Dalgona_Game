@@ -79,8 +79,14 @@ function DessertUi.new(opts)
 	self.dim = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = self.gui })
 	local card = UI.card({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 470), Parent = self.dim })
 	self.card = card
-	-- 1218 "모든 팝업·버튼 배경 반투명": 카드 바탕 UiStyle.GLASS(0.3), 글씨엔 크림 외곽선
-	card.BackgroundTransparency = UI.GLASS or 0.3
+	-- 글씨엔 크림 외곽선 (1218). 카드 바탕은 1222부터 불투명
+	card.BackgroundTransparency = 0 -- 1222 사용자 "팝업 반투명 없애기, 모서리 더 둥글게"
+	do
+		local cr = card:FindFirstChildOfClass("UICorner")
+		if cr then
+			cr.CornerRadius = UDim.new(0, 28)
+		end
+	end
 	local scaler = UI.new("UIScale", { Scale = 1, Parent = card })
 	local cam0 = workspace.CurrentCamera
 	local vp = cam0 and cam0.ViewportSize or Vector2.new(800, 600)
@@ -88,8 +94,8 @@ function DessertUi.new(opts)
 	-- 1219 "섬 마을": 위쪽 청록 제목 띠 (위 모서리만 둥글게), 제목은 흰 글씨
 	do
 		local teal = UI.C.teal or Color3.fromRGB(63, 184, 164)
-		local band = UI.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = teal, BackgroundTransparency = UI.GLASS or 0.3, BorderSizePixel = 0, Parent = card }, { UI.corner(16) })
-		UI.new("Frame", { Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = teal, BackgroundTransparency = UI.GLASS or 0.3, BorderSizePixel = 0, Parent = band })
+		local band = UI.new("Frame", { Name = "Head", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 0, 42), BackgroundColor3 = teal, BorderSizePixel = 0, Parent = card }, { UI.corner(25) })
+		UI.new("Frame", { Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = teal, BorderSizePixel = 0, Parent = band })
 	end
 	self.titleL = UI.text({ Outline = UI.C.tealDark or Color3.fromRGB(42, 150, 132), TextColor3 = UI.C.white, ZIndex = 2, Text = opts.title or "", TextSize = 26, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 32), Parent = card })
 	self.subL = UI.text({ Outline = UI.C.cream, Text = opts.sub or "", TextSize = 16, TextColor3 = UI.C.soft, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -28, 0, 38), Parent = card })
