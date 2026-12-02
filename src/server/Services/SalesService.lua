@@ -675,7 +675,49 @@ local function syncDefaultStool(plot, open)
 		end
 	end
 	local cf = CFrame.new(pos) * rot
-	if (m:GetPivot().Position - cf.Position).Magnitude > 1e-3 then
+	m:SetAttribute("FacePoint", nil)
+	-- 1225 사용자 사진 req-1225-1 "주문 손님 의자를 손 제작대 바로 앞으로, 앉은 손님이 제작대를 보게":
+	-- 손 작업대(Workstation)의 만드는 사람 반대쪽(작업대 -Z = 골목 쪽) 상판 앞면에서 G.Checkout.stoolFromWorkbench 떨어진 곳.
+	-- 만드는 사람은 +Z 쪽에 섬(StallCamera·CameraRig 약속). 상판 크기는 서버(원래 크기) 값이라 내 화면에서 작업대를 1/2로 줄여 보면
+	-- 조금 더 떨어져 보이지만, 만들 때 원래 크기로 펴져도 손님이 작업대와 겹치지 않음
+	local ws = G.Checkout.stoolFromWorkbench and plot.model:FindFirstChild("Workstation")
+	if ws and ws:IsA("Model") then
+		local wcf = ws:GetPivot()
+		local back = -wcf:VectorToWorldSpace(Vector3.new(0, 0, 1))
+		back = Vector3.new(back.X, 0, back.Z)
+		if back.Magnitude > 1e-3 then
+			back = back.Unit
+			local top = ws:FindFirstChild("TableTop")
+			local center, ext
+			if top and top:IsA("BasePart") then
+				center = top.Position
+				local tc = top.CFrame
+				ext = math.abs(tc.RightVector:Dot(back)) * top.Size.X / 2 + math.abs(tc.LookVector:Dot(back)) * top.Size.Z / 2
+			else
+				local bcf, size = ws:GetBoundingBox()
+				center = bcf.Position
+				ext = math.min(size.X, size.Z) / 2
+			end
+			local p = center + back * (ext + G.Checkout.stoolFromWorkbench)
+			-- 작업대 앞 진열 테이블(WorkbenchDisplay, 같은 골목 쪽)과 겹치면 작업대 옆 방향으로 비켜 섬
+			local wd = plot.model:FindFirstChild("WorkbenchDisplay")
+			if wd and wd:IsA("Model") then
+				local dcf, dsize = wd:GetBoundingBox()
+				local side = Vector3.new(-back.Z, 0, back.X)
+				local rel = Vector3.new(p.X - dcf.Position.X, 0, p.Z - dcf.Position.Z)
+				local need = math.max(dsize.X, dsize.Z) / 2 + 1.4 -- 진열 테이블 반 + 스툴 반지름·틈
+				if rel.Magnitude < need then
+					local s = rel:Dot(side)
+					local dir = (s >= 0) and 1 or -1
+					p += side * dir * (need - math.abs(s))
+				end
+			end
+			local floorP = Vector3.new(p.X, plot.cframe.Y + 0.45, p.Z)
+			cf = CFrame.lookAt(floorP, Vector3.new(center.X, floorP.Y, center.Z))
+			m:SetAttribute("FacePoint", Vector3.new(center.X, 0, center.Z)) -- 앉은 손님이 볼 곳 (orderSeat)
+		end
+	end
+	if (m:GetPivot().Position - cf.Position).Magnitude > 1e-3 or m:GetPivot().LookVector:Dot(cf.LookVector) < 0.999 then
 		m:PivotTo(cf)
 	end
 end
@@ -1950,6 +1992,11 @@ function SalesService.orderSeat(index)
 		local p = bcf.Position + Vector3.new(0, size.Y / 2, 0)
 		local look = shop.shelfLocal or (shop.standLocal or Vector3.new(0, 0, -25)) + Vector3.new(0, 0, 4)
 		local wl = plot.cframe * Vector3.new(look.X, 0, look.Z)
+		-- 1225: 손 제작대 앞 스툴이면 제작대를 봄
+		local fp = ds:GetAttribute("FacePoint")
+		if typeof(fp) == "Vector3" then
+			wl = fp
+		end
 		return CFrame.lookAt(p, Vector3.new(wl.X, p.Y, wl.Z)), true
 	end
 	-- 둘 다 없으면 서서 기다림 (2026-11-30 사용자 "가게 안에 대기 의자 없게": 틀 의자 OrderChair는 빼고,
