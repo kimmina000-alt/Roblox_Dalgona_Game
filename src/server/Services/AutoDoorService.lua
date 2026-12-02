@@ -25,9 +25,24 @@ local CLOSE_DELAY = 1.0
 
 local doors = {}
 
+-- 닫힌 채 고정할 미닫이 (1230 3차 사용자 "오른쪽문 안 열리게 고정": 골목 슈퍼 Mk_Look의 오른쪽 자동문 문.001).
+-- 속성 DoorLocked = true여도 고정. 왼쪽 나무 문(문)만 여닫이로 열림
+local LOCKED = { [utf8.char(0xBB38) .. ".001"] = "Mk_Look" } -- 이름 = 부모 이름
+
+local function locked(m)
+	if m:GetAttribute("DoorLocked") then
+		return true
+	end
+	local parentName = LOCKED[m.Name]
+	return parentName ~= nil and m.Parent ~= nil and m.Parent.Name == parentName
+end
+
 local function add(m)
 	if m:GetAttribute("DoorKind") then
 		return -- 여닫이 문은 아래 addSwing
+	end
+	if locked(m) then
+		return
 	end
 	local parts = {}
 	local sum, n = Vector3.zero, 0

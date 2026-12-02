@@ -14,8 +14,13 @@ local function anchorPart(m)
 	return m:FindFirstChildWhichIsA("BasePart", true)
 end
 
+-- 1230 3차: 슈퍼 오른쪽 미닫이는 고정되고 왼쪽 나무 문이 여닫이(DoorKind "auto", 서버 AutoDoorService)로 열림 → 그 문도 문종
+local function isDoor(m)
+	return m:GetAttribute("AutoDoor") or m:GetAttribute("DoorKind") == "auto"
+end
+
 local function hook(m)
-	if hooked[m] or not (m:IsA("Model") or m:IsA("Folder")) or not m:GetAttribute("AutoDoor") then
+	if hooked[m] or not (m:IsA("Model") or m:IsA("Folder")) or not isDoor(m) then
 		return
 	end
 	local part = anchorPart(m)
@@ -45,7 +50,7 @@ local function scan(root)
 		-- 스트리밍: 문 모델이 먼저 오고 부품이 나중에 올 수 있어서 부품이 오면 위쪽 AutoDoor 모델을 다시 봄
 		local a = d
 		while a and a ~= root do
-			if a:GetAttribute("AutoDoor") then
+			if isDoor(a) then
 				task.defer(hook, a)
 				return
 			end
