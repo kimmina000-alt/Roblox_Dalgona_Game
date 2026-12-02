@@ -930,11 +930,26 @@ function Ui:setHeight(visible, h01, danger, active, band, anchor)
 		msg.Visible = true
 		msg.TextTransparency = 0
 		msg.BackgroundTransparency = 0
+		-- 1229 사용자 "적당해요 배경 사라지는 거 고쳐. 글씨도 지우든지 배경 유지하든지": 글씨 외곽선(UIStroke)은 TextTransparency로
+		-- 안 사라져서 배경만 먼저 빠지고 글씨가 남아 보였음 → 떠 있는 동안은 그대로, 사라질 때는 바탕·글씨·외곽선을 같이 짧게
+		local st = msg:FindFirstChildOfClass("UIStroke")
+		if st then
+			st.Transparency = 0
+		end
 		if self.heightTween then
 			self.heightTween:Cancel()
 		end
-		self.heightTween = TweenService:Create(msg, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.5), { TextTransparency = 1, BackgroundTransparency = 1 })
+		if self.heightStrokeTween then
+			self.heightStrokeTween:Cancel()
+			self.heightStrokeTween = nil
+		end
+		local fade = TweenInfo.new(0.3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 1.5)
+		self.heightTween = TweenService:Create(msg, fade, { TextTransparency = 1, BackgroundTransparency = 1 })
 		self.heightTween:Play()
+		if st then
+			self.heightStrokeTween = TweenService:Create(st, fade, { Transparency = 1 })
+			self.heightStrokeTween:Play()
+		end
 	end
 	do
 		return -- 아래는 예전 높이 막대 (안 보임)
