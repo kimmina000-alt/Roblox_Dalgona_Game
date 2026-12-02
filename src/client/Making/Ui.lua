@@ -14,6 +14,8 @@ local UI = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):W
 -- 1218 사용자 "모든 팝업·버튼 배경 반투명, 주문 말풍선처럼": 판·버튼·안내판 바탕을 UiStyle.GLASS(0.3)만큼 비침.
 -- 막대 눈금·바늘·배지·붓기 판(setPad 등)은 그대로. 글씨는 label()이 외곽선을 붙여 읽히게 함
 local GLASS = UI.GLASS or 0.3
+-- 1222 사용자 (사진 req-1222-01): 팝업(완성 창·묻는 창)과 그 버튼은 반투명 없이 불투명, 모서리 더 둥글게. 안내판·게이지는 GLASS 그대로
+local POP_ROUND = 36
 -- 1219 사용자 "섬 마을" 스타일 (UI 세션 claude/ui-hud-1218 fde1528): 크림 판 + 옅은 테두리, 청록 안내판·제목 띠,
 -- 버튼은 같은 색 진한 테두리, 더 둥글게. UiStyle에 값이 없으면(예전 브랜치) 시안 색으로
 local TEAL = UI.C.teal or Color3.fromRGB(63, 184, 164)
@@ -95,7 +97,7 @@ local function candy(b, color)
 	b.AutoButtonColor = true
 	b.FontFace = UI.F.heavy
 	b.BackgroundColor3 = color
-	b.BackgroundTransparency = GLASS
+	b.BackgroundTransparency = 0 -- 1222: 팝업 버튼은 불투명
 	b.TextColor3 = Color3.new(1, 1, 1)
 	new("UIStroke", { Color = UI.darker(color, 0.7), Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b }) -- 같은 색 진한 테두리
 	outline(UI.darker(color, 0.45), 2).Parent = b
@@ -104,7 +106,7 @@ end
 local function plain(b)
 	b.FontFace = UI.F.heavy
 	b.BackgroundColor3 = TEAL -- 섬 마을 시안: 보조 버튼 = 청록
-	b.BackgroundTransparency = GLASS
+	b.BackgroundTransparency = 0 -- 1222: 팝업 버튼은 불투명
 	b.TextColor3 = Color3.new(1, 1, 1)
 	outline(TEAL_D, 2).Parent = b
 	new("UIStroke", { Color = TEAL_D, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
@@ -972,9 +974,10 @@ end
 
 -- 섬 마을 창 머리: 위쪽 청록 띠 (위 모서리만 둥글게: 둥근 띠 + 아래 반쪽 네모)
 function Ui:_head(pop)
-	local h = 52
-	local head = new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = TEAL, BackgroundTransparency = GLASS, BorderSizePixel = 0, ZIndex = 10, Parent = pop }, { corner(28) })
-	new("Frame", { Name = "Fill", Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = TEAL, BackgroundTransparency = GLASS, BorderSizePixel = 0, ZIndex = 10, Parent = head })
+	-- 1222: 불투명, 창 모서리(POP_ROUND)가 더 둥글어서 띠는 테두리 안쪽으로 4 들여 그림 (띠 둥근 끝이 창 밖으로 안 나가게)
+	local h = 48
+	local head = new("Frame", { Name = "Head", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 0, h), BackgroundColor3 = TEAL, BorderSizePixel = 0, ZIndex = 10, Parent = pop }, { corner(POP_ROUND - 4) })
+	new("Frame", { Name = "Fill", Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = TEAL, BorderSizePixel = 0, ZIndex = 10, Parent = head })
 	return head
 end
 
@@ -985,11 +988,11 @@ function Ui:_buildResult()
 		Position = self.touch and UDim2.new(1, -16, 0.5, 0) or UDim2.new(0.5, 0, 1, -24),
 		Size = UDim2.fromOffset(self.touch and 420 or 560, 224 + 132 + self.btn),
 		BackgroundColor3 = PAPER,
-		BackgroundTransparency = GLASS,
+		BackgroundTransparency = 0,
 		Visible = false,
 		ZIndex = 10,
 		Parent = self.root,
-	}, { corner(28), edge(3) })
+	}, { corner(POP_ROUND), edge(3) })
 	self:_head(pop)
 	self.resTitle = label({ Text = "달고나 완성!", TextSize = 30, TextColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 36), ZIndex = 11, Parent = pop })
 	outline(TEAL_D, 2.4).Parent = self.resTitle
@@ -1549,11 +1552,11 @@ function Ui:ask(title, sub, first, second)
 			Position = UDim2.new(0.5, 0, 1, -24),
 			Size = UDim2.fromOffset(self.touch and 400 or 480, 132 + self.btn),
 			BackgroundColor3 = PAPER,
-			BackgroundTransparency = GLASS,
+			BackgroundTransparency = 0,
 			Visible = false,
 			ZIndex = 10,
 			Parent = self.root,
-		}, { corner(28), edge(3) })
+		}, { corner(POP_ROUND), edge(3) })
 		self:_head(pop)
 		self.askTitle = label({ Text = "", TextSize = 24, TextColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(0, 11), Size = UDim2.new(1, 0, 0, 30), ZIndex = 11, Parent = pop })
 		outline(TEAL_D, 2.2).Parent = self.askTitle

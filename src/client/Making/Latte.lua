@@ -152,7 +152,13 @@ function Latte.play(opts)
 	local dim = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui })
 	local card = UI.card and UI.card({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 470), Parent = dim })
 		or UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 470), BackgroundColor3 = C.bg, Parent = dim }, { UI.corner(18) })
-	card.BackgroundTransparency = UI.GLASS or 0.3 -- 1218 반투명 (DessertUi와 같게)
+	card.BackgroundTransparency = 0 -- 1222 불투명, 모서리 더 둥글게 (DessertUi와 같게)
+	do
+		local cr = card:FindFirstChildOfClass("UICorner")
+		if cr then
+			cr.CornerRadius = UDim.new(0, 28)
+		end
+	end
 	UI.new("UISizeConstraint", { MaxSize = Vector2.new(360, 470), Parent = card })
 	local scaler = UI.new("UIScale", { Scale = 1, Parent = card })
 	local function fit()
@@ -164,8 +170,8 @@ function Latte.play(opts)
 	-- 1219 "섬 마을": 위쪽 청록 제목 띠 (위 모서리만 둥글게), 제목은 흰 글씨
 	do
 		local teal = UI.C.teal or Color3.fromRGB(63, 184, 164)
-		local band = UI.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = teal, BackgroundTransparency = UI.GLASS or 0.3, BorderSizePixel = 0, Parent = card }, { UI.corner(16) })
-		UI.new("Frame", { Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = teal, BackgroundTransparency = UI.GLASS or 0.3, BorderSizePixel = 0, Parent = band })
+		local band = UI.new("Frame", { Name = "Head", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 0, 42), BackgroundColor3 = teal, BorderSizePixel = 0, Parent = card }, { UI.corner(25) })
+		UI.new("Frame", { Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = teal, BorderSizePixel = 0, Parent = band })
 	end
 	local title = UI.text({ Outline = UI.C.tealDark or Color3.fromRGB(42, 150, 132), TextColor3 = UI.C.white, ZIndex = 2, Text = "달고나 라테", TextSize = 26, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 32), Parent = card })
 	local sub = UI.text({ Outline = UI.C.cream, Text = "꾹 누르면 우유가 나와요 · 초록 선에서 손을 떼요", TextSize = 16, TextColor3 = UI.C.soft or Color3.fromRGB(120, 100, 80), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -28, 0, 38), Parent = card })

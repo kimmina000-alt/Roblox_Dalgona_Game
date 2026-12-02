@@ -8,6 +8,14 @@
 -- 걷기 속도: 들어올 때 값을 따로 저장해 두고 나갈 때 돌려줌. 만드는 동안 MakingClient가 0을 저장했다가 0으로 돌려놓아도
 --   자리 고정 중이라 그대로 맞음.
 
+-- 1222 사용자 결정 "들어가면 자리 고정 없애기": 꺼 둠. 천막·파라솔 아래에서도 보통처럼 걷고 카메라도 일반 그대로.
+-- 만들기 X로 나올 때 카메라 복귀(1216, CameraRig.release)는 이 스크립트와 상관없이 그대로 동작 (afterRelease = nil).
+-- 다시 켜려면 아래 ENABLED를 true로.
+local ENABLED = false
+if not ENABLED then
+	return
+end
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
