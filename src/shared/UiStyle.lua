@@ -46,7 +46,10 @@ UI.C = {
 
 -- 반투명 (묶음 1218 사용자 "모든 팝업과 버튼 배경을 반투명하게", 주문 말풍선 0.3과 같게).
 -- 창 나무 판·안쪽·카드·버튼 면에 씀. 글씨는 진하게 두고 외곽선을 조금 굵게 해서 대비를 지킴. 0이면 예전처럼 불투명.
-UI.GLASS = 0.3
+UI.GLASS = 0 -- 1225 사용자 "모든 UI 투명도 없음 + 테두리 없음" (예전 버튼 0.3)
+-- 1225: 테두리(Border UIStroke)는 모두 꺼 둠. 글씨 외곽선(Contextual)은 그대로. 다른 스크립트가 :FindFirstChildOfClass("UIStroke")로
+-- 색·굵기를 바꿔도 Enabled = false라 안 보임 (그 코드가 깨지지 않게 UIStroke 자체는 남김)
+UI.NO_BORDER = true
 -- 1218 사용자 "반응형 버튼 배경만 반투명, 홈 화면 버튼으로 뜨는 창들은 반투명 취소": 창·카드는 불투명 (0), 버튼만 GLASS
 UI.PANEL_GLASS = 0
 
@@ -90,6 +93,7 @@ function UI.stroke(color, th, contextual)
 		Thickness = th or 2,
 		ApplyStrokeMode = contextual and Enum.ApplyStrokeMode.Contextual or Enum.ApplyStrokeMode.Border,
 		LineJoinMode = Enum.LineJoinMode.Round,
+		Enabled = contextual or not UI.NO_BORDER,
 	})
 end
 
@@ -443,7 +447,7 @@ function UI.window(props)
 		AnchorPoint = props.AnchorPoint or Vector2.new(0.5, 0.5),
 		Position = props.Position or UDim2.fromScale(0.5, 0.53),
 		Size = props.Size or UDim2.fromOffset(640, 400),
-		BackgroundColor3 = UI.C.cream,
+		BackgroundColor3 = UI.C.cream2, -- 1225: 안쪽 판을 없애서 바깥 판이 그 색 (크림 카드가 구분되게)
 		BackgroundTransparency = UI.PANEL_GLASS,
 		Visible = props.Visible == true,
 		ZIndex = z,
@@ -469,7 +473,7 @@ function UI.window(props)
 		Position = UDim2.fromOffset(pad, top),
 		Size = UDim2.new(1, -pad * 2, 1, -top - pad),
 		BackgroundColor3 = UI.C.cream2,
-		BackgroundTransparency = UI.PANEL_GLASS,
+		BackgroundTransparency = 1, -- 1225 사용자: 창 안쪽의 진한 아이보리 판 삭제 (자리·크기는 그대로, 내용 담는 틀로만)
 		ZIndex = z + 1,
 		Parent = outer,
 	}, { UI.corner(20), UI.stroke(UI.C.softLine, 2) })

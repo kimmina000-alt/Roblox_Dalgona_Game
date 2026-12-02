@@ -836,7 +836,7 @@ local function candy(b, color)
 		b.BackgroundColor3 = color
 	end
 	b.TextColor3 = Color3.new(1, 1, 1)
-	new("UIStroke", { Color = UI.C.woodDark, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+	new("UIStroke", { Color = UI.C.woodDark, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = not UI.NO_BORDER, Parent = b }) -- 1225: 테두리 없음
 	new("UIStroke", { Color = UI.C.woodDark, Thickness = 1.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Parent = b })
 	UI.gloss(0.2).Parent = b
 	return b
@@ -1127,7 +1127,7 @@ function render()
 		end
 		local chipC = new("TextLabel", { Position = UDim2.fromOffset(12, 15), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = STAFF_COLOR[s.key] or SOFT, FontFace = UI.F.round, TextSize = 22, TextColor3 = s.key == "sugar" and BROWN or Color3.new(1, 1, 1), Text = tostring(i), ZIndex = 14, Parent = row })
 		corner(chipC, 22)
-		new("UIStroke", { Color = UI.C.woodDark, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = chipC })
+		new("UIStroke", { Color = UI.C.woodDark, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = not UI.NO_BORDER, Parent = chipC })
 		local selfBtn = (not s.hired) and (s.canSelf or mine) -- 알바 없는 자리 = [내가 하기] (서버 staff[i].canSelf)
 		local textW = selfBtn and -360 or -240 -- 버튼 두 개면 글씨 칸을 줄임
 		new("TextLabel", { Position = UDim2.fromOffset(66, 6), Size = UDim2.new(1, textW, 0, 22), BackgroundTransparency = 1, FontFace = UI.F.heavy, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = BROWN, TextTruncate = Enum.TextTruncate.AtEnd, Text = (s.name or s.key) .. (s.hired and (s.on and "  · 일하는 중" or "  · 쉬는 중") or (mine and "  · 🙋 내가 하는 중" or "")), ZIndex = 14, Parent = row })

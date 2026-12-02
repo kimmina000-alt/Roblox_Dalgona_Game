@@ -104,7 +104,7 @@ local function setupMachine(plot, m, force)
 		local bb = new("BillboardGui", { Name = "MachineStatus", Size = UDim2.fromOffset(190, 52), StudsOffsetWorldSpace = Vector3.new(0, (m:GetAttribute("Height") or 5) - 0.6, 0), MaxDistance = 70, AlwaysOnTop = false, LightInfluence = 0, Parent = anchor })
 		rec.board = bb
 		local box = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = CREAM, BackgroundTransparency = 0.05, Parent = bb })
-		new("UIStroke", { Color = UI.C.woodDark, Thickness = 2.5, Parent = box })
+		new("UIStroke", { Color = UI.C.woodDark, Thickness = 2.5, Enabled = not UI.NO_BORDER, Parent = box }) -- 1225: 테두리 없음
 		corner(box, 10)
 		rec.title = new("TextLabel", { Size = UDim2.new(1, -12, 0, 22), Position = UDim2.fromOffset(6, 3), BackgroundTransparency = 1, FontFace = UI.F.heavy, TextScaled = true, TextColor3 = BROWN, Text = m:GetAttribute("MachineName") or "기계", Parent = box })
 		local barBg = new("Frame", { Size = UDim2.new(1, -16, 0, 8), Position = UDim2.fromOffset(8, 27), BackgroundColor3 = Color3.fromRGB(235, 220, 200), Parent = box })
