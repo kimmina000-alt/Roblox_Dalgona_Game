@@ -267,34 +267,14 @@ function UI.button(props)
 		Visible = props.Visible ~= false,
 		Parent = props.Parent,
 	}, { UI.corner(r), UI.stroke(UI.darker(color, 0.7), 2) }) -- 섬 마을: 진한 갈색 테두리 대신 같은 색 진하게
-	new("Frame", {
-		Name = "Lip",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = props.Round and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, DEPTH + (type(r) == "number" and r or 14)),
-		BackgroundColor3 = UI.darker(color, 0.62),
-		BackgroundTransparency = UI.GLASS,
-		ZIndex = z,
-		Parent = btn,
-	}, { UI.corner(r) })
+	-- 1222 사용자 "버튼 배경 가장자리를 깔끔한 둥근 네모로": 아래 턱(Lip)·위 반짝이(Shine)·그라데이션 없이 둥근 네모 한 칸
 	local face = new("Frame", {
 		Name = "Face",
-		Size = UDim2.new(1, 0, 1, -DEPTH),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = color,
 		BackgroundTransparency = UI.GLASS,
 		ZIndex = z + 1,
 		Parent = btn,
-	}, { UI.corner(r), UI.gloss(0.18) })
-	-- 위쪽 반짝이
-	new("Frame", {
-		Name = "Shine",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 3),
-		Size = UDim2.new(1, -14, 0.32, 0),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.6,
-		ZIndex = z + 1,
-		Parent = face,
 	}, { UI.corner(r) })
 	UI.text({
 		Name = "Label",
@@ -311,7 +291,7 @@ function UI.button(props)
 	btn:SetAttribute("Color", color)
 	btn:SetAttribute("Enabled", true)
 	local function down(on)
-		face.Position = on and UDim2.fromOffset(0, DEPTH - 1) or UDim2.new()
+		face.Position = on and UDim2.fromOffset(0, 2) or UDim2.new() -- 누르면 살짝 내려감
 	end
 	btn.MouseButton1Down:Connect(function()
 		if btn:GetAttribute("Enabled") then
@@ -539,7 +519,7 @@ function UI.pill(props)
 		LayoutOrder = props.LayoutOrder or 0,
 		ZIndex = z,
 		Parent = props.Parent,
-	}, { UI.corner(14), UI.stroke(UI.C.softLine, 2) }) -- 섬 마을: 크림 둥근 칸
+	}, { UI.corner(20), UI.stroke(UI.C.softLine, 2) }) -- 섬 마을: 크림 둥근 칸 (1222 더 둥글게)
 	local icon = new("Frame", {
 		Name = "Icon",
 		AnchorPoint = Vector2.new(0.5, 0.5),

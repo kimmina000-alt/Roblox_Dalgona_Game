@@ -66,7 +66,62 @@ local function textWidth(text, size)
 	return w
 end
 
+-- 1222 사용자 "[계산] 버튼은 둥근 네모 한 칸, 손 아이콘과 '손님' 글자 지우고 '계산'만": 키 동그라미·물건 이름 없이 청록 둥근 네모 + 글씨
+local SIMPLE = { CheckoutPrompt = true }
+local function buildSimple(prompt)
+	local action = prompt.ActionText ~= "" and prompt.ActionText or "누르기"
+	local W = math.floor(textWidth(action, 24) + 56)
+	local bb = new("BillboardGui", {
+		Name = "Prompt",
+		Adornee = prompt.Parent,
+		AlwaysOnTop = false,
+		StudsOffsetWorldSpace = Vector3.new(0, 2.2, 0),
+		LightInfluence = 0,
+		ResetOnSpawn = false,
+		Active = true,
+		Size = UDim2.fromOffset(W + 8, H + 8),
+		SizeOffset = Vector2.new(prompt.UIOffset.X / W, prompt.UIOffset.Y / (H + 8)),
+		Parent = folder,
+	})
+	local plate = new("TextButton", {
+		Name = "Plate",
+		Text = "",
+		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(W, H - 6),
+		BackgroundColor3 = C.teal,
+		BackgroundTransparency = UI.GLASS * 0.5,
+		Parent = bb,
+	}, { UI.corner(18), UI.stroke(C.tealDark, 2) })
+	UI.text({ Text = action, TextSize = 24, TextColor3 = C.white, Outline = C.tealDark, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = plate })
+	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
+	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	local conns = {}
+	table.insert(conns, plate.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			prompt:InputHoldBegin()
+			scale.Scale = 0.94
+		end
+	end))
+	table.insert(conns, plate.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			prompt:InputHoldEnd()
+			scale.Scale = 1
+		end
+	end))
+	return function()
+		for _, c in ipairs(conns) do
+			c:Disconnect()
+		end
+		bb:Destroy()
+	end
+end
+
 local function build(prompt, inputType)
+	if SIMPLE[prompt.Name] then
+		return buildSimple(prompt)
+	end
 	local action = prompt.ActionText ~= "" and prompt.ActionText or "누르기"
 	local object = prompt.ObjectText
 	local textW = math.max(textWidth(action, 19), object ~= "" and textWidth(object, 13) or 0)

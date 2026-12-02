@@ -888,8 +888,10 @@ local CLOTH_FALLBACK = {
 }
 local clothWin, clothBody = UI.window({ Name = "ClothPicker", Title = "테이블보 바꾸기", Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(620, 300), ZIndex = 30, Parent = root })
 fit(clothWin, 620, 320)
-local clothGrid = new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), BackgroundTransparency = 1, ZIndex = 31, Parent = clothBody }, {
-	new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -8, 0.5, -6), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+-- 1222 사용자 "파라솔 색 창이 화면에 다 안 들어가요": 한 줄 4칸, 칸 높이 고정, 넘치면 아래로 밀어서 봄
+local clothGrid = new("ScrollingFrame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = C.soft, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 31, Parent = clothBody }, {
+	new("UIPadding", { PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }),
+	new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 0, 118), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 clothWin.Close.Activated:Connect(function()
 	clothWin.Visible = false
@@ -907,7 +909,7 @@ end)
 
 -- 깅엄 무늬 미리 보기 (가로·세로 반투명 띠)
 local function gingham(parent, color, z)
-	local box = new("Frame", { Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, ZIndex = z, Parent = parent }, { UI.corner(10), UI.stroke(C.woodDark, 2) })
+	local box = new("Frame", { Size = UDim2.new(1, -12, 1, -48), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = Color3.new(1, 1, 1), ClipsDescendants = true, ZIndex = z, Parent = parent }, { UI.corner(12), UI.stroke(C.softLine, 2) })
 	for k = 0, 5 do
 		new("Frame", { Position = UDim2.new(k / 6, 0, 0, 0), Size = UDim2.new(1 / 12, 0, 1, 0), BackgroundColor3 = color, BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = z + 1, Parent = box })
 		new("Frame", { Position = UDim2.new(0, 0, k / 6, 0), Size = UDim2.new(1, 0, 1 / 12, 0), BackgroundColor3 = color, BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = z + 1, Parent = box })
@@ -949,13 +951,13 @@ local function openCloth(key)
 		end
 		-- 견본: 서버 tex 그림 (없으면 색 띠 깅엄)
 		if c.tex then
-			new("ImageLabel", { Image = c.tex, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(64, 64), Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 33, Parent = card }, { UI.corner(10), UI.stroke(C.woodDark, 2) })
+			new("ImageLabel", { Image = c.tex, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(64, 64), Size = UDim2.new(1, -12, 1, -48), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 33, Parent = card }, { UI.corner(12), UI.stroke(C.softLine, 2) })
 		else
 			local fb = CLOTH_FALLBACK[i]
 			gingham(card, fb and fb.color or C.red, 33)
 		end
 		local label = on and "✓ 쓰는 중" or (owned and "이 색 쓰기" or UI.won(c.price or 200))
-		local b = UI.button({ Text = (c.name and (c.name .. " · ") or "") .. label, Color = on and C.green or (owned and C.yellow or C.cyan), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 42), TextSize = 15, ZIndex = 33, Parent = card })
+		local b = UI.button({ Text = (c.name and (c.name .. " · ") or "") .. label, Color = on and C.green or (owned and C.yellow or C.cyan), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 32), TextSize = 14, ZIndex = 33, Parent = card }) -- 1222: 작은 둥근 네모 버튼
 		b.Activated:Connect(function()
 			if on then
 				return
@@ -996,7 +998,7 @@ end)
 --   꾸미기에서 모델을 누르거나 아래 [🎨 파라솔 색] 버튼으로 엶. 창은 테이블보 창을 같이 씀 (제목만 바꿈)
 -- 파라솔·천막 견본: 위에서 본 우산 (색 반원 조각 8개를 흰색과 번갈아)
 local function canopy(parent, color, z)
-	local box = new("Frame", { Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 8), BackgroundColor3 = C.cream, ZIndex = z, Parent = parent }, { UI.corner(10), UI.stroke(C.woodDark, 2) })
+	local box = new("Frame", { Size = UDim2.new(1, -12, 1, -48), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = C.cream, ZIndex = z, Parent = parent }, { UI.corner(12), UI.stroke(C.softLine, 2) })
 	local disc = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.8), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = z + 1, Parent = box }, {
 		new("UIAspectRatioConstraint", { AspectRatio = 1 }),
 		UI.corner("round"),
@@ -1055,11 +1057,11 @@ openStallColor = function(key)
 			st.Thickness = 4
 		end
 		if c.id == "orig" and c.color == nil then
-			UI.text({ Text = "✨", TextSize = 40, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -16, 1, -60), Position = UDim2.fromOffset(8, 8), ZIndex = 33, Parent = card })
+			UI.text({ Text = "✨", TextSize = 40, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, -12, 1, -48), Position = UDim2.fromOffset(6, 6), ZIndex = 33, Parent = card })
 		else
 			canopy(card, colorOf(c), 33)
 		end
-		local b = UI.button({ Text = (c.name or c.id) .. (on and " · ✓ 쓰는 중" or ""), Color = on and C.green or C.yellow, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 42), TextSize = 15, ZIndex = 33, Parent = card })
+		local b = UI.button({ Text = (on and "✓ " or "") .. (c.name or c.id), Color = on and C.green or C.yellow, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 32), TextSize = 14, ZIndex = 33, Parent = card }) -- 1222: 작은 둥근 네모 버튼
 		b.Activated:Connect(function()
 			if on then
 				return
