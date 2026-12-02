@@ -93,7 +93,7 @@ local function fallbackStage(n, assets)
 	end
 	ws.Name = "Store1230_Stage" .. n
 	if n == 2 then
-		local pt = assets:FindFirstChild("Store1230_ParasolTable")
+		local pt = assets:FindFirstChild("Store1230_Parasol") or assets:FindFirstChild("Store1230_ParasolTable") -- 1230 2차: 파라솔 세트 이름이 Store1230_Parasol로 바뀜
 		if pt then
 			local foot = ws:GetAttribute("FootSize")
 			local pole
