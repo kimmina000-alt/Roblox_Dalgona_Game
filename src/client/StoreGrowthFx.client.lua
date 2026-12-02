@@ -33,7 +33,7 @@ local function fxPart(cf, size)
 	p.CanQuery = false
 	p.Transparency = 1
 	p.Size = size
-	p.CFrame = cf
+	p.CFrame = typeof(cf) == "Vector3" and CFrame.new(cf) or cf -- 1229 시험: dust·sparkles가 위치(Vector3)를 넘김
 	p.Parent = workspace
 	return p
 end
