@@ -257,7 +257,18 @@ arrowText.TextStrokeTransparency = 0.2
 arrowText.Text = "⬇"
 arrowText.Parent = arrow
 
+-- 1224: 슈퍼 버튼이 없어져서(사용자 "슈퍼로 가는 버튼 없어도 돼") 슈퍼를 직접 가리킴 = 골목 슈퍼 문(MarketDoor, 없으면 MarketSpot)
+local function marketDoor()
+	local alley = workspace:FindFirstChild("Alley")
+	local m = alley and alley:FindFirstChild("AlleyMarket")
+	local p = m and (m:FindFirstChild("MarketDoor", true) or m:FindFirstChild("MarketSpot", true))
+	return p and p:IsA("BasePart") and p or nil
+end
+
 local function targetInstance(key)
+	if key == "market" or key == "shopButton" then
+		return marketDoor()
+	end
 	local plot = myPlot()
 	if not plot then
 		return nil
@@ -426,7 +437,15 @@ local function show(n)
 	if npcBubble then
 		npcBubble.Text = stepText(n)
 	end
-	local target = st.target and targetInstance(st.target) or nil
+	-- 슈퍼로 가야 하는 단계(buy, 돈이 모인 presser·cutters): 화면 버튼 대신 골목 슈퍼 문 위 화살표 + 바닥 길 안내 점
+	local toMarket = pointsAtShop(st.key)
+	local target = toMarket and marketDoor() or (st.target and st.target ~= "shopButton" and targetInstance(st.target)) or nil
+	if toMarket then
+		local guideEv = player:FindFirstChild("PlayerScripts") and player.PlayerScripts:FindFirstChild("Guide", true)
+		if guideEv and guideEv:IsA("BindableEvent") then
+			guideEv:Fire(true)
+		end
+	end
 	highlight.Adornee = target
 	highlight.Enabled = target ~= nil
 	arrow.Adornee = target
@@ -435,7 +454,7 @@ local function show(n)
 		local _, size = target:GetBoundingBox()
 		arrow.StudsOffset = Vector3.new(0, size.Y / 2 + 2, 0)
 	end
-	uiArrow.Visible = (st.target == "shopButton" and not fold) or pointsAtShop(st.key)
+	uiArrow.Visible = false -- 화면 버튼 화살표는 안 씀 (가리킬 슈퍼 버튼 없음)
 	shownFold = fold
 end
 
@@ -566,18 +585,10 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	if pointsAtShop(stepKey) then
-		local btn = shopButton()
-		if btn and btn.Visible and btn.AbsoluteSize.X > 0 then
-			uiArrow.Visible = true
-			uiArrow.Position = UDim2.fromOffset(btn.AbsolutePosition.X + btn.AbsoluteSize.X / 2, btn.AbsolutePosition.Y + btn.AbsoluteSize.Y + 4 + math.abs(math.sin(t * 4)) * 8)
-		else
-			uiArrow.Visible = false
-		end
 		local hud = playerGui:FindFirstChild("ShopHud")
 		local shop = hud and hud:FindFirstChild("Shop")
-		-- D54: [슈퍼 가기]를 누르면 상점 창 대신 길 안내(workspace.MarketGuide)가 켜짐 → 그것도 이 단계 끝
-		local guideOn = workspace:FindFirstChild("MarketGuide") ~= nil and #workspace.MarketGuide:GetChildren() > 0
-		if ((shop and shop.Visible) or guideOn) and not sentShop and (stepKey == "buy" or stepKey == "shop") then
+		-- 1224: 길 안내는 안내가 직접 켜므로, 슈퍼 장보기 창을 열었을 때만 "shop" (buy 끝은 서버가 설탕·소다를 산 걸 보고 정함)
+		if shop and shop.Visible and not sentShop and (stepKey == "buy" or stepKey == "shop") then
 			sentShop = true
 			remote:FireServer("shop")
 		end

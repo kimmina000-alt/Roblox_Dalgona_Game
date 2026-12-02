@@ -8,6 +8,10 @@ local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
+-- 1224 사용자: 폰에서 게임을 시작하면 자동으로 가로 화면 (기기를 돌리면 가로 두 방향만 따라감)
+pcall(function()
+	playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+end)
 local G = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
