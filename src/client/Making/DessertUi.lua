@@ -86,6 +86,12 @@ function DessertUi.new(opts)
 		if cr then
 			cr.CornerRadius = UDim.new(0, 28)
 		end
+		-- 1225 사용자 "테두리 없음": UI.card가 붙이는 테두리를 뺌
+		for _, st in ipairs(card:GetChildren()) do
+			if st:IsA("UIStroke") then
+				st:Destroy()
+			end
+		end
 	end
 	local scaler = UI.new("UIScale", { Scale = 1, Parent = card })
 	local cam0 = workspace.CurrentCamera
@@ -99,7 +105,7 @@ function DessertUi.new(opts)
 	end
 	self.titleL = UI.text({ Outline = UI.C.tealDark or Color3.fromRGB(42, 150, 132), TextColor3 = UI.C.white, ZIndex = 2, Text = opts.title or "", TextSize = 26, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 32), Parent = card })
 	self.subL = UI.text({ Outline = UI.C.cream, Text = opts.sub or "", TextSize = 16, TextColor3 = UI.C.soft, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -28, 0, 38), Parent = card })
-	self.vpf = UI.new("ViewportFrame", { Position = UDim2.fromOffset(20, 86), Size = UDim2.new(1, -40, 0, VIEW_H), BackgroundColor3 = Color3.fromRGB(250, 236, 214), Ambient = Color3.fromRGB(190, 180, 170), LightColor = Color3.fromRGB(255, 248, 236), LightDirection = Vector3.new(-0.4, -1, -0.6), Parent = card }, { UI.corner(14) })
+	self.vpf = UI.new("ViewportFrame", { Position = UDim2.fromOffset(20, 86), Size = UDim2.new(1, -40, 0, VIEW_H), BackgroundColor3 = card.BackgroundColor3, Ambient = Color3.fromRGB(190, 180, 170), LightColor = Color3.fromRGB(255, 248, 236), LightDirection = Vector3.new(-0.4, -1, -0.6), Parent = card }, { UI.corner(14) })
 	self.world = Instance.new("WorldModel")
 	self.world.Parent = self.vpf
 	self.cam = Instance.new("Camera")

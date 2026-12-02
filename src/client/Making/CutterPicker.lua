@@ -15,6 +15,8 @@ local UI = require(Shared:WaitForChild("UiStyle"))
 local CREAM = UI.C.cream
 local INK = UI.C.ink
 -- 1218 "모든 팝업·버튼 배경 반투명": 나무 판·도안 카드 바탕을 UiStyle.GLASS(0.3)만큼 비침. 미리 보기 칸·등급 띠는 그대로
+-- 1225 사용자 "모든 UI 투명도 없음, 테두리 없음": 판·제목 띠·카드 테두리 없앰. 지금 고른 도안 카드는 테두리 대신 연한 청록 바탕
+local PICKED = UI.C.tealLight or Color3.fromRGB(127, 211, 195)
 local GLASS = 0 -- 1222 사용자 "만들기 화면 팝업 반투명 없애기": 도안 고르기 판·카드도 불투명 (예전 UI.GLASS)
 -- 1219 "섬 마을" (UI 세션 fde1528): 크림 판 + 옅은 테두리 + 청록 제목 띠. UiStyle에 값이 없으면 시안 색
 local TEAL = UI.C.teal or Color3.fromRGB(63, 184, 164)
@@ -146,7 +148,6 @@ function Picker.run(ctx, currentId)
 		Parent = ui.root,
 	})
 	corner(panel, 36) -- 1222: 더 둥글게
-	new("UIStroke", { Color = LINE, Thickness = 3, Parent = panel })
 	-- 제목 = 청록 띠 (둥근 알약, 흰 글씨)
 	local title = new("TextLabel", {
 		Text = "도안 고르기",
@@ -164,7 +165,6 @@ function Picker.run(ctx, currentId)
 	})
 	corner(title, 18)
 	new("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22), Parent = title })
-	new("UIStroke", { Color = TEAL_D, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = title })
 	UI.stroke(TEAL_D, 2.2, true).Parent = title
 	new("TextLabel", {
 		Text = "등급이 높을수록 선이 많고 어려워요",
@@ -207,9 +207,8 @@ function Picker.run(ctx, currentId)
 	-- 맨 앞: 달고나빵 (틀 없이, 잠금 없음)
 	do
 		local G = require(Shared:WaitForChild("GrowthConfig"))
-		local card = new("TextButton", { Name = "Bread", Text = "", AutoButtonColor = true, BackgroundColor3 = CREAM, BackgroundTransparency = GLASS, LayoutOrder = 0, ZIndex = 32, Parent = scroll })
+		local card = new("TextButton", { Name = "Bread", Text = "", AutoButtonColor = true, BackgroundColor3 = currentId == "Bread" and PICKED or CREAM, BackgroundTransparency = GLASS, LayoutOrder = 0, ZIndex = 32, Parent = scroll })
 		corner(card, 20)
-		new("UIStroke", { Color = Color3.fromRGB(214, 150, 74), Thickness = currentId == "Bread" and 4 or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = card })
 		breadPreview(card)
 		new("TextLabel", { Text = "달고나빵", FontFace = UI.F.heavy, TextSize = 17, TextColor3 = INK, TextStrokeColor3 = CREAM, TextStrokeTransparency = 0.3, BackgroundTransparency = 1, Position = UDim2.new(0, 4, 1, -45), Size = UDim2.new(1, -8, 0, 20), ZIndex = 33, Parent = card })
 		local tag = new("TextLabel", { Text = "틀 없음 · " .. won(G.BreadBasePrice or 6), FontFace = UI.F.heavy, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(214, 150, 74), Position = UDim2.new(0, 8, 1, -24), Size = UDim2.new(1, -16, 0, 19), ZIndex = 33, Parent = card })
@@ -225,19 +224,13 @@ function Picker.run(ctx, currentId)
 			Name = entry.id,
 			Text = "",
 			AutoButtonColor = true,
-			BackgroundColor3 = CREAM,
+			BackgroundColor3 = entry.id == currentId and PICKED or CREAM,
 			BackgroundTransparency = GLASS,
 			LayoutOrder = i,
 			ZIndex = 32,
 			Parent = scroll,
 		})
 		corner(card, 20)
-		new("UIStroke", {
-			Color = g.color,
-			Thickness = entry.id == currentId and 4 or 2,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Parent = card,
-		})
 		preview(card, entry)
 		new("TextLabel", {
 			Text = entry.name,

@@ -13,7 +13,7 @@ local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared
 local UI = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiStyle"))
 -- 1218 사용자 "모든 팝업·버튼 배경 반투명, 주문 말풍선처럼": 판·버튼·안내판 바탕을 UiStyle.GLASS(0.3)만큼 비침.
 -- 막대 눈금·바늘·배지·붓기 판(setPad 등)은 그대로. 글씨는 label()이 외곽선을 붙여 읽히게 함
-local GLASS = UI.GLASS or 0.3
+local GLASS = 0 -- 1225 사용자 "모든 UI 투명도 없음, 테두리 없음": 판·버튼·안내판 모두 불투명 (예전 UI.GLASS 0.3). 붓기·틀·뽑기 판(0.5)은 그대로
 -- 1222 사용자 (사진 req-1222-01): 팝업(완성 창·묻는 창)과 그 버튼은 반투명 없이 불투명, 모서리 더 둥글게. 안내판·게이지는 GLASS 그대로
 local POP_ROUND = 36
 -- 1219 사용자 "섬 마을" 스타일 (UI 세션 claude/ui-hud-1218 fde1528): 크림 판 + 옅은 테두리, 청록 안내판·제목 띠,
@@ -82,10 +82,7 @@ local function label(props)
 	return t
 end
 
--- 크림 판 테두리 (나무색)
-local function edge(th)
-	return new("UIStroke", { Color = LINE, Thickness = th or 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
-end
+-- 판 테두리(edge)는 1225부터 없음 (사용자 "모든 UI 테두리 없음")
 
 -- 글자 테두리 (진한 바탕 위 흰 글자, 밝은 바탕 위 진한 글자를 또렷하게)
 local function outline(color, th)
@@ -99,7 +96,6 @@ local function candy(b, color)
 	b.BackgroundColor3 = color
 	b.BackgroundTransparency = 0 -- 1222: 팝업 버튼은 불투명
 	b.TextColor3 = Color3.new(1, 1, 1)
-	new("UIStroke", { Color = UI.darker(color, 0.7), Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b }) -- 같은 색 진한 테두리
 	outline(UI.darker(color, 0.45), 2).Parent = b
 	UI.gloss(0.2).Parent = b
 end
@@ -109,7 +105,6 @@ local function plain(b)
 	b.BackgroundTransparency = 0 -- 1222: 팝업 버튼은 불투명
 	b.TextColor3 = Color3.new(1, 1, 1)
 	outline(TEAL_D, 2).Parent = b
-	new("UIStroke", { Color = TEAL_D, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
 	UI.gloss(0.12).Parent = b
 end
 
@@ -297,7 +292,7 @@ function Ui:_buildQuality()
 		BackgroundColor3 = PAPER,
 		BackgroundTransparency = GLASS,
 		Parent = self.root,
-	}, { corner(18), edge() })
+	}, { corner(18) })
 	self.qualityBox = box
 	local ring = new("Frame", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(120, 120), BackgroundTransparency = 1, Parent = box })
 	self.dots = {}
@@ -392,7 +387,7 @@ function Ui:_buildGauge()
 		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
-	}, { corner(14), edge() })
+	}, { corner(14) })
 	self.gaugeTitle = label({ Text = "젓기 속도", TextSize = 13, TextColor3 = SOFT, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 14), Parent = g })
 	local track = new("Frame", { Position = UDim2.fromOffset(14, 22), Size = UDim2.new(1, -28, 0, 26), BackgroundTransparency = 1, Parent = g })
 	local segs = {
@@ -418,7 +413,7 @@ function Ui:_buildGauge()
 		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
-	}, { corner(12), edge() })
+	}, { corner(12) })
 	label({ Text = "속도", TextSize = 13, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 16), Parent = v }) -- 위에 이름 (2026-11-20)
 	local vt = new("Frame", { Position = UDim2.fromOffset(13, 26), Size = UDim2.new(1, -26, 1, -54), BackgroundTransparency = 1, Parent = v })
 	self.vSegs = {}
@@ -438,7 +433,7 @@ function Ui:_buildGauge()
 		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
-	}, { corner(12), edge() })
+	}, { corner(12) })
 	label({ Text = "두께", TextSize = 13, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 16), Parent = pg })
 	local pt = new("Frame", { Position = UDim2.fromOffset(15, 26), Size = UDim2.new(1, -30, 1, -54), BackgroundTransparency = 1, Parent = pg })
 	self.pSegs = {}
@@ -464,7 +459,7 @@ function Ui:_buildMeter()
 		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
-	}, { corner(12), edge() })
+	}, { corner(12) })
 	-- 위에 이름 (2026-11-20 "속도 옆에 온도 표시": 속도 막대처럼 맨 위에 무엇인지 적음)
 	self.meterTitle = label({ Text = "", TextSize = 13, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 16), Parent = m })
 	local track = new("Frame", { Position = UDim2.fromOffset(13, 26), Size = UDim2.new(1, -26, 1, -54), BackgroundColor3 = Color3.fromRGB(220, 214, 205), BorderSizePixel = 0, Parent = m }, { corner(6) })
@@ -558,7 +553,7 @@ function Ui:_buildHeight()
 		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
-	}, { corner(12), edge() })
+	}, { corner(12) })
 	label({ Text = "▲ 멀리", TextSize = 12, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 14), Parent = box })
 	label({ Text = "불 가까이", TextSize = 11, TextColor3 = RED, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -6), Size = UDim2.new(1, 0, 0, 14), Parent = box })
 	local track = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 26), Size = UDim2.new(0, 12, 1, -52), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = box }, { corner(6) })
@@ -992,7 +987,7 @@ function Ui:_buildResult()
 		Visible = false,
 		ZIndex = 10,
 		Parent = self.root,
-	}, { corner(POP_ROUND), edge(3) })
+	}, { corner(POP_ROUND) })
 	self:_head(pop)
 	self.resTitle = label({ Text = "달고나 완성!", TextSize = 30, TextColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 36), ZIndex = 11, Parent = pop })
 	outline(TEAL_D, 2.4).Parent = self.resTitle
@@ -1279,7 +1274,7 @@ function Ui:_buildThick()
 		BackgroundTransparency = GLASS,
 		Visible = false,
 		Parent = self.root,
-	}, { corner(16), edge() })
+	}, { corner(16) })
 	label({ Text = "두께 (옆에서 본 모습)", TextSize = 13, TextColor3 = SOFT, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 14), Parent = box })
 	local area = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 20), Size = UDim2.new(1, -110, 1, -28), Parent = box })
 	new("Frame", { Name = "Plate", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Color3.fromRGB(40, 40, 44), BorderSizePixel = 0, Parent = area }, { corner(3) })
@@ -1556,7 +1551,7 @@ function Ui:ask(title, sub, first, second)
 			Visible = false,
 			ZIndex = 10,
 			Parent = self.root,
-		}, { corner(POP_ROUND), edge(3) })
+		}, { corner(POP_ROUND) })
 		self:_head(pop)
 		self.askTitle = label({ Text = "", TextSize = 24, TextColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(0, 11), Size = UDim2.new(1, 0, 0, 30), ZIndex = 11, Parent = pop })
 		outline(TEAL_D, 2.2).Parent = self.askTitle
@@ -1637,7 +1632,7 @@ function Ui:setSkip(visible, text)
 			Visible = false,
 			ZIndex = 8,
 			Parent = self.root,
-		}, { corner(23), new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }), edge(3) })
+		}, { corner(23), new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }) })
 	end
 	if self.skipConn then
 		self.skipConn:Disconnect()
