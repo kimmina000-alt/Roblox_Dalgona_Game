@@ -451,7 +451,8 @@ local function show(n)
 	arrow.Adornee = target
 	arrow.Enabled = target ~= nil
 	if target then
-		local _, size = target:GetBoundingBox()
+		-- 1224: 대상이 Part(슈퍼 문 MarketDoor)일 수도 있음 → Model만 GetBoundingBox
+		local size = target:IsA("Model") and select(2, target:GetBoundingBox()) or (target:IsA("BasePart") and target.Size) or Vector3.new(4, 4, 4)
 		arrow.StudsOffset = Vector3.new(0, size.Y / 2 + 2, 0)
 	end
 	uiArrow.Visible = false -- 화면 버튼 화살표는 안 씀 (가리킬 슈퍼 버튼 없음)
