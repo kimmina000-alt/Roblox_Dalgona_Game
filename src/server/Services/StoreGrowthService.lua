@@ -147,10 +147,12 @@ local function stageInfo(m, site, n)
 			local pv = m:GetPivot()
 			for _, d in ipairs(m:GetDescendants()) do
 				if d:IsA("BasePart") and d:GetAttribute("MatGroup") ~= "parasol" and d.Transparency < 1 then
-					local p = pv:PointToObjectSpace(d.Position)
+					-- 돌아간 부품도 정확한 상자로 (1230 시험: 반지름으로 잡으면 너무 커서 작업대 둘레 3칸에 가구가 안 들어갔음)
+					local cf = pv:ToObjectSpace(d.CFrame)
 					local h = d.Size / 2
-					local r = math.max(h.X, h.Z)
-					local lo, hi = Vector3.new(p.X - r, 0, p.Z - r), Vector3.new(p.X + r, 0, p.Z + r)
+					local ex = math.abs(cf.RightVector.X) * h.X + math.abs(cf.UpVector.X) * h.Y + math.abs(cf.LookVector.X) * h.Z
+					local ez = math.abs(cf.RightVector.Z) * h.X + math.abs(cf.UpVector.Z) * h.Y + math.abs(cf.LookVector.Z) * h.Z
+					local lo, hi = Vector3.new(cf.X - ex, 0, cf.Z - ez), Vector3.new(cf.X + ex, 0, cf.Z + ez)
 					mn = mn and mn:Min(lo) or lo
 					mx = mx and mx:Max(hi) or hi
 				end

@@ -169,7 +169,13 @@ function R.carry(oldInfo, newInfo, list)
 			end
 		end
 		if not done then
-			f.x, f.z = clampIn(newInfo, f, tx, tz, f.r)
+			-- 자리가 모자라면: 가구끼리는 겹쳐도 작업대 위만은 피함, 그것도 안 되면 범위 안으로만
+			local px, pz = R.findSpot(newInfo, {}, f, tx, tz, f.r)
+			if px then
+				f.x, f.z = px, pz
+			else
+				f.x, f.z = clampIn(newInfo, f, tx, tz, f.r)
+			end
 		end
 		table.insert(placed, f)
 	end
