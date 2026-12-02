@@ -434,12 +434,19 @@ delBtn.MouseButton1Click:Connect(function()
 	end
 end)
 
+local failOnce = false -- 놓을 수 없는 자리에서 [다 됐어요]를 한 번 더 누르면 원래 자리로 되돌리고 끝냄
 okBtn.MouseButton1Click:Connect(function()
 	if commit() then
 		sel = nil
+		failOnce = false
+		endMove(true)
+	elseif failOnce then
+		failOnce = false
 		endMove(true)
 	else
+		failOnce = true
 		showSel()
+		barText.Text = barText.Text .. " (한 번 더 누르면 원래 자리로)"
 	end
 end)
 
@@ -484,6 +491,7 @@ local function moveTo(x, z)
 	if not sel then
 		return
 	end
+	failOnce = false
 	sel.x, sel.z = R.clampIn(st.info, sel.f, x, z, sel.r)
 	showSel()
 end
