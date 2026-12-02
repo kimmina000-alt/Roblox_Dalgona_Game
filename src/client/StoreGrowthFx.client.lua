@@ -121,6 +121,7 @@ local function grow(m)
 		return
 	end
 	local pivot = m:GetPivot()
+	local baseScale = m:GetScale() -- 1230: 3D 모델 배율이 1이 아님(Stage1·2 = 2, 3~5 = 5) → 튀기는 크기는 이 배율에 곱함
 	local foot = m:GetAttribute("FootSize") or Vector3.new(20, 12, 20)
 
 	-- 모두 숨기고 원래 자리 기억
@@ -184,7 +185,7 @@ local function grow(m)
 			if t >= keys[#keys][1] or not m.Parent then
 				conn:Disconnect()
 				if m.Parent then
-					m:ScaleTo(1)
+					m:ScaleTo(baseScale)
 				end
 				return
 			end
@@ -197,7 +198,7 @@ local function grow(m)
 					break
 				end
 			end
-			m:ScaleTo(s)
+			m:ScaleTo(baseScale * s)
 		end)
 	end)
 
