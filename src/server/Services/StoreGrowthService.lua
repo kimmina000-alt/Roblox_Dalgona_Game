@@ -132,11 +132,18 @@ local function fallbackStage(n, assets)
 end
 
 ---------------------------------------------------------------- 단계 정보 (가구 안쪽 범위)
-local function stageInfo(m, site)
+local WALL = 1.5 -- 안쪽 범위가 없는 건물(3단계~): FootSize에서 벽 두께만큼 뺌
+
+local function stageInfo(m, site, n)
 	local inSize, inC = m:GetAttribute("InteriorSize"), m:GetAttribute("InteriorCenter")
 	local info
 	if typeof(inSize) == "Vector3" and typeof(inC) == "Vector3" then
 		info = { cx = inC.X, cz = inC.Z, sx = inSize.X, sz = inSize.Z, floor = inC.Y - inSize.Y / 2, blocks = {} }
+	elseif n >= 3 then
+		local cf, size = m:GetBoundingBox()
+		local rel = m:GetPivot():PointToObjectSpace(cf.Position)
+		local foot = m:GetAttribute("FootSize") or size
+		info = { cx = rel.X, cz = rel.Z, sx = math.max(foot.X - WALL * 2, 2), sz = math.max(foot.Z - WALL * 2, 2), floor = 0, blocks = {} }
 	else
 		-- 노점(1·2단계): 작업대 둘레 바깥 마당, 작업대 자리는 막음
 		local cf, size = m:GetBoundingBox()
@@ -204,11 +211,21 @@ local function paint(m, colors)
 	end
 end
 
+-- 간판판이 여러 조각이면 가장 큰 판에만 글씨 (1230 Stage4 Cube.045/Cube.0462, Stage5 Cube.0932/Cube.109)
 local function setSign(m, ownerName)
+	local best, bestA
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and d:GetAttribute("SignBoard") then
+			local a = d.Size.X * d.Size.Y
+			if not bestA or a > bestA then
+				best, bestA = d, a
+			end
+		end
+	end
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") and d:GetAttribute("SignBoard") then
 			local gui = d:FindFirstChild("OwnerSign")
-			if not ownerName or ownerName == "" then
+			if not ownerName or ownerName == "" or d ~= best then
 				if gui then
 					gui:Destroy()
 				end
@@ -216,7 +233,15 @@ local function setSign(m, ownerName)
 				if not gui then
 					gui = Instance.new("SurfaceGui")
 					gui.Name = "OwnerSign"
-					gui.Face = Enum.NormalId.Front -- 앞 = -Z (모델 앞)
+					gui.Face = Enum.NormalId.Front -- 앞 = -Z (모델 앞). 속성 SignFace가 있으면 그 면
+					local sf = d:GetAttribute("SignFace")
+					if typeof(sf) == "EnumItem" then
+						gui.Face = sf
+					elseif type(sf) == "string" then
+						pcall(function()
+							gui.Face = Enum.NormalId[sf]
+						end)
+					end
 					gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 					gui.PixelsPerStud = 40
 					gui.LightInfluence = 0.3
@@ -376,7 +401,7 @@ function StoreGrowth.start()
 			end
 			m.Parent = folder
 			current = m
-			local newInfo = stageInfo(m, site)
+			local newInfo = stageInfo(m, site, n)
 			if info then
 				R.carry(info, newInfo, items)
 			end
