@@ -152,8 +152,7 @@ coinText.TextScaled = true
 coinText.TextXAlignment = Enum.TextXAlignment.Center
 new("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 11, Parent = coinText })
 coinText.Text = UI.won(0)
--- 1223 사용자 "금액 칸의 + 삭제": + 버튼 대신 돈 칸 전체가 투명 버튼 (누르면 예전 +처럼 슈퍼 길 안내 / 전화 주문). 이름 Plus는 안내 화살표가 찾음
-local plusBtn = new("TextButton", { Name = "Plus", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = coinPill })
+-- 1223 사용자 "금액 칸의 + 삭제" + "슈퍼로 가는 버튼 없어도 돼 (재고 떨어지면 사러 가는 안내는 나중에)": 돈 칸은 보여 주기만
 coinText.Size = UDim2.new(1, -16, 1, -6)
 coinText.Position = UDim2.fromOffset(8, 3)
 -- 1223 사용자 "재고 앞 아이콘 삭제": 아이콘 칸 숨기고 숫자를 가운데
@@ -446,13 +445,6 @@ phoneBtn.Activated:Connect(function()
 		shop.Visible = false
 	else
 		openShopMode("phone")
-	end
-end)
-plusBtn.Activated:Connect(function()
-	if hasPhone() then
-		openShopMode("phone")
-	else
-		guide(true)
 	end
 end)
 -- 슈퍼 계산대 [장보기] (MarketClient가 부름)
