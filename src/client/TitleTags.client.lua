@@ -39,6 +39,7 @@ local function build(player)
 		Size = UDim2.new(0, 0, 1, -4),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = C.cream,
+		BackgroundTransparency = 0, -- 1225 사용자: 칭호 창 불투명
 		Parent = bb,
 	}, {
 		UI.corner("round"),

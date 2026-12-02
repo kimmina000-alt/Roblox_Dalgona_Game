@@ -52,10 +52,7 @@ do
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, 18)
 	c.Parent = panel
-	local st = Instance.new("UIStroke")
-	st.Color = UI.C.woodDark
-	st.Thickness = 3.5
-	st.Parent = panel
+	-- 1225 사용자: 튜토리얼 판 테두리 삭제
 end
 -- 할아버지 얼굴: 판 왼쪽에 걸친 동그란 나무 액자
 local faceRing = Instance.new("Frame")

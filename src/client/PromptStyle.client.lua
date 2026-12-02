@@ -90,11 +90,11 @@ local function buildSimple(prompt)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(W, H - 6),
-		BackgroundColor3 = C.teal,
-		BackgroundTransparency = UI.GLASS * 0.5,
+		BackgroundColor3 = C.cream, -- 1225 사용자: 아이보리 배경, 불투명, 더 둥글게, 테두리 없음
+		BackgroundTransparency = 0,
 		Parent = bb,
-	}, { UI.corner(18), UI.stroke(C.tealDark, 2) })
-	UI.text({ Text = action, TextSize = 24, TextColor3 = C.white, Outline = C.tealDark, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = plate })
+	}, { UI.corner(26) })
+	UI.text({ Text = action, TextSize = 24, TextColor3 = C.ink, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = plate })
 	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
 	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	local conns = {}
@@ -153,7 +153,7 @@ local function build(prompt, inputType)
 	})
 	-- 1220 사용자: 말랑한 덩어리 모양 (갈색 테두리 없음, 크림). 판은 투명, 그 뒤에 덩어리
 	-- 1223 사용자 "이렇게 생긴 버튼 모두 도형 하나로 깔끔하게": 덩어리 대신 크림 둥근 네모 한 칸 (테두리 없음)
-	UI.new("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.cream, ZIndex = 0, Parent = plate }, { UI.corner(18) })
+	UI.new("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.cream, ZIndex = 0, Parent = plate }, { UI.corner(26) }) -- 1225: 더 둥글게
 	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
 	-- 키 동그라미 (노란 사탕)
 	local key = new("Frame", {
