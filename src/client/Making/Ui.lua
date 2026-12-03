@@ -985,10 +985,16 @@ end
 
 -- 섬 마을 창 머리: 위쪽 청록 띠 (위 모서리만 둥글게: 둥근 띠 + 아래 반쪽 네모)
 function Ui:_head(pop)
-	-- 1222: 불투명, 창 모서리(POP_ROUND)가 더 둥글어서 띠는 테두리 안쪽으로 4 들여 그림 (띠 둥근 끝이 창 밖으로 안 나가게)
+	-- 1234 사용자 사진 51 ("녹색 머리칸 위쪽에 아이보리 배경 보이는 거 정리"): 예전엔 띠를 4 들여 그려서 둥근 모서리 쪽에
+	-- 창 바탕(아이보리)이 비쳤고, UICorner는 높이 절반까지만 둥글어서(48 → 24) 창 모서리(36)와 같게 못 그렸음.
+	-- → 창 바탕은 투명하게 두고, 위는 청록(창과 같은 반지름, 높이 2R로 그린 뒤 아래를 몸통이 덮음), 아래는 아이보리 몸통으로 나눠 그림.
+	-- 바깥 테두리 픽셀은 위=청록, 아래=아이보리 한 겹씩이라 두 색이 겹쳐 비치는 틈이 없음
 	local h = 48
-	local head = new("Frame", { Name = "Head", Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 0, h), BackgroundColor3 = TEAL, BorderSizePixel = 0, ZIndex = 10, Parent = pop }, { corner(POP_ROUND - 4) })
-	new("Frame", { Name = "Fill", Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = TEAL, BorderSizePixel = 0, ZIndex = 10, Parent = head })
+	local R = POP_ROUND
+	pop.BackgroundTransparency = 1
+	local head = new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 2 * R), BackgroundColor3 = TEAL, BorderSizePixel = 0, ZIndex = 9, Parent = pop }, { corner(R) })
+	new("Frame", { Name = "Body", Position = UDim2.fromOffset(0, h), Size = UDim2.new(1, 0, 1, -h), BackgroundColor3 = PAPER, BorderSizePixel = 0, ZIndex = 10, Parent = pop }, { corner(R) })
+	new("Frame", { Name = "BodyTop", Position = UDim2.fromOffset(0, h), Size = UDim2.new(1, 0, 0, R), BackgroundColor3 = PAPER, BorderSizePixel = 0, ZIndex = 10, Parent = pop })
 	return head
 end
 

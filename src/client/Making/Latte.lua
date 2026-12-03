@@ -174,10 +174,16 @@ function Latte.play(opts)
 	end
 	fit()
 	-- 1219 "섬 마을": 위쪽 청록 제목 띠 (위 모서리만 둥글게), 제목은 흰 글씨
+	-- 1234 사용자 "녹색 머리칸 위쪽에 아이보리 보이는 거 정리": 카드 바탕은 투명, 위 청록(카드와 같은 반지름 28, 높이 2R)
+	-- + 아래 아이보리 몸통으로 나눠 그려 둥근 모서리에 두 색이 겹쳐 비치는 틈이 없게 (Making/Ui _head와 같은 방식)
 	do
 		local teal = UI.C.teal or Color3.fromRGB(63, 184, 164)
-		local band = UI.new("Frame", { Name = "Head", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 0, 42), BackgroundColor3 = teal, BorderSizePixel = 0, Parent = card }, { UI.corner(25) })
-		UI.new("Frame", { Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = teal, BorderSizePixel = 0, Parent = band })
+		local R, h = 28, 44
+		local paper = card.BackgroundColor3
+		card.BackgroundTransparency = 1
+		UI.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 2 * R), BackgroundColor3 = teal, BorderSizePixel = 0, ZIndex = 0, Parent = card }, { UI.corner(R) })
+		UI.new("Frame", { Name = "Body", Position = UDim2.fromOffset(0, h), Size = UDim2.new(1, 0, 1, -h), BackgroundColor3 = paper, BorderSizePixel = 0, ZIndex = 1, Parent = card }, { UI.corner(R) })
+		UI.new("Frame", { Name = "BodyTop", Position = UDim2.fromOffset(0, h), Size = UDim2.new(1, 0, 0, R), BackgroundColor3 = paper, BorderSizePixel = 0, ZIndex = 1, Parent = card })
 	end
 	local title = UI.text({ Outline = UI.C.tealDark or Color3.fromRGB(42, 150, 132), TextColor3 = UI.C.white, ZIndex = 2, Text = "달고나 라테", TextSize = 26, FontFace = UI.F.round, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 32), Parent = card })
 	local sub = UI.text({ Outline = UI.C.cream, Text = "꾹 누르면 우유가 나와요 · 초록 선에서 손을 떼요", TextSize = 16, TextColor3 = UI.C.soft or Color3.fromRGB(120, 100, 80), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 46), Size = UDim2.new(1, -28, 0, 38), Parent = card })
