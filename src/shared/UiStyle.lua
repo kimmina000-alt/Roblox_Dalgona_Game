@@ -194,6 +194,24 @@ function UI.fillGrid(gridLayout, minW, ratio, extraH)
 end
 
 -- 화면 전체를 덮는 투명 Root (fitter가 이 크기로 배율을 잰다. 폰 미리보기 때 Root만 줄이면 됨)
+-- 1233: PlayerGui 아래 Folder는 캐릭터가 다시 생길 때(리셋) Roblox가 지워 버린다 (ResetOnSpawn = false인 GUI만 남음).
+-- 그 안에 넣은 BillboardGui도 같이 지워져서 칭호·버튼 판 등이 사라지고 오류가 났음.
+-- UI.liveFolder(parent, name)는 "지금 살아 있는 폴더"를 돌려주는 함수를 만든다: 지워졌으면 새로 만들어 줌.
+function UI.liveFolder(parent, name)
+	local folder = nil
+	return function()
+		if not (folder and folder.Parent) then
+			folder = parent:FindFirstChild(name)
+			if not (folder and folder:IsA("Folder")) then
+				folder = Instance.new("Folder")
+				folder.Name = name
+				folder.Parent = parent
+			end
+		end
+		return folder
+	end
+end
+
 function UI.root(gui)
 	return new("Frame", { Name = "Root", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
 end

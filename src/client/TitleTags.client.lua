@@ -14,9 +14,9 @@ local C = UI.C
 local me = Players.LocalPlayer
 local playerGui = me:WaitForChild("PlayerGui")
 local myMaking = false -- 내 제작 화면이 켜져 있나
-local holder = Instance.new("Folder")
-holder.Name = "TitleTags"
-holder.Parent = playerGui
+-- 1233: BillboardGui(ResetOnSpawn = false)를 PlayerGui 바로 아래에 둠. 예전엔 Folder "TitleTags" 안에 넣었는데,
+-- 리셋 때 Roblox가 PlayerGui의 Folder를 지워서 칭호 판(Plate)이 같이 사라지고 refresh가 오류를 냈음.
+local holder = playerGui
 
 local tags = {} -- [player] = BillboardGui
 local refreshAll -- 아래에서 정함
@@ -63,6 +63,14 @@ local function refresh(player)
 	local bb = tags[player]
 	if not bb then
 		return
+	end
+	-- 지켜보기: 판이 지워졌으면(리셋 등) 다시 만듦
+	if not (bb.Parent and bb:FindFirstChild("Plate") and bb.Plate:FindFirstChild("Label")) then
+		pcall(function()
+			bb:Destroy()
+		end)
+		bb = build(player)
+		tags[player] = bb
 	end
 	local title = player:GetAttribute("Title")
 	local char = player.Character

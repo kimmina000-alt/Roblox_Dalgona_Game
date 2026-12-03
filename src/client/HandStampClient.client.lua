@@ -12,7 +12,7 @@ local C = UI.C
 local new = UI.new
 
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-local folder = new("Folder", { Name = "HandStamps", Parent = playerGui })
+local folder = UI.liveFolder(playerGui, "HandStamps") -- 1233: 리셋 때 지워지면 다시 만듦
 local MULT = G.HandMadeMult or 1.5
 -- 1213 사용자 결정 "진열대 마크만": 진열된 달고나 위 동그란 수제 도장은 안 보임 (이름표 카드 "수제 ×1.5"·판매가 ×1.5는 그대로)
 local SHELF_STAMP = false
@@ -37,7 +37,7 @@ local function stampFor(adornee)
 		LightInfluence = 0,
 		MaxDistance = 40,
 		ResetOnSpawn = false,
-		Parent = folder,
+		Parent = folder(),
 	})
 	local t = UI.text({
 		Text = "수제",
