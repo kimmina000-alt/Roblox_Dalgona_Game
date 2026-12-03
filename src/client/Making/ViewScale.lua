@@ -19,6 +19,12 @@ local TABLE_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true
 local ViewScale = {}
 ViewScale.SCALE = SCALE
 
+-- 작업대마다 비율: 서버 속성 ViewScaleWant(가게 성장 나무판 폭에 맞춰 0.5보다 조금 작게, 1235)가 있으면 그것
+local function scaleOf(ws)
+	local w = ws:GetAttribute("ViewScaleWant")
+	return (type(w) == "number" and w > 0 and w <= 1) and w or SCALE
+end
+
 local states = {} -- [ws] = { full, base = {[part] = {cf, size, att = {[att] = pos}, mesh = {[mesh] = {scale, offset}}}}, mine = {[part] = {cf, size}}, conns }
 
 local function skip(ws, d)
@@ -72,19 +78,20 @@ local function scalePart(ws, st, p)
 		return
 	end
 	local o = ws:GetAttribute("ViewOrigin")
-	local pos = o + (b.cf.Position - o) * SCALE
-	put(st, p, CFrame.new(pos) * b.cf.Rotation, b.size * SCALE)
+	local S = scaleOf(ws)
+	local pos = o + (b.cf.Position - o) * S
+	put(st, p, CFrame.new(pos) * b.cf.Rotation, b.size * S)
 	for a, v in pairs(b.att) do
 		if a.Parent == p then
-			a.Position = v * SCALE
+			a.Position = v * S
 		end
 	end
 	for m, v in pairs(b.mesh) do
 		if m.Parent == p then
 			if m:IsA("SpecialMesh") and m.MeshType == Enum.MeshType.FileMesh then
-				m.Scale = v.scale * SCALE
+				m.Scale = v.scale * S
 			end
-			m.Offset = v.offset * SCALE
+			m.Offset = v.offset * S
 		end
 	end
 end
@@ -131,7 +138,7 @@ local function applyAll(ws, st)
 		end
 	end
 	st.scaled = on
-	ws:SetAttribute("ViewScale", on and SCALE or 1) -- 내 화면에서만 (HelperLadles가 씀)
+	ws:SetAttribute("ViewScale", on and scaleOf(ws) or 1) -- 내 화면에서만 (HelperLadles가 씀)
 	-- 가게 성장 시험 나무판 위 (1235, 서버 PlotService 속성 HideTable): 줄인 동안만 작업대 테이블을 안 보이게 → 도구만 판 위에.
 	-- 제작 중(원래 크기)에는 테이블이 보여서 제작 화면은 예전과 같음
 	local hideTable = on and ws:GetAttribute("HideTable") == true
@@ -193,6 +200,7 @@ function ViewScale.track(ws)
 	table.insert(st.conns, ws:GetAttributeChangedSignal("AtInside"):Connect(re))
 	table.insert(st.conns, ws:GetAttributeChangedSignal("ViewOrigin"):Connect(re))
 	table.insert(st.conns, ws:GetAttributeChangedSignal("HideTable"):Connect(re))
+	table.insert(st.conns, ws:GetAttributeChangedSignal("ViewScaleWant"):Connect(re))
 	table.insert(st.conns, ws.AncestryChanged:Connect(function(_, parent)
 		if not parent then
 			for _, c in ipairs(st.conns) do
@@ -221,7 +229,8 @@ function hideWorkbenchDisplay(ws, hide)
 	local shelf = plot:FindFirstChild("DisplayShelf")
 	if shelf then
 		for _, c in ipairs(shelf:GetChildren()) do
-			local i = tonumber(c.Name:match("^Look(%d+)$"))
+			-- 진열 81~86: 달고나 Look8x, 유리 받침 Acrylic8x·Rim8x·자리 Slot8x (1235 2차 시험: Acrylic이 판 옆에 떠 보였음)
+			local i = tonumber(c.Name:match("^%a+(%d+)$"))
 			if i and i >= 81 and i <= 86 then
 				table.insert(list, c)
 			end

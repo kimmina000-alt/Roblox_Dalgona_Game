@@ -465,7 +465,8 @@ function StoreGrowth.start()
 		else
 			local b = m:GetAttribute("ToolBoard")
 			if typeof(b) == "CFrame" then
-				spot = { cf = m:GetPivot() * b }
+				-- size = 나무판 크기(도구를 그 폭에 맞춰 조금 줄임), stand = 판 밑이 빈 2단계 파라솔 탁자: 화로 몸통을 가리는 받침 (1235 2차)
+				spot = { cf = m:GetPivot() * b, size = m:GetAttribute("ToolBoardSize"), ground = m:GetPivot().Y, stand = n == 2 }
 			else
 				warn("[StoreGrowth] Store1230_Stage" .. n .. " 속성 ToolBoard 없음 → 작업대는 바닥에")
 				spot = { cf = m:GetPivot() * CFrame.new(0, 0, -(m:GetAttribute("FootSize") or Vector3.new(0, 0, 20)).Z / 2 - 6), floor = true }

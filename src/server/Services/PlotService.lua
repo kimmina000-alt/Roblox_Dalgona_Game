@@ -455,8 +455,20 @@ local function liftCup(ws, on)
 		if not top then
 			return
 		end
-		local cf, size = cup:GetBoundingBox()
-		local bottom = ws:GetPivot():PointToObjectSpace(cf.Position).Y - size.Y / 2
+		-- 가장 낮은 점 (작업대 기준 높이). GetBoundingBox 상자는 돌아가 있어 size.Y가 높이가 아님 (1235 2차 시험: 0.5 묻힘)
+		local pv = ws:GetPivot()
+		local bottom
+		for _, d in ipairs(cup:GetDescendants()) do
+			if d:IsA("BasePart") then
+				local l = pv:ToObjectSpace(d.CFrame)
+				local h = d.Size / 2
+				local b = l.Y - (math.abs(l.RightVector.Y) * h.X + math.abs(l.UpVector.Y) * h.Y + math.abs(l.LookVector.Y) * h.Z)
+				bottom = math.min(bottom or math.huge, b)
+			end
+		end
+		if not bottom then
+			return
+		end
 		local dy = top - bottom
 		if dy > 0.01 then
 			cup:PivotTo(cup:GetPivot() + up * dy)
@@ -468,18 +480,48 @@ local function liftCup(ws, on)
 	end
 end
 
+local function setCollide(c, hide)
+	if hide then
+		if c:GetAttribute("CollideWas") == nil then
+			c:SetAttribute("CollideWas", c.CanCollide)
+		end
+		c.CanCollide = false
+	elseif c:GetAttribute("CollideWas") ~= nil then
+		c.CanCollide = c:GetAttribute("CollideWas")
+		c:SetAttribute("CollideWas", nil)
+	end
+end
+
 local function setTableHidden(ws, hide)
 	liftCup(ws, hide)
 	for _, c in ipairs(ws:GetChildren()) do
 		if c:IsA("BasePart") and TABLE_PARTS[c.Name] then
-			if hide then
-				if c:GetAttribute("CollideWas") == nil then
-					c:SetAttribute("CollideWas", c.CanCollide)
-				end
-				c.CanCollide = false
-			elseif c:GetAttribute("CollideWas") ~= nil then
-				c.CanCollide = c:GetAttribute("CollideWas")
-				c:SetAttribute("CollideWas", nil)
+			setCollide(c, hide)
+		end
+	end
+	-- 작업대 앞 진열 벤치·그 위 진열 81~86: 나무판 위에서는 화면에서 숨기므로(클라 ViewScale) 충돌도 끔 (1235 2차 시험: 보이지 않는 벽)
+	local plotM = ws.Parent
+	local list = {}
+	local wb = plotM and plotM:FindFirstChild("WorkbenchDisplay")
+	if wb then
+		table.insert(list, wb)
+	end
+	local shelf = plotM and plotM:FindFirstChild("DisplayShelf")
+	if shelf then
+		for _, c in ipairs(shelf:GetChildren()) do
+			local n = tonumber(c.Name:match("^%a+(%d+)$"))
+			if n and n >= 81 and n <= 86 then
+				table.insert(list, c)
+			end
+		end
+	end
+	for _, root in ipairs(list) do
+		if root:IsA("BasePart") then
+			setCollide(root, hide)
+		end
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("BasePart") then
+				setCollide(d, hide)
 			end
 		end
 	end
@@ -493,7 +535,7 @@ local function growthPivot(ws, g)
 	local topY
 	local handTop
 	for _, d in ipairs(ws:GetDescendants()) do
-		if d:IsA("BasePart") and not d:FindFirstAncestor("Rug") then
+		if d:IsA("BasePart") and d.Name ~= "GrowStand" and not d:FindFirstAncestor("Rug") then
 			local isTable = d.Parent == ws and TABLE_PARTS[d.Name]
 			local c = pv:ToObjectSpace(d.CFrame)
 			local h = d.Size / 2
@@ -520,7 +562,61 @@ local function growthPivot(ws, g)
 	end
 	local cx, cz = (mn.X + mx.X) / 2, (mn.Z + mx.Z) / 2
 	local y = g.floor and mn.Y or (topY or handTop or mn.Y)
-	return g.cf * CFrame.new(-cx, -y, -cz)
+	return g.cf * CFrame.new(-cx, -y, -cz), mx - mn
+end
+
+-- 나무판 밑이 비어 있는 자리(2단계 파라솔 탁자)에서 판 아래로 나오는 화로 몸통을 가리는 나무 받침 (1235 2차 시험).
+-- 작업대 안 부품이라 내 화면 1/2(ViewScale)로 같이 줄고, 원래 크기(제작 중)에는 테이블 몸통 안에 들어감
+local function setStand(ws, g, scale)
+	local old = ws:FindFirstChild("GrowStand")
+	local brazier = ws:FindFirstChild("Brazier")
+	if not (g and g.stand and g.ground and brazier) then
+		if old then
+			old:Destroy()
+		end
+		return
+	end
+	local pv = ws:GetPivot()
+	local mn, mx
+	for _, d in ipairs(brazier:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local l = pv:ToObjectSpace(d.CFrame)
+			local h = d.Size / 2
+			local e = Vector3.new(
+				math.abs(l.RightVector.X) * h.X + math.abs(l.UpVector.X) * h.Y + math.abs(l.LookVector.X) * h.Z,
+				math.abs(l.RightVector.Y) * h.X + math.abs(l.UpVector.Y) * h.Y + math.abs(l.LookVector.Y) * h.Z,
+				math.abs(l.RightVector.Z) * h.X + math.abs(l.UpVector.Z) * h.Y + math.abs(l.LookVector.Z) * h.Z
+			)
+			mn = mn and mn:Min(l.Position - e) or l.Position - e
+			mx = mx and mx:Max(l.Position + e) or l.Position + e
+		end
+	end
+	if not mn then
+		return
+	end
+	-- 원래 크기 기준 높이: 판 윗면 = ViewOrigin, 땅 = ViewOrigin - (판 높이) / 비율
+	local topL = pv:PointToObjectSpace(g.cf.Position).Y
+	local groundL = topL - (g.cf.Position.Y - g.ground) / scale
+	local thick = (g.thick or 0.5) / scale
+	local y0, y1 = groundL, topL - thick
+	if y1 - y0 < 0.1 or mn.Y >= y1 then
+		if old then
+			old:Destroy()
+		end
+		return
+	end
+	local stand = old or Instance.new("Part")
+	stand.Name = "GrowStand"
+	stand.Anchored = true
+	stand.CanCollide = false
+	stand.CanTouch = false
+	stand.CanQuery = false
+	stand.Material = Enum.Material.Wood
+	stand.Color = Color3.fromRGB(196, 128, 72)
+	local pad = 0.3 / scale
+	stand.Size = Vector3.new(mx.X - mn.X + pad, y1 - y0, mx.Z - mn.Z + pad)
+	stand.CFrame = pv * CFrame.new((mn.X + mx.X) / 2, (y0 + y1) / 2, (mn.Z + mx.Z) / 2)
+	stand.Parent = ws
 end
 
 function placeWorkstation(i, first)
@@ -533,17 +629,29 @@ function placeWorkstation(i, first)
 	if typeof(rel) ~= "CFrame" then
 		return
 	end
-	local new
+	local new, toolSize
 	local g = plot.growth
 	if g then
-		new = growthPivot(ws, g)
+		new, toolSize = growthPivot(ws, g)
 	end
+	local scale = nil
 	if new then
 		setTableHidden(ws, not g.floor)
+		-- 도구 전체가 나무판 폭·깊이에 들어가게 0.5보다 조금 줄임 (1235 2차 시험: 양쪽 0.2씩 넘침). 제작 중에는 원래 크기
+		if not g.floor and typeof(g.size) == "Vector3" and toolSize then
+			local fx = (g.size.X - 0.3) / math.max(toolSize.X, 0.1)
+			local fz = (g.size.Z - 0.3) / math.max(toolSize.Z, 0.1)
+			local s = math.min(0.5, fx, fz)
+			if s < 0.5 - 1e-3 then
+				scale = math.max(s, 0.38)
+			end
+		end
+		ws:SetAttribute("ViewScaleWant", scale)
 		ws:SetAttribute("AtInside", false)
 		ws:SetAttribute("ViewOrigin", g.cf.Position)
 	else
 		setTableHidden(ws, false)
+		ws:SetAttribute("ViewScaleWant", nil)
 		local state = plot.model:GetAttribute("ShopState")
 		local open = state == "owned" or (state == "rented" and not plot.model:GetAttribute("ShopClosed"))
 		local spotPart = (open and plot.model:FindFirstChild("HandStationInside")) or plot.model:FindFirstChild("HandStationSpot")
@@ -558,11 +666,13 @@ function placeWorkstation(i, first)
 	end
 	local old = ws:GetPivot()
 	if (new.Position - old.Position).Magnitude < 1e-3 and new.LookVector:Dot(old.LookVector) > 0.99999 then
+		setStand(ws, g and not g.floor and g or nil, scale or 0.5)
 		return
 	end
 	local delta = new * old:Inverse()
 	local dy = new.Y - old.Y
 	ws:PivotTo(new)
+	setStand(ws, g and not g.floor and g or nil, scale or 0.5)
 	for _, d in ipairs(ws:GetDescendants()) do
 		for _, name in ipairs(Y_ATTRS) do
 			local v = d:GetAttribute(name)
