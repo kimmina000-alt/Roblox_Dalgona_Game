@@ -108,6 +108,8 @@ local function restorePart(st, p)
 	end
 end
 
+local hideWorkbenchDisplay -- 아래에서 정의
+
 local function applyAll(ws, st)
 	local on = shouldScale(ws, st)
 	-- 내가 넣은 값이 아닌 부품 = 서버가 새로 보낸 원래 크기 값 (작업대를 옮기면 속성과 위치가 같이 옴, 순서는 모름)
@@ -138,6 +140,8 @@ local function applyAll(ws, st)
 			c.LocalTransparencyModifier = hideTable and 1 or 0
 		end
 	end
+	-- 작업대 앞 진열 벤치도 나무판 위에서는 숨김 (1235 시험: 작업대를 따라와 떠 있었음). 제작 중(full)에는 예전처럼 숨김
+	pcall(hideWorkbenchDisplay, ws, st.full or hideTable)
 end
 
 -- 부품 하나 지켜보기: 내가 넣은 값이 아니면 서버(또는 다른 스크립트)가 바꾼 원래 크기 값
@@ -204,7 +208,7 @@ end
 -- true = 원래 크기 (제작 중), false = 다시 줄임
 -- 작업대 앞 고정 진열 (D70, 부지 안 WorkbenchDisplay + 그 위 달고나 DisplayShelf.Look81~86)은 1/2 크기 작업대 앞에 놓여서,
 -- 원래 크기로 만드는 동안에는 작업대와 겹침 → 내 화면에서만 숨김 (가게 안 자리일 때만)
-local function hideWorkbenchDisplay(ws, hide)
+function hideWorkbenchDisplay(ws, hide)
 	local plot = ws.Parent
 	if not plot then
 		return

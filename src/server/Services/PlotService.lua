@@ -429,7 +429,47 @@ end
 local TABLE_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableLeg = true, HandTable = true }
 PlotService.TABLE_PARTS = TABLE_PARTS
 
+-- 바닥에 선 젓가락 통: 나무판 위에서는 테이블 윗면으로 올림 (1235 시험: 판 아래로 묻힘). 올린 만큼 속성 GrowLift에 두고 되돌릴 때 내림
+local function topOf(ws, names)
+	local pv = ws:GetPivot()
+	local y
+	for _, c in ipairs(ws:GetChildren()) do
+		if c:IsA("BasePart") and names[c.Name] then
+			local l = pv:ToObjectSpace(c.CFrame)
+			local h = c.Size / 2
+			local t = l.Y + math.abs(l.RightVector.Y) * h.X + math.abs(l.UpVector.Y) * h.Y + math.abs(l.LookVector.Y) * h.Z
+			y = math.max(y or -math.huge, t)
+		end
+	end
+	return y
+end
+local function liftCup(ws, on)
+	local cup = ws:FindFirstChild("ChopstickCup")
+	if not (cup and cup:IsA("Model")) then
+		return
+	end
+	local lifted = cup:GetAttribute("GrowLift")
+	local up = ws:GetPivot().UpVector
+	if on and not lifted then
+		local top = topOf(ws, { TableTop = true }) or topOf(ws, { HandTable = true })
+		if not top then
+			return
+		end
+		local cf, size = cup:GetBoundingBox()
+		local bottom = ws:GetPivot():PointToObjectSpace(cf.Position).Y - size.Y / 2
+		local dy = top - bottom
+		if dy > 0.01 then
+			cup:PivotTo(cup:GetPivot() + up * dy)
+			cup:SetAttribute("GrowLift", dy)
+		end
+	elseif not on and lifted then
+		cup:PivotTo(cup:GetPivot() - up * lifted)
+		cup:SetAttribute("GrowLift", nil)
+	end
+end
+
 local function setTableHidden(ws, hide)
+	liftCup(ws, hide)
 	for _, c in ipairs(ws:GetChildren()) do
 		if c:IsA("BasePart") and TABLE_PARTS[c.Name] then
 			if hide then
@@ -451,8 +491,9 @@ local function growthPivot(ws, g)
 	local pv = ws:GetPivot()
 	local mn, mx
 	local topY
+	local handTop
 	for _, d in ipairs(ws:GetDescendants()) do
-		if d:IsA("BasePart") and d.Transparency < 1 and not d:FindFirstAncestor("Rug") then
+		if d:IsA("BasePart") and not d:FindFirstAncestor("Rug") then
 			local isTable = d.Parent == ws and TABLE_PARTS[d.Name]
 			local c = pv:ToObjectSpace(d.CFrame)
 			local h = d.Size / 2
@@ -461,10 +502,13 @@ local function growthPivot(ws, g)
 				math.abs(c.RightVector.Y) * h.X + math.abs(c.UpVector.Y) * h.Y + math.abs(c.LookVector.Y) * h.Z,
 				math.abs(c.RightVector.Z) * h.X + math.abs(c.UpVector.Z) * h.Y + math.abs(c.LookVector.Z) * h.Z
 			)
+			-- 테이블 윗면: TableTop(서버에서는 투명할 수 있음) 없으면 보이는 몸통 HandTable 윗면 (1235 시험: 투명 TableTop을 빼서 2.25 떴음)
 			if d.Name == "TableTop" and d.Parent == ws then
-				topY = c.Y + e.Y
+				topY = math.max(topY or -math.huge, c.Y + e.Y)
+			elseif d.Name == "HandTable" and d.Parent == ws then
+				handTop = c.Y + e.Y
 			end
-			if g.floor or not isTable then
+			if d.Transparency < 1 and (g.floor or not isTable) then
 				local lo, hi = c.Position - e, c.Position + e
 				mn = mn and mn:Min(lo) or lo
 				mx = mx and mx:Max(hi) or hi
@@ -475,7 +519,7 @@ local function growthPivot(ws, g)
 		return nil
 	end
 	local cx, cz = (mn.X + mx.X) / 2, (mn.Z + mx.Z) / 2
-	local y = g.floor and mn.Y or (topY or mn.Y)
+	local y = g.floor and mn.Y or (topY or handTop or mn.Y)
 	return g.cf * CFrame.new(-cx, -y, -cz)
 end
 
