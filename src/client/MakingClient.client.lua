@@ -42,9 +42,14 @@ require(Making:WaitForChild("HelperLadles")).start() -- 화로 위 알바생 국
 -- 가게 안 손 작업대는 내 화면에서 1/2로 줄여 보임 (저장·부지 세션 Making/ViewScale, 2026-11-22 사용자 "가게 안 손 제작대 1/2").
 -- 만드는 동안만 내 작업대를 원래 크기로: 되돌리기(setUnturned) 전에 키우고, 다시 돌린 뒤에 줄임. 모듈이 없으면 아무 일 없음
 local ViewScale = Making:FindFirstChild("ViewScale") and require(Making.ViewScale)
+-- 가게 성장 나무판 자리면 만드는 동안 그 단계 가게를 도구 크기에 맞춰 키우고 가리는 부품을 숨김 (1236, Making/StageScene)
+local StageScene = Making:FindFirstChild("StageScene") and require(Making.StageScene)
 local function setFullSize(full)
 	if ViewScale and station and station.model then
 		ViewScale.setFull(station.model, full)
+	end
+	if StageScene and station and station.model then
+		pcall(StageScene.set, station.model, full)
 	end
 end
 require(Making:WaitForChild("Supplies")).start() -- 재료가 없으면 작업대 통이 빈 통으로 (2026-11-21)
