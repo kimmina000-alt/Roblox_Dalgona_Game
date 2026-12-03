@@ -189,8 +189,27 @@ local function showGuest(player, plot, i, o)
 		m.Name = "OrderGuest"
 		m:SetAttribute("OrderGuest", true)
 		m:SetAttribute("CustomerId", o.cust)
+		m:SetAttribute("SeatCF", cf) -- 앉힌 자리 (followSeat가 자리가 바뀌었는지 봄)
+		m:SetAttribute("Seated", seated == true)
 		m.Parent = plot.model
 	end
+end
+
+-- 1231 사용자 사진 50 "주문 손님이 가게 밖 골목에 앉아 있음": 손님은 주문이 생길 때 한 번만 앉혔는데, 그 뒤 손 작업대가
+-- 옮겨지면(노점 자리 ↔ 가게 안, 월세·열림 상태) 기본 스툴은 진열 갱신 때 따라가도 손님은 예전 자리에 남았음 →
+-- 주문 중에는 1초마다 자리를 다시 계산해 바뀌었으면 다시 앉힘
+local function followSeat(player, plot, i, o)
+	Sales = Sales or require(script.Parent:WaitForChild("SalesService"))
+	local cf, seated = Sales.orderSeat(i)
+	if not cf then
+		return
+	end
+	local g = plot.model:FindFirstChild("OrderGuest")
+	local old = g and g:GetAttribute("SeatCF")
+	if g and typeof(old) == "CFrame" and (old.Position - cf.Position).Magnitude < 0.3 and g:GetAttribute("Seated") == (seated == true) then
+		return
+	end
+	showGuest(player, plot, i, o)
 end
 
 local function finish(player, why)
@@ -349,6 +368,7 @@ local function step(player)
 			o.ready = ready
 			setAttrs(plot, o)
 		end
+		followSeat(player, plot, i, o)
 		return
 	end
 	if not plot or (d.level or 1) < O.level or not G.shopOpen(d) then
