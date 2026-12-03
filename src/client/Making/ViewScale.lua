@@ -13,6 +13,8 @@
 --  - 알바생 국자(HelperLadle*)는 HelperLadles가 매 프레임 놓으므로 건드리지 않음
 
 local SCALE = 0.5
+-- 서버 PlotService.TABLE_PARTS와 같은 이름 (작업대 바로 아래 부품)
+local TABLE_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableLeg = true, HandTable = true }
 
 local ViewScale = {}
 ViewScale.SCALE = SCALE
@@ -128,6 +130,14 @@ local function applyAll(ws, st)
 	end
 	st.scaled = on
 	ws:SetAttribute("ViewScale", on and SCALE or 1) -- 내 화면에서만 (HelperLadles가 씀)
+	-- 가게 성장 시험 나무판 위 (1235, 서버 PlotService 속성 HideTable): 줄인 동안만 작업대 테이블을 안 보이게 → 도구만 판 위에.
+	-- 제작 중(원래 크기)에는 테이블이 보여서 제작 화면은 예전과 같음
+	local hideTable = on and ws:GetAttribute("HideTable") == true
+	for _, c in ipairs(ws:GetChildren()) do
+		if c:IsA("BasePart") and TABLE_PARTS[c.Name] then
+			c.LocalTransparencyModifier = hideTable and 1 or 0
+		end
+	end
 end
 
 -- 부품 하나 지켜보기: 내가 넣은 값이 아니면 서버(또는 다른 스크립트)가 바꾼 원래 크기 값
@@ -178,6 +188,7 @@ function ViewScale.track(ws)
 	end
 	table.insert(st.conns, ws:GetAttributeChangedSignal("AtInside"):Connect(re))
 	table.insert(st.conns, ws:GetAttributeChangedSignal("ViewOrigin"):Connect(re))
+	table.insert(st.conns, ws:GetAttributeChangedSignal("HideTable"):Connect(re))
 	table.insert(st.conns, ws.AncestryChanged:Connect(function(_, parent)
 		if not parent then
 			for _, c in ipairs(st.conns) do

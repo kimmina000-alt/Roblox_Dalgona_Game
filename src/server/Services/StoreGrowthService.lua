@@ -12,6 +12,9 @@
 --         칠할 때 텍스처(TextureID)는 빼고 색만, 0번 = 원래 모습. Material(유리 Glass 등)은 건드리지 않음.
 --     가구: Assets.Furniture.<key>를 건물 안쪽(모델 속성 InteriorSize·InteriorCenter)에 놓고 옮김. 커지면 상대 자리를 지키며 새 안쪽에 넣음.
 --   간판: 부품 속성 SignBoard=true에 "<표시 이름>의 가게" (성장 버튼을 누른 사람).
+--   손 작업대 (1235): 주인(성장을 누른 사람, 없으면 먼저 들어온 사람)의 진짜 손 작업대를 이 자리로 옮김 (PlotService.setGrowthPlace).
+--     1단계 = 자리 바닥 가운데에 작업대째(내 화면 1/2, 모양만인 Stage1 모델은 숨김), 2~5단계 = 모델 속성 ToolBoard(기준점에서 나무판
+--     윗면 가운데 CFrame, 3D 세션)에 도구만 (테이블은 숨김). 2단계 주황 파라솔 탁자, 3단계 노점 앞판, 4단계 유리장 옆 앞판, 5단계 창 앞판.
 --   시험: Play 중 서버에서 workspace.StoreGrowth:SetAttribute("SetStage", 3) 하면 그 단계로 놓음.
 
 local Players = game:GetService("Players")
@@ -21,6 +24,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local R = require(Shared:WaitForChild("StoreGrowthRules"))
 local UI = require(Shared:WaitForChild("UiStyle"))
+local PlotService = require(script.Parent:WaitForChild("PlotService"))
 
 local StoreGrowth = {}
 
@@ -406,6 +410,8 @@ function StoreGrowth.start()
 	local items = {} -- 놓은 가구 { id, key, x, z, r, hx, hz, model }
 	local nextId = 1
 	local version = 0
+	local owner -- 손 작업대를 이 자리로 옮긴 사람 (1235)
+	local ownerTry = 0
 
 	local function bump()
 		version += 1
@@ -422,6 +428,78 @@ function StoreGrowth.start()
 				f.model:PivotTo(furnCFrame(f))
 			end
 		end
+	end
+
+	-- 모양만인 1단계 모델: 주인 작업대가 그 자리에 있으면 숨김 (충돌도)
+	local function showLook(m, show)
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then
+				if not show then
+					if d:GetAttribute("LookT") == nil then
+						d:SetAttribute("LookT", d.Transparency)
+						d:SetAttribute("LookC", d.CanCollide)
+					end
+					d.Transparency = 1
+					d.CanCollide = false
+				elseif d:GetAttribute("LookT") ~= nil then
+					d.Transparency = d:GetAttribute("LookT")
+					d.CanCollide = d:GetAttribute("LookC")
+					d:SetAttribute("LookT", nil)
+					d:SetAttribute("LookC", nil)
+				end
+			end
+		end
+	end
+
+	-- 주인 손 작업대를 지금 단계 자리로 (가게 부지를 아직 못 받았으면 잠시 뒤 다시)
+	local function syncTools()
+		ownerTry += 1
+		local try = ownerTry
+		local p, m, n = owner, current, stage
+		if not (p and p.Parent and m) then
+			return
+		end
+		local spot
+		if n <= 1 then
+			spot = { cf = m:GetPivot(), floor = true }
+		else
+			local b = m:GetAttribute("ToolBoard")
+			if typeof(b) == "CFrame" then
+				spot = { cf = m:GetPivot() * b }
+			else
+				warn("[StoreGrowth] Store1230_Stage" .. n .. " 속성 ToolBoard 없음 → 작업대는 바닥에")
+				spot = { cf = m:GetPivot() * CFrame.new(0, 0, -(m:GetAttribute("FootSize") or Vector3.new(0, 0, 20)).Z / 2 - 6), floor = true }
+			end
+		end
+		task.spawn(function()
+			for _ = 1, 60 do
+				if try ~= ownerTry or owner ~= p or not p.Parent then
+					return
+				end
+				if PlotService.setGrowthPlace(p, spot) and PlotService.workstation(p) then
+					if n <= 1 then
+						showLook(m, false)
+					end
+					return
+				end
+				task.wait(1)
+			end
+		end)
+	end
+
+	local function setOwner(p)
+		if owner == p then
+			return
+		end
+		if owner and owner.Parent then
+			PlotService.setGrowthPlace(owner, nil) -- 원래 가게 자리로
+		end
+		owner = p
+		folder:SetAttribute("OwnerUserId", p and p.UserId or nil)
+		if current and stage <= 1 then
+			showLook(current, true)
+		end
+		syncTools()
 	end
 
 	local function place(n, animate)
@@ -457,6 +535,7 @@ function StoreGrowth.start()
 			info = newInfo
 			folder:SetAttribute("FloorY", info.floor)
 			placeFurniture()
+			syncTools()
 			local foot = m:GetAttribute("FootSize") or Vector3.new(20, 10, 20)
 			promptPart.CFrame = site * CFrame.new(-3, 4, -foot.Z / 2 - 2)
 			decorPart.CFrame = site * CFrame.new(3, 4, -foot.Z / 2 - 2)
@@ -483,6 +562,7 @@ function StoreGrowth.start()
 		end
 		busy = true
 		ownerName = player.DisplayName
+		setOwner(player)
 		place(stage + 1, true)
 		task.delay(NEW_DELAY + GROW_TIME, function()
 			busy = false
@@ -646,9 +726,22 @@ function StoreGrowth.start()
 	end
 	Players.PlayerRemoving:Connect(function(p)
 		last[p] = nil
+		if owner == p then
+			owner = nil
+			setOwner(Players:GetPlayers()[1] ~= p and Players:GetPlayers()[1] or Players:GetPlayers()[2])
+		end
+	end)
+	-- 주인이 없으면 먼저 들어온 사람 (혼자 시험할 때 성장을 누르기 전부터 1단계 작업대가 여기)
+	Players.PlayerAdded:Connect(function(p)
+		if not owner then
+			setOwner(p)
+		end
 	end)
 
 	place(1, false)
+	if not owner and Players:GetPlayers()[1] then
+		setOwner(Players:GetPlayers()[1])
+	end
 	print(string.format("[StoreGrowth] 성장 시험 가게 1단계 (%.0f, %.0f, %.0f), 5단계까지", site.X, site.Y, site.Z))
 end
 

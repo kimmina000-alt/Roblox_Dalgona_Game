@@ -420,6 +420,65 @@ local function deferIfMaking(i)
 	return true
 end
 
+-- 가게 성장 시험(StoreGrowthService) 자리 (묶음 1235, 사용자 "1단계 손 제작대 크기 줄이기 / 2단계: 손제작대 위에 있는 도구들
+-- 파라솔 있는 테이블 위로 옮기기. / 3단계,4단계,5단계에도 도구 배치"):
+--   plot.growth = { cf = 자리 CFrame(앞 = -Z), floor = true(바닥에 작업대째) | nil(나무판 윗면에 도구만) }
+--   나무판: 작업대 테이블 부품(TABLE_PARTS)은 숨기고(속성 HideTable → 클라 ViewScale이 줄인 동안만 안 보이게, 서버는 충돌만 끔),
+--   테이블 윗면 = 나무판 윗면, 도구 가운데 = 나무판 가운데. ViewOrigin = 나무판 윗면 가운데라 1/2로 줄여도 판 위에 그대로.
+--   제작 중(원래 크기)에는 테이블이 다시 보여서 제작 화면은 예전과 같음.
+local TABLE_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableLeg = true, HandTable = true }
+PlotService.TABLE_PARTS = TABLE_PARTS
+
+local function setTableHidden(ws, hide)
+	for _, c in ipairs(ws:GetChildren()) do
+		if c:IsA("BasePart") and TABLE_PARTS[c.Name] then
+			if hide then
+				if c:GetAttribute("CollideWas") == nil then
+					c:SetAttribute("CollideWas", c.CanCollide)
+				end
+				c.CanCollide = false
+			elseif c:GetAttribute("CollideWas") ~= nil then
+				c.CanCollide = c:GetAttribute("CollideWas")
+				c:SetAttribute("CollideWas", nil)
+			end
+		end
+	end
+	ws:SetAttribute("HideTable", hide or nil)
+end
+
+-- 성장 자리에 놓을 작업대 기준점 (지금 작업대 모양 기준, 원래 크기)
+local function growthPivot(ws, g)
+	local pv = ws:GetPivot()
+	local mn, mx
+	local topY
+	for _, d in ipairs(ws:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 1 and not d:FindFirstAncestor("Rug") then
+			local isTable = d.Parent == ws and TABLE_PARTS[d.Name]
+			local c = pv:ToObjectSpace(d.CFrame)
+			local h = d.Size / 2
+			local e = Vector3.new(
+				math.abs(c.RightVector.X) * h.X + math.abs(c.UpVector.X) * h.Y + math.abs(c.LookVector.X) * h.Z,
+				math.abs(c.RightVector.Y) * h.X + math.abs(c.UpVector.Y) * h.Y + math.abs(c.LookVector.Y) * h.Z,
+				math.abs(c.RightVector.Z) * h.X + math.abs(c.UpVector.Z) * h.Y + math.abs(c.LookVector.Z) * h.Z
+			)
+			if d.Name == "TableTop" and d.Parent == ws then
+				topY = c.Y + e.Y
+			end
+			if g.floor or not isTable then
+				local lo, hi = c.Position - e, c.Position + e
+				mn = mn and mn:Min(lo) or lo
+				mx = mx and mx:Max(hi) or hi
+			end
+		end
+	end
+	if not mn then
+		return nil
+	end
+	local cx, cz = (mn.X + mx.X) / 2, (mn.Z + mx.Z) / 2
+	local y = g.floor and mn.Y or (topY or mn.Y)
+	return g.cf * CFrame.new(-cx, -y, -cz)
+end
+
 function placeWorkstation(i, first)
 	if not first and deferIfMaking(i) then
 		return
@@ -430,18 +489,30 @@ function placeWorkstation(i, first)
 	if typeof(rel) ~= "CFrame" then
 		return
 	end
-	local state = plot.model:GetAttribute("ShopState")
-	local open = state == "owned" or (state == "rented" and not plot.model:GetAttribute("ShopClosed"))
-	local spotPart = (open and plot.model:FindFirstChild("HandStationInside")) or plot.model:FindFirstChild("HandStationSpot")
-	if not spotPart then
-		return
+	local new
+	local g = plot.growth
+	if g then
+		new = growthPivot(ws, g)
 	end
-	local target = CFrame.new(spotPart.Position - spotPart.CFrame.UpVector * (spotPart.Size.Y / 2)) * spotPart.CFrame.Rotation
-	-- 내 화면 크기 줄이기(클라이언트 Making/ViewScale)가 쓰는 값: 가게 안 자리인지, 작업대 바닥 가운데(원래 크기 기준)
-	ws:SetAttribute("AtInside", open and spotPart.Name == "HandStationInside")
-	ws:SetAttribute("ViewOrigin", target.Position)
+	if new then
+		setTableHidden(ws, not g.floor)
+		ws:SetAttribute("AtInside", false)
+		ws:SetAttribute("ViewOrigin", g.cf.Position)
+	else
+		setTableHidden(ws, false)
+		local state = plot.model:GetAttribute("ShopState")
+		local open = state == "owned" or (state == "rented" and not plot.model:GetAttribute("ShopClosed"))
+		local spotPart = (open and plot.model:FindFirstChild("HandStationInside")) or plot.model:FindFirstChild("HandStationSpot")
+		if not spotPart then
+			return
+		end
+		local target = CFrame.new(spotPart.Position - spotPart.CFrame.UpVector * (spotPart.Size.Y / 2)) * spotPart.CFrame.Rotation
+		-- 내 화면 크기 줄이기(클라이언트 Making/ViewScale)가 쓰는 값: 가게 안 자리인지, 작업대 바닥 가운데(원래 크기 기준)
+		ws:SetAttribute("AtInside", open and spotPart.Name == "HandStationInside")
+		ws:SetAttribute("ViewOrigin", target.Position)
+		new = target * rel
+	end
 	local old = ws:GetPivot()
-	local new = target * rel
 	if (new.Position - old.Position).Magnitude < 1e-3 and new.LookVector:Dot(old.LookVector) > 0.99999 then
 		return
 	end
@@ -645,10 +716,23 @@ function PlotService.release(player)
 		return
 	end
 	byPlayer[player] = nil
+	plots[i].growth = nil
 	setOwner(i, nil)
 	clearWorkstation(i)
 	PlotService.setShopState(i, "stall", false, nil)
 	print(string.format("[Plot] %s released Plot%d", player.Name, i))
+end
+
+-- 가게 성장 시험 자리로 손 작업대를 옮김 (1235, StoreGrowthService). place = { cf, floor } 또는 nil(원래 가게 자리로).
+-- 가게 부지를 아직 안 받았으면 false (StoreGrowth가 다시 부름). 만드는 중이면 끝난 뒤 옮김 (deferIfMaking)
+function PlotService.setGrowthPlace(player, place)
+	local i = byPlayer[player]
+	if not i then
+		return false
+	end
+	plots[i].growth = place
+	placeWorkstation(i)
+	return true
 end
 
 -- 그 플레이어 가게의 손 작업대 (없으면 nil)
