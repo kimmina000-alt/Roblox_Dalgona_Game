@@ -172,7 +172,12 @@ end
 
 -- 조작 끄기·켜기 (MakingClient setControls와 같은 방식: PlayerModule이 있으면 끄고, 폰 조이스틱 숨김, 걷기 속도 0)
 local savedSpeed = nil
+local TouchHide = require(script.Parent:WaitForChild("Making"):WaitForChild("TouchHide"))
+player.CharacterAdded:Connect(function()
+	TouchHide.set("machine", false) -- 리스폰하면 폰 조작은 꼭 되돌림
+end)
 local function controls(on)
+	TouchHide.set("machine", not on) -- 1232 폰: 기계 만들기 화면에서도 조이스틱·점프 숨김
 	local pm = player.PlayerScripts:FindFirstChild("PlayerModule")
 	if pm then
 		local ok, c = pcall(function()
