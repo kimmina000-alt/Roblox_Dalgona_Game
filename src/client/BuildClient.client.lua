@@ -1092,3 +1092,11 @@ stallColorBtn.Activated:Connect(function()
 		openStallColor(sm:GetAttribute("StallKey"))
 	end
 end)
+
+-- 1236: 가게 성장 꾸미기 창의 [가구 옮기기] 버튼이 예전 가게 꾸미기를 엶 (StoreGrowthDecor)
+local enterEv = Instance.new("BindableEvent")
+enterEv.Name = "Enter"
+enterEv.Parent = script
+enterEv.Event:Connect(function()
+	enter()
+end)

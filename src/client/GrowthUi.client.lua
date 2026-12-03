@@ -318,7 +318,9 @@ local function render()
 					setMsg((ok and type(res) == "table" and res.reason) or "지금은 키울 수 없어요", false)
 				end
 			end)
-	elseif shop.state == "stall" then
+	end
+	-- 1236 사용자 "임대·매입은 단계 줄 아래에 따로": 가게 성장 시험 중에도 월세 가게 임대·매입 줄은 그대로 씀
+	if shop.state == "stall" then
 		-- 1218 사용자 "야외 노점 앞 아이콘 삭제하고 '현재:' 추가": 지금 가게 단계라는 걸 알림
 		row(page, nextOrder(), "현재: 야외 노점", string.format("가게 임대: Lv%d + 보증금 %s · 월세 %d분마다 %s", SH.rentLevel, UI.won(SH.deposit), SH.rentEvery // 60, UI.won(SH.rentAmount)),
 			state.level < SH.rentLevel and ("Lv" .. SH.rentLevel .. "부터") or UI.won(SH.deposit),
