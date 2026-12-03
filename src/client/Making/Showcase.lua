@@ -118,6 +118,12 @@ function Showcase.run(ctx, dal, st, extras)
 		local tanV = math.tan(math.rad(camera.FieldOfView) / 2)
 		local tanMin = math.min(tanV, tanV * vp.X / vp.Y)
 		local dist = extent / (2 * tanMin * (portrait and 0.62 or 0.78))
+		-- 1231 사용자 사진 46 ("모양 없이 끝내기" 결과에서 달고나가 왼쪽 위로 반쯤 잘림): 멀리 둘수록 테이블 면 아래로 파고들어
+		-- 반쪽이 가려짐 → 테이블(철판) 윗면 + 반지름보다 위에 머무는 거리까지만
+		local floorY = (S.plateTop or (c.Y - 0.1)) + R + 0.4
+		if ray.Direction.Y < -1e-3 and ray.Origin.Y > floorY then
+			dist = math.min(dist, (ray.Origin.Y - floorY) / -ray.Direction.Y)
+		end
 		local camCF = camera.CFrame
 		local target = ray.Origin + ray.Direction * dist + camCF.UpVector * 0.55
 		local face = CFrame.lookAt(target, camCF.Position, camCF.UpVector) * CFrame.Angles(-math.pi / 2, 0, 0)

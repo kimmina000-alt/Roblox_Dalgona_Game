@@ -135,7 +135,9 @@ function Stamp.run(ctx)
 
 	ui:say(shapeName .. " 틀을 끌어 원판 가운데에 놓아요", "가운데에, 반듯하게")
 	-- 안 찍고 바로 포장할 수도 있음 (2026-11-20 "모양 안 찍고 끝내기 말고 포장하기 버튼으로"): 모양 점수 0점
-	local skip = ui.setSkip and ui:setSkip(true, "포장하기")
+	-- 1231: 포장 재료가 없으면 "모양 없이 끝내기" (포장은 MakingClient가 서버 확인 뒤에만)
+	local noPack = ctx.state and ctx.state.packOk == false
+	local skip = ui.setSkip and ui:setSkip(true, noPack and "모양 없이 끝내기" or "포장하기")
 
 	while true do
 		local dt = ctx.frame()
@@ -153,7 +155,7 @@ function Stamp.run(ctx)
 			rec.packNow = true -- 결과 전에 포장할지 묻지 않고 바로 포장 (MakingClient)
 			rec.dist, rec.angle, rec.hold = 10, 0, 0
 			ctx.live("stamp", 0)
-			ui:say("모양 없이 포장해요", "모양 점수는 0점이에요")
+			ui:say(noPack and "모양 없이 끝내요" or "모양 없이 포장해요", "모양 점수는 0점이에요")
 			local t = 0
 			while t < 0.8 do
 				local dt2 = ctx.frame()

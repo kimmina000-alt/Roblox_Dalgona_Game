@@ -154,7 +154,7 @@ function Melt.run(ctx)
 		rec.tempOk = tOkAll > 0 and tOkCount / tOkAll or 1
 		rec.burn = st.burn
 		ctx.live("melt", Scoring.melt(rec))
-		ui:say("국자 안에서 원을 그리며 저어요", string.format("%s · 녹은 정도 %d%% · 손잡이를 위아래로 끌면 국자 높이", stage, math.floor(p * 100)))
+		ui:say("국자 안에서 원을 그리며 저어요", string.format("녹은 정도 %d%%", math.floor(p * 100))) -- 1231 사용자: "녹은 정도"만 (단계 이름·높이 안내는 뺌)
 		if not started and elapsed > 1.5 then
 			ui:say("국자 안에서 원을 그리며 저어요", "손가락으로 국자 위에 동그라미를 그려요")
 		end
