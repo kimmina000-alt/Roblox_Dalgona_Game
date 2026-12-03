@@ -274,6 +274,9 @@ local function note(page, order, text)
 	return label({ LayoutOrder = order, Text = text, Size = UDim2.new(1, -10, 0, 26), TextSize = 16, TextColor3 = C.cream, ZIndex = 13, Parent = page })
 end
 
+-- 가게 성장 시험 단계 이름 (서버 StoreGrowthService 머리말과 같음)
+local STORE_STAGE_NAMES = { "손 작업대", "작업대 + 파라솔", "작은 나무 노점", "중간 가게", "큰 가게" }
+
 local function render()
 	if not state or not state.growth then
 		return
@@ -296,7 +299,27 @@ local function render()
 
 	---------------------------------------------------------------- 1. 가게·기계 (D50)
 	local page = pages.shop
-	-- 가게 단계 (D21): 노점 → 임대 → 매입, 월세 상태
+	-- 1236 사용자 "'현재: 월세 가게' 줄을 단계별 성장으로": 가게 성장 시험(workspace.StoreGrowth)이 있으면 그 줄 = 가게 단계 1→5
+	-- 다음 단계 버튼 = 예전 세상 안 [성장] 버튼과 같은 동작 (Remotes.StoreGrowthAction "grow", 시험용이라 돈·레벨 조건 없음)
+	local sg = workspace:FindFirstChild("StoreGrowth")
+	local sgFn = Remotes:FindFirstChild("StoreGrowthAction")
+	if sg and sgFn then
+		local n = tonumber(sg:GetAttribute("Stage")) or 1
+		local nextName = STORE_STAGE_NAMES[n + 1]
+		row(page, nextOrder(), string.format("현재: %d단계 %s", n, STORE_STAGE_NAMES[n] or ""), nextName and ("다음: " .. (n + 1) .. "단계 " .. nextName) or "가장 큰 가게예요",
+			nextName and ((n + 1) .. "단계로 키우기") or "최고 단계",
+			nextName ~= nil, function()
+				local ok, res = pcall(function()
+					return sgFn:InvokeServer("grow")
+				end)
+				if ok and type(res) == "table" and res.ok then
+					setMsg(string.format("가게가 %d단계로 커져요!", n + 1), true)
+				else
+					setMsg((ok and type(res) == "table" and res.reason) or "지금은 키울 수 없어요", false)
+				end
+			end)
+	end
+	-- 1236 사용자 "임대·매입은 단계 줄 아래에 따로": 가게 성장 시험 중에도 월세 가게 임대·매입 줄은 그대로 씀
 	if shop.state == "stall" then
 		-- 1218 사용자 "야외 노점 앞 아이콘 삭제하고 '현재:' 추가": 지금 가게 단계라는 걸 알림
 		row(page, nextOrder(), "현재: 야외 노점", string.format("가게 임대: Lv%d + 보증금 %s · 월세 %d분마다 %s", SH.rentLevel, UI.won(SH.deposit), SH.rentEvery // 60, UI.won(SH.rentAmount)),
@@ -507,6 +530,23 @@ local function render()
 	end
 	label({ LayoutOrder = 10, Text = "목표는 날마다(UTC) 바뀌어요", Size = UDim2.new(1, -8, 0, 22), TextSize = 15, TextColor3 = C.cream, ZIndex = 13, Parent = page })
 end
+
+-- 가게 단계가 바뀌면 창을 다시 그림 (1236)
+local function watchStoreGrowth(f)
+	f:GetAttributeChangedSignal("Stage"):Connect(function()
+		if win.Visible then
+			render()
+		end
+	end)
+end
+if workspace:FindFirstChild("StoreGrowth") then
+	watchStoreGrowth(workspace.StoreGrowth)
+end
+workspace.ChildAdded:Connect(function(c)
+	if c.Name == "StoreGrowth" and c:IsA("Folder") then
+		watchStoreGrowth(c)
+	end
+end)
 
 openBtn.Activated:Connect(function()
 	win.Visible = not win.Visible

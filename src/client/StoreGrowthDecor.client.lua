@@ -568,7 +568,39 @@ if close then
 	end)
 end
 
--- [꾸미기] 버튼: 부품(DecorPart)이 스트리밍으로 늦게 들어와도 되게 ProximityPromptService로 받음
+-- 1236 사용자 "예전 꾸미기도 열 수 있게": 왼쪽 탭 아래 [가구 옮기기] = 예전 가게 꾸미기(BuildClient, 놓인 가구를 끌어 옮기기)
+local oldBuildBtn = UI.button({
+	Text = "가구\n옮기기",
+	Color = C.woodLight,
+	TextSize = 16,
+	Size = UDim2.fromOffset(90, 56),
+	Position = UDim2.fromOffset(0, 8 + 2 * 66),
+	ZIndex = Z,
+	Parent = body,
+})
+oldBuildBtn.MouseButton1Click:Connect(function()
+	local bc = script.Parent:FindFirstChild("BuildClient")
+	local ev = bc and bc:FindFirstChild("Enter")
+	if ev then
+		win.Visible = false
+		ev:Fire()
+	else
+		say("가게 꾸미기를 불러오는 중이에요")
+	end
+end)
+
+-- 1236: 오른쪽 메뉴 [꾸미기] 버튼이 이걸로 창을 엶 (BuildClient). 가게 성장 시험이 없으면(folder 없음) 아무것도 안 함
+local openEv = Instance.new("BindableEvent")
+openEv.Name = "Open"
+openEv.Parent = script
+openEv.Event:Connect(function()
+	if folder and not moving then
+		openWindow()
+		showTab("color")
+	end
+end)
+
+-- [꾸미기] 버튼: 부품(DecorPart)이 스트리밍으로 늦게 들어와도 되게 ProximityPromptService로 받음 (1236부터 서버가 세상 안 버튼을 안 띄움)
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(p)
 	if p.Name == "DecorPrompt" and folder and p:IsDescendantOf(folder) and not moving then
 		openWindow()
