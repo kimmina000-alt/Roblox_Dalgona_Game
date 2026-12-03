@@ -381,7 +381,9 @@ function StoreGrowth.start()
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
-	prompt.Parent = promptPart
+	-- 1236 사용자 "화면 가운데 뜨는 성장·꾸미기 버튼을 오른쪽 버튼으로": 세상 안 버튼은 안 띄움 (Parent 없음).
+	-- 성장 = 오른쪽 [성장] 창의 가게 단계 줄 → Remotes.StoreGrowthAction("grow"), 꾸미기 = 오른쪽 [꾸미기] 버튼 → StoreGrowthDecor 창
+	local _ = promptPart
 
 	-- [꾸미기]: 클라이언트 StoreGrowthDecor가 Triggered를 받아 창을 엶 (서버는 아무것도 안 함)
 	local decorPrompt = Instance.new("ProximityPrompt")
@@ -393,7 +395,7 @@ function StoreGrowth.start()
 	decorPrompt.HoldDuration = 0
 	decorPrompt.MaxActivationDistance = 14
 	decorPrompt.RequiresLineOfSight = false
-	decorPrompt.Parent = decorPart
+	local _2 = decorPart -- 1236: 세상 안 [꾸미기] 버튼도 안 띄움
 
 	local furnFolder = Instance.new("Folder")
 	furnFolder.Name = "Furniture"
@@ -557,9 +559,13 @@ function StoreGrowth.start()
 		end
 	end
 
-	prompt.Triggered:Connect(function(player)
-		if busy or stage >= MAX_STAGE then
-			return
+	-- 성장 (예전 세상 안 [성장] 버튼, 1236부터 오른쪽 [성장] 창의 가게 단계 줄): 다음 단계로
+	local function growBy(player)
+		if stage >= MAX_STAGE then
+			return false, "가장 큰 가게예요"
+		end
+		if busy then
+			return false, "가게가 크는 중이에요"
 		end
 		busy = true
 		ownerName = player.DisplayName
@@ -568,6 +574,10 @@ function StoreGrowth.start()
 		task.delay(NEW_DELAY + GROW_TIME, function()
 			busy = false
 		end)
+		return true
+	end
+	prompt.Triggered:Connect(function(player)
+		growBy(player)
 	end)
 
 	folder:GetAttributeChangedSignal("SetStage"):Connect(function()
@@ -594,6 +604,8 @@ function StoreGrowth.start()
 		return {
 			ok = true,
 			stage = stage,
+			maxStage = MAX_STAGE,
+			busy = busy,
 			info = info,
 			colors = colors,
 			furn = list,
@@ -638,6 +650,14 @@ function StoreGrowth.start()
 		last[player] = now
 		if what == "get" then
 			return state()
+		elseif what == "grow" then -- 1236: 오른쪽 [성장] 창에서
+			local ok, why = growBy(player)
+			if not ok then
+				return fail(why)
+			end
+			local s = state()
+			s.stage = math.min(stage, MAX_STAGE) -- place가 바로 바꾸지 않아도 됨 (화면은 folder 속성 Stage를 봄)
+			return s
 		elseif what == "color" then
 			local g, idx = a, tonumber(b)
 			if type(g) ~= "string" or not R.PALETTE[g] or not idx then

@@ -870,7 +870,17 @@ task.spawn(function()
 	local slot = new("Frame", { Name = "BuildSlot", LayoutOrder = 4, Size = UDim2.fromOffset(72, 86), BackgroundTransparency = 1, Parent = menu })
 	local btn = UI.button({ Name = "Build", Text = "🛠", Color = C.woodLight, Radius = 18, TextSize = 30, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(64, 66), Parent = slot })
 	UI.text({ Text = "꾸미기", TextSize = 17, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 64), Size = UDim2.new(1, 0, 0, 20), Parent = slot })
-	btn.Activated:Connect(enter)
+	-- 1236 사용자 "화면 가운데 뜨는 꾸미기 버튼을 오른쪽 꾸미기 버튼으로": 가게 성장 시험(workspace.StoreGrowth)이 있으면
+	-- 그 [꾸미기] 창(색·가구, StoreGrowthDecor)을 엶. 없으면 예전처럼 가게 꾸미기(가구 옮기기)
+	btn.Activated:Connect(function()
+		local sgd = script.Parent:FindFirstChild("StoreGrowthDecor")
+		local ev = sgd and sgd:FindFirstChild("Open")
+		if workspace:FindFirstChild("StoreGrowth") and ev then
+			ev:Fire()
+		else
+			enter()
+		end
+	end)
 end)
 
 ---------------------------------------------------------------- 테이블보 깅엄 색 고르기 (묶음 1203)

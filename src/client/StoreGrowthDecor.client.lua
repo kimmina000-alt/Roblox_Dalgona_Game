@@ -568,7 +568,18 @@ if close then
 	end)
 end
 
--- [꾸미기] 버튼: 부품(DecorPart)이 스트리밍으로 늦게 들어와도 되게 ProximityPromptService로 받음
+-- 1236: 오른쪽 메뉴 [꾸미기] 버튼이 이걸로 창을 엶 (BuildClient). 가게 성장 시험이 없으면(folder 없음) 아무것도 안 함
+local openEv = Instance.new("BindableEvent")
+openEv.Name = "Open"
+openEv.Parent = script
+openEv.Event:Connect(function()
+	if folder and not moving then
+		openWindow()
+		showTab("color")
+	end
+end)
+
+-- [꾸미기] 버튼: 부품(DecorPart)이 스트리밍으로 늦게 들어와도 되게 ProximityPromptService로 받음 (1236부터 서버가 세상 안 버튼을 안 띄움)
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(p)
 	if p.Name == "DecorPrompt" and folder and p:IsDescendantOf(folder) and not moving then
 		openWindow()
