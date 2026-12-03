@@ -117,6 +117,21 @@ end
 
 local hideWorkbenchDisplay -- 아래에서 정의
 
+-- 내 화면에서만 숨기기. Glass 재질은 LocalTransparencyModifier를 무시해서(1235 3차 시험: 유리 받침 Acrylic8x가 계속 보임)
+-- 숨기는 동안만 내 화면에서 SmoothPlastic으로 바꾸고 (속성 GlassWas) 보일 때 되돌림
+local function localHide(d, hide)
+	d.LocalTransparencyModifier = hide and 1 or 0
+	if hide then
+		if d.Material == Enum.Material.Glass then
+			d:SetAttribute("GlassWas", true)
+			d.Material = Enum.Material.SmoothPlastic
+		end
+	elseif d:GetAttribute("GlassWas") then
+		d:SetAttribute("GlassWas", nil)
+		d.Material = Enum.Material.Glass
+	end
+end
+
 local function applyAll(ws, st)
 	local on = shouldScale(ws, st)
 	-- 내가 넣은 값이 아닌 부품 = 서버가 새로 보낸 원래 크기 값 (작업대를 옮기면 속성과 위치가 같이 옴, 순서는 모름)
@@ -144,7 +159,7 @@ local function applyAll(ws, st)
 	local hideTable = on and ws:GetAttribute("HideTable") == true
 	for _, c in ipairs(ws:GetChildren()) do
 		if c:IsA("BasePart") and TABLE_PARTS[c.Name] then
-			c.LocalTransparencyModifier = hideTable and 1 or 0
+			localHide(c, hideTable)
 		end
 	end
 	-- 작업대 앞 진열 벤치도 나무판 위에서는 숨김 (1235 시험: 작업대를 따라와 떠 있었음). 제작 중(full)에는 예전처럼 숨김
@@ -237,9 +252,12 @@ function hideWorkbenchDisplay(ws, hide)
 		end
 	end
 	for _, root in ipairs(list) do
+		if root:IsA("BasePart") then -- Rim8x·Slot8x는 부품 하나
+			localHide(root, hide)
+		end
 		for _, d in ipairs(root:GetDescendants()) do
 			if d:IsA("BasePart") then
-				d.LocalTransparencyModifier = hide and 1 or 0
+				localHide(d, hide)
 			end
 		end
 	end
