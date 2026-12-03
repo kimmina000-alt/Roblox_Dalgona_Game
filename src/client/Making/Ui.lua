@@ -1555,7 +1555,8 @@ end
 
 -- 고르기 창 (2026-11-20 "결과에 따라 포장할지 말지 플레이어가 선택"): 제목 + 설명 + 버튼 두 개.
 -- 돌려준 표의 choice가 1(첫 버튼) 또는 2가 되면 고른 것. 고르면 창이 닫힘
-function Ui:ask(title, sub, first, second)
+-- opts.firstOff = true: 첫 버튼을 회색으로 막음 (1231 "포장 재료 없으면 포장하기 막기"). 막힌 버튼은 눌러도 고르지 않음
+function Ui:ask(title, sub, first, second, opts)
 	if not self.askPop then
 		local pop = new("Frame", {
 			Name = "Ask",
@@ -1605,6 +1606,9 @@ function Ui:ask(title, sub, first, second)
 	self.askTitle.Text = title
 	self.askSub.Text = sub or ""
 	self.askA.Text = first
+	local firstOff = opts and opts.firstOff == true
+	self.askA.BackgroundColor3 = firstOff and GREY or UI.C.yellow
+	self.askA.AutoButtonColor = not firstOff
 	self.askB.Text = second
 	self.askPop.Visible = true
 	local function pick(i)
@@ -1617,6 +1621,10 @@ function Ui:ask(title, sub, first, second)
 	end
 	self.askConns = {
 		self.askA.Activated:Connect(function()
+			if firstOff then
+				Sfx.play("pop", 0.3, 0.7)
+				return
+			end
 			pick(1)
 		end),
 		self.askB.Activated:Connect(function()

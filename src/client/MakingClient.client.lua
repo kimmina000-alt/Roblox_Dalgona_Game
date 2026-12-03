@@ -56,6 +56,44 @@ local SUB_ROUNDS = 2
 local current = nil -- 지금 진행 중인 ctx
 local shape = ShapeCatalog.get(ShapeCatalog.default) -- 고른 도안 (다시 하기는 같은 도안)
 -- 돈 표시: 숫자 뒤 "원", 세 자리마다 쉼표 (D78, 묶음 1214. 값 ×25는 서버·설정이 함)
+-- 포장 재료 (1231 "포장 재료 없는데 포장됨"): HUD 상태(PlayerState)에서 재료 수를 기억해 두고, 모자라면 포장 버튼을 처음부터 막음.
+-- 서버 pack()도 다시 확인하고, 포장 연출은 서버가 ok를 돌려줄 때만 (서버가 판정 못 하는 시험은 아래 canPack로)
+local NO_PACK = "비닐·빵끈이 없어요 · 슈퍼에서 사 와요"
+local packIng = nil -- 마지막으로 받은 재료 수 표 (nil = 아직 모름)
+do
+	local ps = Remotes:FindFirstChild("PlayerState")
+	if ps then
+		ps.OnClientEvent:Connect(function(s)
+			if type(s) == "table" and type(s.ingredients) == "table" then
+				packIng = s.ingredients
+			end
+		end)
+	end
+	task.spawn(function()
+		local gs = Remotes:WaitForChild("GetPlayerState", 10)
+		if gs and packIng == nil then
+			local ok, s = pcall(function()
+				return gs:InvokeServer()
+			end)
+			if ok and type(s) == "table" and type(s.ingredients) == "table" and packIng == nil then
+				packIng = s.ingredients
+			end
+		end
+	end)
+end
+-- 포장 1개 할 재료가 있나 (모르면 true: 서버가 다시 확인함)
+local function canPack()
+	if packIng == nil or type(GrowthConfig.PackCost) ~= "table" then
+		return true
+	end
+	for id, n in pairs(GrowthConfig.PackCost) do
+		if (tonumber(packIng[id]) or 0) < n then
+			return false
+		end
+	end
+	return true
+end
+
 local function won(n)
 	local s = tostring(math.floor((tonumber(n) or 0) + 0.5))
 	local k
@@ -331,6 +369,7 @@ local function runSession()
 	--   (pickShape는 그대로 두어 모양틀을 사면 다음 판에 고르기 화면이 뜸)
 	local hasPresser, hasCutters = ownedTools()
 	ctx.state.tools = { presser = hasPresser, cutters = hasCutters }
+	ctx.state.packOk = canPack() -- 1231: 모양 단계 "포장하기" 버튼 글씨 (Stamp)
 	if not hasCutters then
 		shape = hasPresser and ShapeCatalog.get("Circle") or CutterPicker.breadEntry()
 	elseif pickShape then
@@ -550,11 +589,14 @@ local function runSession()
 		local stampRec = ctx.records.stamp
 		-- 7. 뽑기 (선택, 15번): 모양을 찍었으면 도전할지 고름. 순서 = 뽑기 → 포장. 쪼개지면 포장 못 함
 		local packDirect = false -- 뽑기 대신 "포장하기"를 골랐으면 포장할지 다시 묻지 않음
+		local skipPack = false -- 재료가 없어 "그냥 두기"를 골랐음 (1231)
 		local canPpopgi = not result.misshaped and ctx.state.stampRoot ~= nil and not (stampRec and stampRec.packNow)
 			and (result.ppopgiOk or not result.verified)
 		if canPpopgi then
 			-- 2026-11-22 사용자: "그만하고 넘어가기" 대신 "포장하기" → 고르면 묻지 않고 바로 포장
-			local pask = ui:ask(string.format("%s · 완성도 %d%%", result.grade, result.Q), "뽑기에 도전할까요? 바늘로 점선을 긁어 모양을 떼어 내요 · 성공하면 달고나 하나 덤 (완벽하면 2개)", "뽑기 도전", "포장하기")
+			-- 1231: 포장 재료가 없으면 두 번째 버튼은 "그냥 두기" (포장하지 않음)
+			local packOk = canPack()
+			local pask = ui:ask(string.format("%s · 완성도 %d%%", result.grade, result.Q), "뽑기에 도전할까요? 바늘로 점선을 긁어 모양을 떼어 내요 · 성공하면 달고나 하나 덤 (완벽하면 2개)" .. (packOk and "" or "\n" .. NO_PACK), "뽑기 도전", packOk and "포장하기" or "그냥 두기")
 			while not pask.choice do
 				if not ctx.frame() then
 					pask.close()
@@ -562,6 +604,9 @@ local function runSession()
 				end
 			end
 			packDirect = pask.choice == 2
+			if packDirect and not packOk then
+				skipPack = true
+			end
 			if pask.choice == 1 then
 				local out = Ppopgi.run(ctx, dal, shape.id)
 				if ctx.aborted then
@@ -592,6 +637,8 @@ local function runSession()
 		local ask = { choice = 1 }
 		if result.ppopgi and result.ppopgi.broken then
 			ask = { choice = 2 } -- 쪼개진 달고나는 포장 안 함
+		elseif skipPack or (stampRec and stampRec.packNow and not canPack()) then
+			ask = { choice = 2 } -- 재료가 없어 "그냥 두기"·"모양 없이 끝내기"를 고름 (1231)
 		elseif not (stampRec and stampRec.packNow) and not packDirect then
 			-- 1213 사용자: 포장하면 얼마나 비싸지는지 (서버 EconomyService와 같은 계산: 손 제작 ×수제, 포장 ×PackedPriceMult)
 			local packSub = "포장할까요? 비닐에 넣고 빵끈으로 묶어요"
@@ -602,7 +649,11 @@ local function runSession()
 				local packedP = G.salePrice(base, result.mult or 1, G.GachaBonusDefault, true, true)
 				packSub ..= string.format("\n포장하면 ×%s (+%s)", tostring(G.PackedPriceMult), won(math.max(0, packedP - plainP)))
 			end
-			ask = ui:ask(string.format("%s · 완성도 %d%%", result.grade, result.Q), packSub, "포장하기", "그냥 두기")
+			local packOk = canPack()
+			if not packOk then
+				packSub = NO_PACK -- 1231: 재료가 없으면 포장하기 버튼을 회색으로 막음
+			end
+			ask = ui:ask(string.format("%s · 완성도 %d%%", result.grade, result.Q), packSub, "포장하기", "그냥 두기", { firstOff = not packOk })
 			while not ask.choice do
 				if not ctx.frame() then
 					ask.close()
@@ -613,11 +664,28 @@ local function runSession()
 		local extras = nil
 		if ask.choice == 1 then
 			-- 포장지·빵끈은 포장할 때 씀 (2026-11-20): 서버가 재료를 확인하고 판매가 ×1.1
-			local okPack, packRes = pcall(function()
-				return Remotes.PackDalgona:InvokeServer()
-			end)
-			if okPack and type(packRes) == "table" and not packRes.ok and packRes.reason ~= "no item" then
-				ui:say(tostring(packRes.reason), "상점에서 사 와요 · 이번엔 포장 없이 끝나요")
+			-- 1231: 포장 연출은 서버가 ok를 돌려줄 때만. 모양 단계 "포장하기"·뽑기 대신 "포장하기"도 여기를 지남
+			local packed, why = false, nil
+			if not canPack() then
+				why = NO_PACK
+			else
+				local okPack, packRes = pcall(function()
+					return Remotes.PackDalgona:InvokeServer()
+				end)
+				if okPack and type(packRes) == "table" and packRes.ok then
+					packed = true
+					if (packRes.extras or 0) > (packRes.extrasPacked or 0) then
+						ui:say(string.format("덤 %d개 중 %d개만 포장했어요", packRes.extras, packRes.extrasPacked or 0), NO_PACK)
+						task.wait(1.5)
+					end
+				elseif okPack and type(packRes) == "table" and packRes.reason == "no item" and not result.verified then
+					packed = true -- 서버가 판정 못 한 시험 판: 재료는 위 canPack로 확인함
+				else
+					why = (okPack and type(packRes) == "table" and packRes.reason and packRes.reason ~= "no item") and tostring(packRes.reason) or "포장하지 못했어요"
+				end
+			end
+			if not packed then
+				ui:say(why, "이번엔 포장 없이 끝나요")
 				task.wait(2)
 				ask.choice = 2
 			end

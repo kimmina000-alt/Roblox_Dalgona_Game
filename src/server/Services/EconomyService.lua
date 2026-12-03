@@ -18,7 +18,7 @@ local EconomyService = {}
 local Data = nil -- PlayerDataService
 local remotes = nil
 local lastBuy = {} -- [player] = os.clock()
-local lastMade = {} -- [player] = { item, t } 방금 만든 달고나 (포장 대상)
+local lastMade = {} -- [player] = { item, t, extras } 방금 만든 달고나 (포장 대상). extras = 그 판 뽑기 덤 (1231)
 
 -- 다른 서비스(GrowthService)가 듣는 일: "handMade"(player, shape, result) / "sold"(player, n, coins) /
 -- "packed"(player) / "levelUp"(player, level)
@@ -571,17 +571,40 @@ function EconomyService.pack(player)
 		EconomyService.notify(player, why .. " → 상점에서 사요 (이번엔 포장 없이 끝나요)")
 		return { ok = false, reason = why }
 	end
+	-- 1231 사용자: 뽑기 덤도 같이 포장. 덤도 개수만큼 재료(비닐 1·빵끈 1씩)를 씀. 모자라면 본 달고나 먼저, 남은 덤은 포장 안 된 채로
+	local units = math.huge
+	for id, n in pairs(G.PackCost) do
+		if n > 0 then
+			units = math.min(units, math.floor((data.ingredients[id] or 0) / n))
+		end
+	end
 	local item = last.item
+	local extras = {}
+	for _, x in ipairs(last.extras or {}) do
+		if table.find(data.stock, x) and not x.pk and not x.br then
+			table.insert(extras, x)
+		end
+	end
+	local packList = { item }
+	for i = 1, math.min(#extras, units - 1) do
+		table.insert(packList, extras[i])
+	end
 	Data.update(player, function(d)
 		for id, n in pairs(G.PackCost) do
-			d.ingredients[id] = math.max(0, (d.ingredients[id] or 0) - n)
+			d.ingredients[id] = math.max(0, (d.ingredients[id] or 0) - n * #packList)
 		end
-		item.pk = true
-		item.p = G.salePrice(item.b or item.p, item.b and item.m or 1, item.gb or G.GachaBonusDefault, true, item.hand and item.b ~= nil)
+		for _, it in ipairs(packList) do
+			it.pk = true
+			it.p = G.salePrice(it.b or it.p, it.b and it.m or 1, it.gb or G.GachaBonusDefault, true, it.hand and it.b ~= nil)
+		end
 	end)
 	lastMade[player] = nil
 	fire("packed", player)
-	return { ok = true, price = item.p }
+	local extrasPacked = #packList - 1
+	if extrasPacked < #extras then
+		EconomyService.notify(player, string.format("비닐·빵끈이 모자라 덤 %d개 중 %d개만 포장했어요", #extras, extrasPacked))
+	end
+	return { ok = true, price = item.p, packed = #packList, extras = #extras, extrasPacked = extrasPacked }
 end
 
 function EconomyService.shelfCount(player)
@@ -627,6 +650,8 @@ function EconomyService.onPpopgi(player, shape, res)
 				copy.p = G.salePrice(copy.b or copy.p, copy.b and copy.m or 1, G.GachaBonusDefault, false, copy.hand and copy.b ~= nil)
 				copy.x = true -- 뽑기 덤
 				table.insert(d.stock, copy)
+				last.extras = last.extras or {}
+				table.insert(last.extras, copy) -- 1231: 본 달고나를 포장하면 덤도 같이 (pack)
 				added += 1
 			end
 		end)
