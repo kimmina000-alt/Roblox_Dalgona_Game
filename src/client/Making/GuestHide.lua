@@ -1,5 +1,5 @@
 -- 만드는 동안 손님 NPC를 내 화면에서만 숨김 (묶음 1237, 사용자 "숨겨 줘": 1236 시험에서 붓기 화면 위 가장자리 판 밖에 손님 머리가 보였음).
---   손님 = Workspace.ShopPlots 아래 Model 중 이름 Customer·OrderGuest 또는 속성 CustomerType·OrderGuest (SalesService·OrderService가 만듦).
+--   손님 = Workspace.ShopPlots 아래 이름 Customer·OrderGuest인 Model (SalesService·OrderService가 만듦, 부지·작업대는 뺌).
 --   몸 부품(LocalTransparencyModifier, Glass는 재질도), Decal, 말풍선·이름표(BillboardGui·SurfaceGui), 효과·빛을 끔.
 --   만드는 동안 새로 들어오는 손님·새로 붙는 말풍선도 숨김. 말풍선(BillboardGui)은 서버가 Enabled를 켜고 끄므로 PlayerToHideFrom = 나.
 --   손님 움직임·주문·계산은 서버 그대로 (보이는 것만). MakingClient setFullSize(true/false)에서 부름.
@@ -8,9 +8,21 @@ local GuestHide = {}
 
 local active = nil -- { parts = {[inst] = rec}, conns = {} }
 
+-- 손님 모델만: 이름 Customer(SalesService)·OrderGuest(OrderService). 속성만으로는 보지 않음 —
+-- 1237 시험: 주문 중에는 부지 Model(ShopPlots.Plot<n>)에도 속성 OrderGuest가 붙어 가게·작업대 전체가 숨겨졌음.
+-- 부지·작업대와 그 안 모델(작업대 부품, 알바생 Helper 등)은 절대 손님으로 보지 않음
 local function isGuest(m)
-	return m:IsA("Model")
-		and (m.Name == "Customer" or m.Name == "OrderGuest" or m:GetAttribute("CustomerType") ~= nil or m:GetAttribute("OrderGuest") ~= nil)
+	if not m:IsA("Model") then
+		return false
+	end
+	if m.Name:match("^Plot%d+$") or m.Name == "Workstation" or m:FindFirstAncestor("Workstation") or m:FindFirstChild("Workstation") then
+		return false
+	end
+	if m.Name == "Customer" or m.Name == "OrderGuest" then
+		return true
+	end
+	-- 이름이 다른 손님(속성 CustomerType)은 손님 폴더(Customers) 안에 있을 때만
+	return m:GetAttribute("CustomerType") ~= nil and m.Parent ~= nil and m.Parent.Name == "Customers"
 end
 
 local Players = game:GetService("Players")
