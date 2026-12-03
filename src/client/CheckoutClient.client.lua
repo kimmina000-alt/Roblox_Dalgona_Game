@@ -28,7 +28,7 @@ local CK = G.Checkout or {}
 local FAST = (CK.fastTip and CK.fastTip.within) or 5
 local TIP = (CK.fastTip and CK.fastTip.mult) or 0.05
 
-local gui = new("Folder", { Name = "CheckoutGuis", Parent = playerGui })
+local guiFolder = UI.liveFolder(playerGui, "CheckoutGuis") -- 1233: 리셋 때 지워지면 다시 만듦
 
 local function myPlot()
 	local plots = workspace:FindFirstChild("ShopPlots")
@@ -73,7 +73,7 @@ local function buildBar(m)
 		LightInfluence = 0,
 		MaxDistance = 70,
 		ResetOnSpawn = false,
-		Parent = gui,
+		Parent = guiFolder(),
 	})
 	-- 1216 사용자: 계산 시간 제한 없앰 → 인내 막대는 안 보임 (빨리 계산 팁 글씨만 씀). 다시 쓰려면 SHOW_PATIENCE = true
 	local back = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(64, 11), BackgroundColor3 = C.woodDark, Visible = SHOW_PATIENCE, Parent = bb }, { UI.corner("round"), UI.stroke(C.cream, 1.5) })
@@ -111,7 +111,7 @@ local function effect(m, coins, tip)
 	if not head then
 		return
 	end
-	local bb = new("BillboardGui", { Adornee = head, Size = UDim2.fromOffset(120, 70), StudsOffsetWorldSpace = Vector3.new(0, 1.5, 0), AlwaysOnTop = true, LightInfluence = 0, ResetOnSpawn = false, Parent = gui })
+	local bb = new("BillboardGui", { Adornee = head, Size = UDim2.fromOffset(120, 70), StudsOffsetWorldSpace = Vector3.new(0, 1.5, 0), AlwaysOnTop = true, LightInfluence = 0, ResetOnSpawn = false, Parent = guiFolder() })
 	local bag = UI.text({ Text = "🛍", TextSize = 34, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(44, 44), Parent = bb })
 	local scale = new("UIScale", { Scale = 0.2, Parent = bag })
 	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -225,7 +225,7 @@ local function dessertBubble(m, id)
 	if not head then
 		return nil
 	end
-	local bb = new("BillboardGui", { Name = "DessertBubble", Adornee = head, Size = UDim2.fromOffset(150, 64), StudsOffsetWorldSpace = Vector3.new(0, 3, 0), LightInfluence = 0, MaxDistance = 70, ResetOnSpawn = false, Parent = gui })
+	local bb = new("BillboardGui", { Name = "DessertBubble", Adornee = head, Size = UDim2.fromOffset(150, 64), StudsOffsetWorldSpace = Vector3.new(0, 3, 0), LightInfluence = 0, MaxDistance = 70, ResetOnSpawn = false, Parent = guiFolder() })
 	bb:SetAttribute("Dessert", id)
 	local card = new("Frame", { Size = UDim2.new(1, 0, 1, -10), BackgroundColor3 = C.cream, Parent = bb }, { UI.corner(14), UI.stroke(C.woodDark, 3) })
 	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(14, 14), Rotation = 45, BackgroundColor3 = C.cream, ZIndex = 0, Parent = bb }, { UI.stroke(C.woodDark, 3) })

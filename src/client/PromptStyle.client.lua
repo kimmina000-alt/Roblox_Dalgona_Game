@@ -15,7 +15,7 @@ local C = UI.C
 local new = UI.new
 
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-local folder = new("Folder", { Name = "PromptGuis", Parent = playerGui })
+local folder = UI.liveFolder(playerGui, "PromptGuis") -- 1233: 리셋 때 지워지면 다시 만듦
 
 local H = 54 -- 판 높이 (기본 72보다 작게, 폰에서 누르기엔 충분)
 local KEY = 42 -- 키 동그라미
@@ -81,7 +81,7 @@ local function buildSimple(prompt)
 		Active = true,
 		Size = UDim2.fromOffset(W + 8, H + 8),
 		SizeOffset = Vector2.new(prompt.UIOffset.X / W, prompt.UIOffset.Y / (H + 8)),
-		Parent = folder,
+		Parent = folder(),
 	})
 	local plate = new("TextButton", {
 		Name = "Plate",
@@ -139,7 +139,7 @@ local function build(prompt, inputType)
 		Size = UDim2.fromOffset(W + 16, H + 16),
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		SizeOffset = Vector2.new(prompt.UIOffset.X / W, prompt.UIOffset.Y / (H + 8)),
-		Parent = folder,
+		Parent = folder(),
 	})
 	local plate = new("TextButton", {
 		Name = "Plate",
