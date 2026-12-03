@@ -44,12 +44,17 @@ require(Making:WaitForChild("HelperLadles")).start() -- 화로 위 알바생 국
 local ViewScale = Making:FindFirstChild("ViewScale") and require(Making.ViewScale)
 -- 가게 성장 나무판 자리면 만드는 동안 그 단계 가게를 도구 크기에 맞춰 키우고 가리는 부품을 숨김 (1236, Making/StageScene)
 local StageScene = Making:FindFirstChild("StageScene") and require(Making.StageScene)
+local GuestHide = Making:FindFirstChild("GuestHide") and require(Making.GuestHide)
 local function setFullSize(full)
 	if ViewScale and station and station.model then
 		ViewScale.setFull(station.model, full)
 	end
 	if StageScene and station and station.model then
 		pcall(StageScene.set, station.model, full)
+	end
+	-- 만드는 동안 손님 NPC를 내 화면에서만 숨김 (1237, Making/GuestHide)
+	if GuestHide then
+		pcall(GuestHide.set, full)
 	end
 end
 require(Making:WaitForChild("Supplies")).start() -- 재료가 없으면 작업대 통이 빈 통으로 (2026-11-21)
