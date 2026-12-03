@@ -181,7 +181,7 @@ function Latte.play(opts)
 		local R, h = 28, 44
 		local paper = card.BackgroundColor3
 		card.BackgroundTransparency = 1
-		UI.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 2 * R), BackgroundColor3 = teal, BorderSizePixel = 0, ZIndex = 0, Parent = card }, { UI.corner(R) })
+		UI.new("Frame", { Name = "Head", Size = UDim2.new(1, 0, 0, 2 * R), BackgroundColor3 = teal, BorderSizePixel = 0, ZIndex = 1, --[[ 1234 시험: ZIndex 0이면 Global 화면에서 어둠막(dim, 1) 아래로 깔려 어두운 초록 ]] Parent = card }, { UI.corner(R) })
 		UI.new("Frame", { Name = "Body", Position = UDim2.fromOffset(0, h), Size = UDim2.new(1, 0, 1, -h), BackgroundColor3 = paper, BorderSizePixel = 0, ZIndex = 1, Parent = card }, { UI.corner(R) })
 		UI.new("Frame", { Name = "BodyTop", Position = UDim2.fromOffset(0, h), Size = UDim2.new(1, 0, 0, R), BackgroundColor3 = paper, BorderSizePixel = 0, ZIndex = 1, Parent = card })
 	end
