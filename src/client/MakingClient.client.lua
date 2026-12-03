@@ -56,38 +56,20 @@ local SUB_ROUNDS = 2
 local current = nil -- 지금 진행 중인 ctx
 local shape = ShapeCatalog.get(ShapeCatalog.default) -- 고른 도안 (다시 하기는 같은 도안)
 -- 돈 표시: 숫자 뒤 "원", 세 자리마다 쉼표 (D78, 묶음 1214. 값 ×25는 서버·설정이 함)
--- 포장 재료 (1231 "포장 재료 없는데 포장됨"): HUD 상태(PlayerState)에서 재료 수를 기억해 두고, 모자라면 포장 버튼을 처음부터 막음.
--- 서버 pack()도 다시 확인하고, 포장 연출은 서버가 ok를 돌려줄 때만 (서버가 판정 못 하는 시험은 아래 canPack로)
+-- 포장 재료 (1231 "포장 재료 없는데 포장됨"): 모자라면 포장 버튼을 처음부터 막음. 서버 pack()도 다시 확인하고,
+-- 포장 연출은 서버가 ok를 돌려줄 때만 (서버가 판정 못 하는 시험은 아래 canPack로).
+-- 1231 사용자 시험 "비닐·빵끈 50개 사도 포장 못 함": 예전엔 PlayerState 신호를 스크립트 시작 때 FindFirstChild로 찾아
+-- 리모트가 아직 없으면 연결을 못 했고, GetPlayerState도 시작 때 한 번만 읽어서 산 뒤에도 옛 값(0)으로 막혔음.
+-- → 서버가 재료가 바뀔 때마다 넣는 플레이어 속성 Ing_<재료 id>(EconomyService.push)를 그때그때 읽음
 local NO_PACK = "비닐·빵끈이 없어요 · 슈퍼에서 사 와요"
-local packIng = nil -- 마지막으로 받은 재료 수 표 (nil = 아직 모름)
-do
-	local ps = Remotes:FindFirstChild("PlayerState")
-	if ps then
-		ps.OnClientEvent:Connect(function(s)
-			if type(s) == "table" and type(s.ingredients) == "table" then
-				packIng = s.ingredients
-			end
-		end)
-	end
-	task.spawn(function()
-		local gs = Remotes:WaitForChild("GetPlayerState", 10)
-		if gs and packIng == nil then
-			local ok, s = pcall(function()
-				return gs:InvokeServer()
-			end)
-			if ok and type(s) == "table" and type(s.ingredients) == "table" and packIng == nil then
-				packIng = s.ingredients
-			end
-		end
-	end)
-end
--- 포장 1개 할 재료가 있나 (모르면 true: 서버가 다시 확인함)
+-- 포장 1개 할 재료가 있나 (속성이 아직 없으면 true: 서버가 다시 확인함)
 local function canPack()
-	if packIng == nil or type(GrowthConfig.PackCost) ~= "table" then
+	if type(GrowthConfig.PackCost) ~= "table" then
 		return true
 	end
 	for id, n in pairs(GrowthConfig.PackCost) do
-		if (tonumber(packIng[id]) or 0) < n then
+		local have = player:GetAttribute("Ing_" .. id)
+		if type(have) == "number" and have < n then
 			return false
 		end
 	end
@@ -682,6 +664,7 @@ local function runSession()
 					packed = true -- 서버가 판정 못 한 시험 판: 재료는 위 canPack로 확인함
 				else
 					why = (okPack and type(packRes) == "table" and packRes.reason and packRes.reason ~= "no item") and tostring(packRes.reason) or "포장하지 못했어요"
+					warn("[Making] pack failed:", okPack and type(packRes) == "table" and packRes.reason or packRes, "verified=", tostring(result.verified))
 				end
 			end
 			if not packed then

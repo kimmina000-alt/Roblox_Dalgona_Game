@@ -1120,6 +1120,21 @@ function Ui:show(on)
 end
 
 function Ui:setStep(i)
+	-- 1231 사용자 사진 46·49: 결과 위 "Normal · 완성도 61%" 칸은 '달고나 완성!' 창 녹색 머리칸과 같은 모양
+	-- (윤기 그라데이션 없이 평평한 청록, 둥근 네모, 불투명·테두리 없음). 만드는 중 안내판은 그대로 알약
+	if self.pill then
+		local done = i > #self.steps
+		local g = self.pill:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Enabled = not done
+		end
+		local cr = self.pill:FindFirstChildOfClass("UICorner")
+		if cr then
+			cr.CornerRadius = UDim.new(0, done and 14 or (self.hintSize + 20) / 2)
+		end
+		self.pill.BackgroundColor3 = TEAL
+		self.pill.BackgroundTransparency = 0
+	end
 	for j, chip in ipairs(self.chips) do
 		local step = self.steps[j]
 		if j < i then

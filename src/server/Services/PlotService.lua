@@ -398,7 +398,32 @@ local template = nil
 
 -- 작업대를 지금 가게 상태에 맞는 자리 표시로 옮김 (노점·월세 밀림 = 밖 HandStationSpot, 열림 = 안 HandStationInside).
 -- 높이 속성(Y_ATTRS)·알바생 국자 자리(Center)·알바생 미니미(Helper<n>)도 같이 옮김
-local function placeWorkstation(i, first)
+local placeWorkstation
+-- 1231 사용자 사진 47·48 ("뽑기 질문에서 엉뚱한 카메라, 회색 바닥·손님"): 주인이 만드는 중에 가게 상태가 바뀌면(월세·성장)
+-- 작업대가 노점↔가게 안으로 옮겨져, 제작 화면 카메라·달고나는 옛 자리에 남아 빈 바닥을 봄.
+-- → 주인이 만드는 중(속성 Making)이면 옮기기를 미뤘다가 만들기가 끝나면 옮김
+local function deferIfMaking(i)
+	local plot = plots[i]
+	local owner = plot and plot.owner
+	if not (owner and owner.Parent and owner:GetAttribute("Making") == true) then
+		return false
+	end
+	if not plot.placeWait then
+		plot.placeWait = owner:GetAttributeChangedSignal("Making"):Connect(function()
+			if owner:GetAttribute("Making") ~= true then
+				plot.placeWait:Disconnect()
+				plot.placeWait = nil
+				placeWorkstation(i)
+			end
+		end)
+	end
+	return true
+end
+
+function placeWorkstation(i, first)
+	if not first and deferIfMaking(i) then
+		return
+	end
 	local plot = plots[i]
 	local ws = plot and plot.model:FindFirstChild("Workstation")
 	local rel = ws and ws:GetAttribute("SpotRel")

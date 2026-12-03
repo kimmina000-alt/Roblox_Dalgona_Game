@@ -551,6 +551,9 @@ function EconomyService.pack(player)
 	local data = Data.get(player)
 	local last = lastMade[player]
 	if not data or not last or os.clock() - last.t > G.PackWindowSeconds or not table.find(data.stock, last.item) then
+		-- 1231 시험용: 왜 못 찾았는지 출력창에 (last 없음 / 시간 지남 / 보관함에서 빠짐)
+		warn(string.format("[Economy] pack no item %s last=%s age=%s inStock=%s", player.Name, tostring(last ~= nil),
+			last and string.format("%.0f", os.clock() - last.t) or "-", tostring(data ~= nil and last ~= nil and table.find(data.stock, last.item) ~= nil)))
 		return { ok = false, reason = "no item" }
 	end
 	if last.item.pk then
