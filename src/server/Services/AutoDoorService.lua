@@ -26,7 +26,7 @@ local CLOSE_DELAY = 1.0
 local doors = {}
 
 -- 닫힌 채 고정할 미닫이 (1230 3차 사용자 "오른쪽문 안 열리게 고정": 골목 슈퍼 Mk_Look의 오른쪽 자동문 문.001).
--- 속성 DoorLocked = true여도 고정. 왼쪽 나무 문(문)만 여닫이로 열림
+-- 속성 DoorLocked = true여도 고정. 왼쪽 나무 문(문)만 열림 (1231부터 미닫이, 아래 SLIDE_INSTEAD)
 -- 이름 = 부모 이름. Studio에서 가져온 문 이름이 한글 글자가 아니라 역슬래시 + "ubb38.001" 글자 그대로라 둘 다 (1230 시험에서 확인)
 local LITERAL = string.char(92) .. "ubb38.001" -- 역슬래시 + ubb38.001
 local LOCKED = { [utf8.char(0xBB38) .. ".001"] = "Mk_Look", [LITERAL] = "Mk_Look" }
@@ -39,8 +39,37 @@ local function locked(m)
 	return parentName ~= nil and m.Parent ~= nil and m.Parent.Name == parentName
 end
 
-local function add(m)
-	if m:GetAttribute("DoorKind") then
+-- 여닫이 대신 미닫이로 열 문 (1231 사용자 사진 44 "슈퍼 문 미닫이로 변경"): 골목 슈퍼 왼쪽 나무 문(문)이 오른쪽 고정 문 쪽으로
+-- 옆으로 밀림. 3D 표시(DoorKind "auto", OpenDir)는 그대로 두고 여기서 미닫이로 바꿔 씀. 문종 소리(DoorOpen)도 그대로
+local LITERAL_LEFT = string.char(92) .. "ubb38"
+local SLIDE_INSTEAD = { [utf8.char(0xBB38)] = "Mk_Look", [LITERAL_LEFT] = "Mk_Look" }
+
+local function slideInstead(m)
+	local parentName = SLIDE_INSTEAD[m.Name]
+	return parentName ~= nil and m.Parent ~= nil and m.Parent.Name == parentName
+end
+
+-- 미는 거리·방향: 같은 부모 안 고정 문(문.001) 쪽으로 문 폭만큼, 고정 문과 부딪히지 않게 가게 안쪽(OpenDir, 기본 -Z)으로 문 두께만큼 비켜서
+local INWARD = { ["+X"] = Vector3.xAxis, ["-X"] = -Vector3.xAxis, ["+Z"] = Vector3.zAxis, ["-Z"] = -Vector3.zAxis }
+local function slideFor(m)
+	if not m:IsA("Model") then
+		return nil
+	end
+	local cf, size = m:GetBoundingBox()
+	local dir = 1
+	for _, sib in ipairs(m.Parent:GetChildren()) do
+		if sib ~= m and sib:IsA("Model") and locked(sib) then
+			local scf = sib:GetBoundingBox()
+			dir = (scf.Position - cf.Position):Dot(cf.RightVector) >= 0 and 1 or -1
+			break
+		end
+	end
+	local inward = cf:VectorToWorldSpace(INWARD[tostring(m:GetAttribute("OpenDir") or "-Z")] or -Vector3.zAxis)
+	return cf.RightVector * dir * size.X * 0.95 + inward * (size.Z + 0.1)
+end
+
+local function add(m, slideOverride)
+	if m:GetAttribute("DoorKind") and not slideOverride then
 		return -- 여닫이 문은 아래 addSwing
 	end
 	if locked(m) then
@@ -59,7 +88,7 @@ local function add(m)
 	if n == 0 then
 		return
 	end
-	local slide = m:GetAttribute("DoorSlide")
+	local slide = slideOverride or m:GetAttribute("DoorSlide")
 	if typeof(slide) ~= "Vector3" then
 		return
 	end
@@ -321,7 +350,11 @@ local function startSwings()
 		if d:GetAttribute("DoorKind") then
 			task.defer(function()
 				if d.Parent then
-					addSwing(d)
+					if slideInstead(d) then
+						add(d, slideFor(d))
+					else
+						addSwing(d)
+					end
 				end
 			end)
 		end
@@ -362,7 +395,11 @@ function AutoDoor.init()
 	end
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:GetAttribute("DoorKind") then
-			addSwing(d)
+			if slideInstead(d) then
+				add(d, slideFor(d))
+			else
+				addSwing(d)
+			end
 		end
 	end
 	startSwings()
