@@ -156,7 +156,8 @@ local function applyAll(ws, st)
 	ws:SetAttribute("ViewScale", on and scaleOf(ws) or 1) -- 내 화면에서만 (HelperLadles가 씀)
 	-- 가게 성장 시험 나무판 위 (1235, 서버 PlotService 속성 HideTable): 줄인 동안만 작업대 테이블을 안 보이게 → 도구만 판 위에.
 	-- 제작 중(원래 크기)에는 테이블이 보여서 제작 화면은 예전과 같음
-	local hideTable = on and ws:GetAttribute("HideTable") == true
+	-- 1236: 만드는 동안(full)도 숨김 — 배경은 키운 그 단계 가게의 판 (Making/StageScene)
+	local hideTable = (on or st.full) and ws:GetAttribute("HideTable") == true
 	for _, c in ipairs(ws:GetChildren()) do
 		if c:IsA("BasePart") and TABLE_PARTS[c.Name] then
 			localHide(c, hideTable)

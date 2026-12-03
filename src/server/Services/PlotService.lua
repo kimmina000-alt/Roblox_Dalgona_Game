@@ -429,54 +429,73 @@ end
 local TABLE_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableLeg = true, HandTable = true }
 PlotService.TABLE_PARTS = TABLE_PARTS
 
--- 바닥에 선 젓가락 통: 나무판 위에서는 테이블 윗면으로 올림 (1235 시험: 판 아래로 묻힘). 올린 만큼 속성 GrowLift에 두고 되돌릴 때 내림
-local function topOf(ws, names)
-	local pv = ws:GetPivot()
-	local y
-	for _, c in ipairs(ws:GetChildren()) do
-		if c:IsA("BasePart") and names[c.Name] then
-			local l = pv:ToObjectSpace(c.CFrame)
-			local h = c.Size / 2
-			local t = l.Y + math.abs(l.RightVector.Y) * h.X + math.abs(l.UpVector.Y) * h.Y + math.abs(l.LookVector.Y) * h.Z
-			y = math.max(y or -math.huge, t)
-		end
-	end
-	return y
+-- 작업대 기준 상자 (부품 하나, 작업대 기준점 공간)
+local function boxIn(pv, d)
+	local l = pv:ToObjectSpace(d.CFrame)
+	local h = d.Size / 2
+	local e = Vector3.new(
+		math.abs(l.RightVector.X) * h.X + math.abs(l.UpVector.X) * h.Y + math.abs(l.LookVector.X) * h.Z,
+		math.abs(l.RightVector.Y) * h.X + math.abs(l.UpVector.Y) * h.Y + math.abs(l.LookVector.Y) * h.Z,
+		math.abs(l.RightVector.Z) * h.X + math.abs(l.UpVector.Z) * h.Y + math.abs(l.LookVector.Z) * h.Z
+	)
+	return l.Position - e, l.Position + e
 end
-local function liftCup(ws, on)
+
+-- 젓가락 통: 나무판 위에서는 판의 만드는 사람 쪽(+Z) 모서리에 걸어 둔 모양 (1236 사용자 "2단계 나무젓가락 테이블 위로 올린 거
+-- 테이블에 걸어 놓은 것처럼"). 원래 자리(작업대 기준)는 속성 CupHome에 두고 되돌릴 때 씀. scale = 내 화면 비율(판 기준 크기 계산용)
+local function placeCup(ws, g, scale)
 	local cup = ws:FindFirstChild("ChopstickCup")
 	if not (cup and cup:IsA("Model")) then
 		return
 	end
-	local lifted = cup:GetAttribute("GrowLift")
-	local up = ws:GetPivot().UpVector
-	if on and not lifted then
-		local top = topOf(ws, { TableTop = true }) or topOf(ws, { HandTable = true })
-		if not top then
-			return
+	local pv = ws:GetPivot()
+	local home = cup:GetAttribute("CupHome")
+	if not g then
+		if typeof(home) == "CFrame" then
+			cup:PivotTo(pv * home)
+			cup:SetAttribute("CupHome", nil)
 		end
-		-- 가장 낮은 점 (작업대 기준 높이). GetBoundingBox 상자는 돌아가 있어 size.Y가 높이가 아님 (1235 2차 시험: 0.5 묻힘)
-		local pv = ws:GetPivot()
-		local bottom
-		for _, d in ipairs(cup:GetDescendants()) do
-			if d:IsA("BasePart") then
-				local l = pv:ToObjectSpace(d.CFrame)
-				local h = d.Size / 2
-				local b = l.Y - (math.abs(l.RightVector.Y) * h.X + math.abs(l.UpVector.Y) * h.Y + math.abs(l.LookVector.Y) * h.Z)
-				bottom = math.min(bottom or math.huge, b)
-			end
+		return
+	end
+	if typeof(home) ~= "CFrame" then
+		home = pv:ToObjectSpace(cup:GetPivot())
+		cup:SetAttribute("CupHome", home)
+	end
+	cup:PivotTo(pv * home)
+	local top, zmin
+	for _, d in ipairs(cup:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "CupStick" then
+			local lo, hi = boxIn(pv, d)
+			top = math.max(top or -math.huge, hi.Y)
+			zmin = math.min(zmin or math.huge, lo.Z)
 		end
-		if not bottom then
-			return
+	end
+	if not top then
+		return
+	end
+	local b = pv:ToObjectSpace(g.cf).Position -- 나무판 윗면 가운데 (작업대 기준)
+	local depth = (typeof(g.size) == "Vector3" and g.size.Z > 0) and g.size.Z or 5
+	local edge = b.Z + depth / 2 / scale
+	local dz = edge + 0.06 / scale - zmin -- 통 안쪽 면이 판 모서리 바로 밖
+	local dy = b.Y + 0.12 / scale - top -- 테두리가 판 윗면보다 조금 위 (걸린 모양)
+	cup:PivotTo(pv * CFrame.new(0, dy, dz) * home)
+end
+
+-- 화로: 나무판에는 구멍이 없어 연탄 윗부분이 판 아래에 묻힘 → 올려서 연탄 윗부분이 판 위로 보이게 (1236 사용자 "연탄 화로 조금 더
+-- 위로 올려서 연탄 윗부분까지 테이블 위로 보이도록"). WorkstationBuilder.lowerBrazier(국자·알바 국자·GrillTopY·연탄 BottomY 같이,
+-- 클라 CameraRig 녹이기 화면도 BrazierDrop을 따름). 원래 내린 양은 속성 GrowDropHome
+local BRAZIER_RAISE = 0.9 -- 원래 크기 기준: 새 연탄 윗면이 테이블 윗면보다 약 0.4 위 (원래는 0.48 아래)
+local function raiseBrazier(ws, on)
+	local home = ws:GetAttribute("GrowDropHome")
+	if on then
+		if type(home) ~= "number" then
+			home = ws:GetAttribute("BrazierDrop") or 0
+			ws:SetAttribute("GrowDropHome", home)
 		end
-		local dy = top - bottom
-		if dy > 0.01 then
-			cup:PivotTo(cup:GetPivot() + up * dy)
-			cup:SetAttribute("GrowLift", dy)
-		end
-	elseif not on and lifted then
-		cup:PivotTo(cup:GetPivot() - up * lifted)
-		cup:SetAttribute("GrowLift", nil)
+		WorkstationBuilder.lowerBrazier(ws, home - BRAZIER_RAISE)
+	elseif type(home) == "number" then
+		WorkstationBuilder.lowerBrazier(ws, home)
+		ws:SetAttribute("GrowDropHome", nil)
 	end
 end
 
@@ -493,7 +512,6 @@ local function setCollide(c, hide)
 end
 
 local function setTableHidden(ws, hide)
-	liftCup(ws, hide)
 	for _, c in ipairs(ws:GetChildren()) do
 		if c:IsA("BasePart") and TABLE_PARTS[c.Name] then
 			setCollide(c, hide)
@@ -535,7 +553,8 @@ local function growthPivot(ws, g)
 	local topY
 	local handTop
 	for _, d in ipairs(ws:GetDescendants()) do
-		if d:IsA("BasePart") and d.Name ~= "GrowStand" and not d:FindFirstAncestor("Rug") then
+		-- 젓가락 통은 나무판에서는 판 모서리에 걸어서(placeCup) 도구 크기·가운데 계산에서 뺌
+		if d:IsA("BasePart") and d.Name ~= "GrowStand" and not d:FindFirstAncestor("Rug") and (g.floor or not d:FindFirstAncestor("ChopstickCup")) then
 			local isTable = d.Parent == ws and TABLE_PARTS[d.Name]
 			local c = pv:ToObjectSpace(d.CFrame)
 			local h = d.Size / 2
@@ -619,6 +638,13 @@ local function setStand(ws, g, scale)
 	stand.Parent = ws
 end
 
+-- 나무판 자리 맞춤 (젓가락 통·화로·2단계 받침). g = 나무판 자리(바닥·원래 자리면 nil → 되돌림)
+local function fitBoard(ws, g, scale)
+	placeCup(ws, g, scale or 0.5)
+	raiseBrazier(ws, g ~= nil)
+	setStand(ws, g, scale or 0.5)
+end
+
 function placeWorkstation(i, first)
 	if not first and deferIfMaking(i) then
 		return
@@ -635,7 +661,9 @@ function placeWorkstation(i, first)
 		new, toolSize = growthPivot(ws, g)
 	end
 	local scale = nil
+	local boardG = nil -- 나무판 자리 (2~5단계)
 	if new then
+		boardG = not g.floor and g or nil
 		setTableHidden(ws, not g.floor)
 		-- 도구 전체가 나무판 폭·깊이에 들어가게 0.5보다 조금 줄임 (1235 2차 시험: 양쪽 0.2씩 넘침). 제작 중에는 원래 크기
 		if not g.floor and typeof(g.size) == "Vector3" and toolSize then
@@ -666,13 +694,12 @@ function placeWorkstation(i, first)
 	end
 	local old = ws:GetPivot()
 	if (new.Position - old.Position).Magnitude < 1e-3 and new.LookVector:Dot(old.LookVector) > 0.99999 then
-		setStand(ws, g and not g.floor and g or nil, scale or 0.5)
+		fitBoard(ws, boardG, scale)
 		return
 	end
 	local delta = new * old:Inverse()
 	local dy = new.Y - old.Y
 	ws:PivotTo(new)
-	setStand(ws, g and not g.floor and g or nil, scale or 0.5)
 	for _, d in ipairs(ws:GetDescendants()) do
 		for _, name in ipairs(Y_ATTRS) do
 			local v = d:GetAttribute(name)
@@ -690,6 +717,7 @@ function placeWorkstation(i, first)
 			h:PivotTo(delta * h:GetPivot())
 		end
 	end
+	fitBoard(ws, boardG, scale)
 end
 
 local function buildWorkstation(i, player)
