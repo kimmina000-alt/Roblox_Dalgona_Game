@@ -95,8 +95,11 @@ end
 local pickShape = true -- 다음 판 시작 때 도안 고르기 화면을 띄울지
 
 -- 제작 중에는 캐릭터가 움직이지 않게 (PlayerModule이 없는 환경도 있어서 속도도 0으로)
+local TouchHide = require(Making:WaitForChild("TouchHide"))
 local savedSpeed = nil
 local function setControls(enabled)
+	-- 1232 폰: 조이스틱·점프 버튼이 도안 카드를 가림 → 제작 화면 내내(결과·뽑기·포장·Showcase 포함) 숨김, 나오면 되돌림
+	TouchHide.set("making", not enabled)
 	local pm = player.PlayerScripts:FindFirstChild("PlayerModule")
 	if pm then
 		local ok, controls = pcall(function()
@@ -269,6 +272,7 @@ end
 
 local function finish()
 	running = false
+	TouchHide.set("making", false) -- 1232: 아래가 도중에 오류가 나도 폰 조작은 먼저 되돌림
 	setParasolHidden(false)
 	if current then
 		current.aborted = true
@@ -765,6 +769,15 @@ end
 ui.onExit = function()
 	finish()
 end
+
+-- 1232: 캐릭터가 다시 생기면(죽음·리스폰) 만들기 화면을 닫고 폰 조이스틱·점프를 꼭 되돌림
+player.CharacterAdded:Connect(function()
+	if running then
+		pcall(finish)
+	end
+	savedSpeed = nil -- 새 캐릭터는 원래 속도
+	TouchHide.set("making", false)
+end)
 
 -- 내 가게 작업대 연결 (17b): 작업대가 생기거나 바뀌면 Station을 새로 만듦 (만드는 중에는 안 바꿈).
 -- 다른 가게 작업대의 E는 내 화면에서 끔. 가게를 아직 못 받았으면 한 번 안내
