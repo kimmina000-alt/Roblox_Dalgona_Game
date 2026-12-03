@@ -142,11 +142,36 @@ function EconomyService.newItemId(d)
 	return id
 end
 
--- 진열된(지금 열린 칸 안) 달고나, 먼저 만든 것부터
+-- 1231 시험 (16-17 로그 "pack no item ... inStock=false", 뽑기 extra=0 price=nil): 손으로 만든 달고나는 곧바로 작업대 앞 진열(D70)에
+-- 놓여서, 제작 화면이 결과·뽑기·포장을 하는 동안 손님이 사 가 보관함(d.stock)에서 빠졌음 → 뽑기 덤·포장이 "no item"으로 실패.
+-- → 방금 만든 달고나(와 그 덤)는 제작 화면이 끝날 때까지(속성 Making이 풀리거나 포장·쪼개짐, 늦어도 HOLD_MAX초) 팔지 않음.
+-- 저장 안 함 (서버 메모리). 진열대에는 그대로 보임
+local held = setmetatable({}, { __mode = "k" }) -- [달고나 표] = 풀리는 시각 (os.clock)
+local HOLD_MAX = 600
+local function hold(item, on)
+	if item then
+		held[item] = on and (os.clock() + HOLD_MAX) or nil
+	end
+end
+function EconomyService.isHeld(item)
+	local t = held[item]
+	return t ~= nil and os.clock() < t
+end
+local function releaseFor(player)
+	local last = lastMade[player]
+	if last then
+		hold(last.item, false)
+		for _, x in ipairs(last.extras or {}) do
+			hold(x, false)
+		end
+	end
+end
+
+-- 진열된(지금 열린 칸 안) 달고나, 먼저 만든 것부터. 제작 화면에 잡혀 있는 것(isHeld)은 손님이 못 삼
 function EconomyService.shelved(d)
 	local list = {}
 	for _, item in ipairs(d.stock) do
-		if item.sl and G.slotOpen(d, item.sl) then
+		if item.sl and G.slotOpen(d, item.sl) and not EconomyService.isHeld(item) then
 			table.insert(list, item)
 		end
 	end
@@ -601,6 +626,7 @@ function EconomyService.pack(player)
 			it.p = G.salePrice(it.b or it.p, it.b and it.m or 1, it.gb or G.GachaBonusDefault, true, it.hand and it.b ~= nil)
 		end
 	end)
+	releaseFor(player)
 	lastMade[player] = nil
 	fire("packed", player)
 	local extrasPacked = #packList - 1
@@ -634,6 +660,7 @@ function EconomyService.onPpopgi(player, shape, res)
 				table.remove(d.stock, i)
 			end
 		end)
+		releaseFor(player)
 		lastMade[player] = nil
 		EconomyService.notify(player, "뽑다가 쪼개진 달고나는 팔 수 없어요")
 		return { price = 0, broken = true }
@@ -655,6 +682,7 @@ function EconomyService.onPpopgi(player, shape, res)
 				table.insert(d.stock, copy)
 				last.extras = last.extras or {}
 				table.insert(last.extras, copy) -- 1231: 본 달고나를 포장하면 덤도 같이 (pack)
+				hold(copy, true) -- 포장 전에 팔리지 않게 (1231)
 				added += 1
 			end
 		end)
@@ -697,7 +725,9 @@ function EconomyService.onMade(player, shape, result)
 			-- D70: 다 만든 손 제작품은 먼저 작업대 앞 진열(81~86) 빈 칸으로. 없으면 지금처럼 손에 들고 가서 놓음
 			item.sl = EconomyService.freeSlot(d, false, true)
 			table.insert(d.stock, item)
+			releaseFor(player) -- 지난 판 것은 풀고
 			lastMade[player] = { item = item, t = os.clock() }
+			hold(item, true) -- 1231: 제작 화면(뽑기·포장)이 끝날 때까지 손님이 못 사 감
 			reward.stocked = true
 			reward.shelved = item.sl
 			if not item.sl then
@@ -748,6 +778,12 @@ function EconomyService.init(dataService, r)
 		player:GetAttributeChangedSignal("PlotIndex"):Connect(function()
 			EconomyService.push(player)
 		end)
+		-- 제작 화면을 나가면(속성 Making 풀림) 잡아 둔 방금 만든 달고나·덤을 다시 팔 수 있게 (1231)
+		player:GetAttributeChangedSignal("Making"):Connect(function()
+			if player:GetAttribute("Making") ~= true then
+				releaseFor(player)
+			end
+		end)
 	end
 	Players.PlayerAdded:Connect(watch)
 	for _, p in ipairs(Players:GetPlayers()) do
@@ -756,6 +792,7 @@ function EconomyService.init(dataService, r)
 	remotes.PackDalgona.OnServerInvoke = EconomyService.pack
 	Players.PlayerRemoving:Connect(function(p)
 		lastBuy[p] = nil
+		releaseFor(p)
 		lastMade[p] = nil
 		carrying[p] = nil
 	end)
