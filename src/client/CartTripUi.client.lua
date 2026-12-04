@@ -785,7 +785,9 @@ local function floatCoins(custId, coins)
 		ResetOnSpawn = false,
 		Size = UDim2.fromOffset(200, 56),
 		StudsOffsetWorldSpace = base,
-		StudsOffset = Vector3.new(cust and 3.6 or 0, cust and 0 or 2.5, 0), -- 화면 기준 오른쪽으로 비켜서
+		-- 화면 기준 오른쪽으로 비켜서, 조금 위로, 카메라 쪽(Z +)으로 4 당겨서 손님 말풍선보다 앞에 그려지게
+		-- (1245 시험: 말풍선이 "+3"을 가림. AlwaysOnTop = true 판은 이 게임에서 안 그려져서(PromptStyle 2026-11-26 메모) 앞으로 당김)
+		StudsOffset = Vector3.new(cust and 3.6 or 0, cust and 0.8 or 2.5, 4),
 		Parent = playerGui,
 	})
 	local label = UI.text({ Text = "+" .. UI.won(coins), FontFace = UI.F.round, TextSize = 40, TextColor3 = Color3.fromRGB(255, 214, 60), Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = bb })
@@ -823,6 +825,16 @@ Api.onEvent(function(e)
 		W.resWin.Visible = false
 	end
 end)
+
+-- 1245 시험: 리어카·지도·결과 창이 열려 있는 동안 화면 아래 리어카 버튼(PromptStyle)을 숨기게 플레이어 속성으로 알림
+local function syncWindowAttr()
+	local open = W.cartWin.Visible or W.mapWin.Visible or W.resWin.Visible
+	player:SetAttribute("CartWindowOpen", open or nil)
+end
+for _, w in ipairs({ W.cartWin, W.mapWin, W.resWin }) do
+	w:GetPropertyChangedSignal("Visible"):Connect(syncWindowAttr)
+end
+syncWindowAttr()
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "CartPrompt" and prompt.Enabled then
