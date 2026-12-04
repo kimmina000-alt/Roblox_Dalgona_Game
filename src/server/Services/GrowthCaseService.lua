@@ -4,6 +4,7 @@
 --   - 놓기: 클라 ShelfClient가 이 부품을 누르면 area "wb"로 진열 (SalesService.placeByTouch, 서버는 그대로)
 --   - 보이기: 1초마다 주인 부지 DisplayShelf.Look<칸>을 복제해 진열장 바닥에 한 줄로 세움 (보이기만, 충돌·누르기 없음).
 --     작업대가 나무판에 있으면 부지의 진열 벤치는 내 화면에서 숨겨지므로(ViewScale) 달고나는 이 진열장 안에만 보임.
+--   5단계는 앞 유리창 아래 진열 선반(Cube.064)에 DisplayCase + DisplayHeight(선반 위 높이, 스터드): 선반 윗면에 세움 (1243 사용자 "4·5단계 둘 다").
 --   진열장이 없는 단계·주인이 없으면 아무것도 안 함. 단계 모델이 바뀌면(성장) 새 모델에 다시 놓음.
 
 local Players = game:GetService("Players")
@@ -144,12 +145,19 @@ function GrowthCase.init(PlotService)
 				local w = (mx.X - mn.X) / n
 				local h = mx.Y - mn.Y
 				local d = mx.Z - mn.Z
+				-- 선반형(DisplayHeight): 바닥 = 선반 윗면, 높이 = 속성 값. 유리 진열장: 바닥 = 진열장 아래
+				local shelfH = cases[1]:GetAttribute("DisplayHeight")
+				local floorY = mn.Y
+				if type(shelfH) == "number" and shelfH > 0 then
+					floorY = mx.Y
+					h = shelfH
+				end
 				for i, look in ipairs(looks) do
 					if look then
 						local c = look:Clone()
 						strip(c)
 						c.Parent = holder
-						local cell = Vector3.new(mn.X + (i - 0.5) * w, mn.Y + 0.03, (mn.Z + mx.Z) / 2)
+						local cell = Vector3.new(mn.X + (i - 0.5) * w, floorY + 0.03, (mn.Z + mx.Z) / 2)
 						put(c, frame, cell, w, h, d)
 					end
 				end
