@@ -20,6 +20,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UI = require(Shared:WaitForChild("UiStyle"))
 local ShapeCatalog = require(Shared:WaitForChild("ShapeCatalog"))
+local DalgonaConfig = require(Shared:WaitForChild("DalgonaConfig"))
 local Api = require(script.Parent:WaitForChild("CartTripApi"))
 local C = UI.C
 local new = UI.new
@@ -163,7 +164,46 @@ do
 	W.buyMsg = UI.text({ Text = "", TextSize = 14, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -6), Size = UDim2.new(1, 0, 0, 20), ZIndex = 13, Parent = card })
 end
 
+-- 품질 순위 (DalgonaConfig.Grades: Perfect가 가장 높음). 1244 PM: 서버는 출장지 최소 품질(minQ)보다 낮은 것을 안 실음
+local GRADE_RANK = {}
+for i, gr in ipairs(DalgonaConfig.Grades) do
+	GRADE_RANK[gr.name] = #DalgonaConfig.Grades - i + 1
+end
+-- 싣기 기준: 서버가 state.loadMinQ를 주면 그것, 아니면 열린 장소·난이도 minQ 중 가장 낮은 것 (그보다 낮으면 어디서도 못 팖)
+local function loadFloor()
+	if state.loadMinQ then
+		return state.loadMinQ, state.loadMinQPlace
+	end
+	local best, where
+	for _, p in ipairs(state.places or {}) do
+		if p.unlocked then
+			for _, d in ipairs(p.diffs or {}) do
+				if d.open and d.minQ and (not best or (GRADE_RANK[d.minQ] or 0) < (GRADE_RANK[best] or 0)) then
+					best, where = d.minQ, p.name
+				end
+			end
+		end
+	end
+	return best, where
+end
+-- 이 보관함 묶음 중 실을 수 있는 개수 (g = {[등급] = 개수}가 없으면 모두로 봄)
+local function loadableCount(row, floor)
+	if not floor or type(row.g) ~= "table" then
+		return tonumber(row.n) or 0
+	end
+	local need = GRADE_RANK[floor] or 0
+	local n = 0
+	for grade, k in pairs(row.g) do
+		if (GRADE_RANK[grade] or 0) >= need then
+			n += tonumber(k) or 0
+		end
+	end
+	return n
+end
+
 local function stockCard(row, order)
+	local floor, where = loadFloor()
+	local can = loadableCount(row, floor)
 	local b = new("TextButton", { Name = "S_" .. tostring(row.s), Text = "", AutoButtonColor = false, LayoutOrder = order, BackgroundColor3 = C.cream2, ZIndex = 13, Parent = W.stockList }, { UI.corner(14) })
 	local pic = new("Frame", { Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 1, -34), BackgroundTransparency = 1, ZIndex = 13, Parent = b })
 	preview(pic, row, 14)
@@ -173,6 +213,23 @@ local function stockCard(row, order)
 		new("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }),
 	})
 	UI.text({ Text = "×" .. tostring(row.n), FontFace = UI.F.round, TextSize = 15, TextColor3 = C.white, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 17, Parent = badge })
+	-- 품질이 모자라면 흐리게 + 짧은 표시 (일부만 모자라면 실을 수 있는 수)
+	if can < (tonumber(row.n) or 0) then
+		local tag = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.new(1, -10, 0, 22), BackgroundColor3 = can > 0 and C.yellow or C.grey, ZIndex = 18, Parent = b }, { UI.corner("round") })
+		local t = UI.text({ Text = can > 0 and string.format("%d개만 실어요", can) or ((where or "") .. " 품질 부족"), TextScaled = true, TextColor3 = can > 0 and C.ink or C.white, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 1, -4), ZIndex = 19, Parent = tag })
+		new("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 8, Parent = t })
+		if can <= 0 then
+			b.BackgroundColor3 = Color3.fromRGB(226, 220, 208)
+			for _, d in ipairs(b:GetDescendants()) do
+				if d:IsA("ViewportFrame") then
+					d.ImageTransparency = 0.55
+					d.BackgroundTransparency = 0.5
+				elseif d:IsA("TextLabel") and d.Parent ~= tag then
+					d.TextTransparency = 0.45
+				end
+			end
+		end
+	end
 	b.Activated:Connect(function()
 		local ok, msg = Api.act("load", kindOf(row, 1))
 		say(W.loadMsg, msg or "", not ok)
@@ -657,10 +714,55 @@ Api.onEvent(function(kind, a, b, c, d)
 end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
-	if prompt.Name == "CartPrompt" then
+	if prompt.Name == "CartPrompt" and prompt.Enabled then
 		openCart()
 	end
 end)
+
+-- 1244 서버 부탁: 남의 리어카 CartPrompt는 내 화면에서 끔 (리어카 모델 속성 OwnerUserId가 나일 때만 켬, MakePrompt와 같은 방식)
+local function ownerHolder(prompt)
+	local p = prompt.Parent
+	while p and p ~= workspace do
+		if p:GetAttribute("OwnerUserId") ~= nil then
+			return p
+		end
+		p = p.Parent
+	end
+end
+local function guardPrompt(prompt)
+	if not (prompt:IsA("ProximityPrompt") and prompt.Name == "CartPrompt") then
+		return
+	end
+	local function sync() -- 남의 것만 끄고, 내가 껐던 것만 다시 켬 (서버가 끈 내 버튼은 건드리지 않음)
+		local h = ownerHolder(prompt)
+		local mine = h ~= nil and h:GetAttribute("OwnerUserId") == player.UserId
+		if not mine then
+			prompt:SetAttribute("CartGuardOff", true)
+			prompt.Enabled = false
+		elseif prompt:GetAttribute("CartGuardOff") then
+			prompt:SetAttribute("CartGuardOff", nil)
+			prompt.Enabled = true
+		end
+	end
+	sync()
+	local h = ownerHolder(prompt)
+	if h then
+		h:GetAttributeChangedSignal("OwnerUserId"):Connect(sync)
+	end
+	prompt:GetPropertyChangedSignal("Enabled"):Connect(function() -- 서버가 다시 켜도 남의 것은 꺼 둠
+		local hh = ownerHolder(prompt)
+		if prompt.Enabled and not (hh and hh:GetAttribute("OwnerUserId") == player.UserId) then
+			prompt.Enabled = false
+		end
+	end)
+	prompt.AncestryChanged:Connect(function() -- 부지로 옮겨지며 주인 표시가 생길 때
+		task.defer(sync)
+	end)
+end
+for _, d in ipairs(workspace:GetDescendants()) do
+	guardPrompt(d)
+end
+workspace.DescendantAdded:Connect(guardPrompt)
 local openEv = Instance.new("BindableEvent")
 openEv.Name = "Open"
 openEv.Parent = script
