@@ -125,6 +125,22 @@ end
 local IMAGE_PROMPT = {
 	MakePrompt = { image = "rbxassetid://99173947296365", w = 640, h = 429, side = -1, text = "달고나 만들기", txt = { 0.1, 0.56, 0.9, 0.9 } },
 	CheckoutPrompt = { image = "rbxassetid://106874868710457", w = 640, h = 354, side = 1, text = "계산하기", txt = { 0.47, 0.3, 0.93, 0.84 } },
+	-- 1245 리어카 (가게 옆, 서버 CartService: 사기 전 ActionText "리어카 사기", 산 뒤 "리어카"). 3D 반투명 "팝니다" 리어카에 가려 흐리게 보여서
+	-- 화면 아래 그림 버튼으로. 사용자 그림이 오면 imageBuy·imageOwned(사기 전·산 뒤)와 w·h·txt만 채우면 됨.
+	-- 그림이 없는 동안은 같은 틀의 임시 모양: 크림 둥근 판 + 청록 동그라미 🛒 + 글씨 (sub = ObjectText 작은 글씨)
+	CartPrompt = {
+		imageBuy = nil,
+		imageOwned = nil,
+		w = 600,
+		h = 260,
+		side = 1,
+		txt = { 0.4, 0.16, 0.94, 0.6 },
+		sub = { 0.4, 0.6, 0.94, 0.84 },
+		icon = "🛒",
+		pick = function(prompt, spec)
+			return string.find(prompt.ActionText, "사기", 1, true) and spec.imageBuy or spec.imageOwned
+		end,
+	},
 }
 local TEXT_BROWN = Color3.fromRGB(92, 44, 22)
 local screenGui = new("ScreenGui", {
@@ -139,11 +155,16 @@ local function buildImage(prompt, inputType, spec)
 	if screenGui.Parent == nil then
 		screenGui.Parent = playerGui
 	end
+	local image = spec.image
+	if spec.pick then
+		image = spec.pick(prompt, spec)
+	end
 	local plate = new("ImageButton", {
 		Name = prompt.Name,
-		Image = spec.image,
+		Image = image or "",
 		AutoButtonColor = false,
-		BackgroundTransparency = 1,
+		BackgroundColor3 = C.cream,
+		BackgroundTransparency = image and 1 or 0, -- 그림이 없으면 크림 판 (불투명, 테두리 없음)
 		ScaleType = Enum.ScaleType.Fit,
 		AnchorPoint = Vector2.new(spec.side < 0 and 1 or 0, 1),
 		Position = UDim2.new(0.5, spec.side * 10, 1, -10),
@@ -166,6 +187,16 @@ local function buildImage(prompt, inputType, spec)
 		Parent = plate,
 	})
 	new("UITextSizeConstraint", { MaxTextSize = 40, MinTextSize = 10, Parent = label })
+	if not image then -- 임시 모양: 둥근 판 + 왼쪽 청록 동그라미 아이콘
+		new("UICorner", { CornerRadius = UDim.new(0.3, 0), Parent = plate })
+		local ic = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.2, 0.5), Size = UDim2.fromScale(0.66, 0.66), SizeConstraint = Enum.SizeConstraint.RelativeYY, BackgroundColor3 = C.teal, ZIndex = 2, Parent = plate }, { UI.corner("round") })
+		UI.text({ Text = spec.icon or "⭐", TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7), ZIndex = 3, Parent = ic })
+	end
+	if spec.sub and prompt.ObjectText ~= "" then
+		local u = spec.sub
+		local subLabel = UI.text({ Text = prompt.ObjectText, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true, Position = UDim2.fromScale(u[1], u[2]), Size = UDim2.fromScale(u[3] - u[1], u[4] - u[2]), ZIndex = 2, Parent = plate })
+		new("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 9, Parent = subLabel })
+	end
 	-- E 키·패드 버튼은 그림 왼쪽 위에 작은 노란 동그라미로 (폰은 그림을 누르면 되니 안 보임)
 	if inputType ~= Enum.ProximityPromptInputType.Touch then
 		local key = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.07, 0.22), Size = UDim2.fromScale(0.13, 0.13 * spec.w / spec.h), BackgroundColor3 = C.yellow, ZIndex = 3, Parent = plate }, { UI.corner("round") })

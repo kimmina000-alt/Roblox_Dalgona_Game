@@ -762,13 +762,55 @@ Api.onState(function(cart, playerState)
 	renderHud()
 end)
 
+-- 1245 PM "+360원 글씨가 작고 손님 말풍선과 겹침": 판 돈은 크게, 산 손님 몸 오른쪽(말풍선은 머리 위)에서 위로 떠오르며 사라짐.
+-- 손님을 못 찾으면 리어카 위. BillboardGui는 PlayerGui 바로 아래 (1233)
+local function floatCoins(custId, coins)
+	local trip = workspace:FindFirstChild("Trips")
+	trip = trip and trip:FindFirstChild("Trip_" .. player.UserId)
+	local cust = trip and trip:FindFirstChild("Customers")
+	cust = cust and cust:FindFirstChild("Cust_" .. tostring(custId))
+	local target = cust or (trip and trip:FindFirstChild("Cart"))
+	local part = target and (target:IsA("BasePart") and target or target:FindFirstChildWhichIsA("BasePart", true))
+	if not part then
+		tripSay("+" .. UI.won(coins), Color3.fromRGB(255, 236, 120))
+		return
+	end
+	local mid = target:IsA("Model") and target:GetBoundingBox().Position or part.Position
+	local base = mid - part.Position
+	local bb = new("BillboardGui", {
+		Name = "CartCoinFloat",
+		Adornee = part,
+		AlwaysOnTop = false,
+		LightInfluence = 0,
+		ResetOnSpawn = false,
+		Size = UDim2.fromOffset(200, 56),
+		StudsOffsetWorldSpace = base,
+		StudsOffset = Vector3.new(cust and 3.6 or 0, cust and 0 or 2.5, 0), -- 화면 기준 오른쪽으로 비켜서
+		Parent = playerGui,
+	})
+	local label = UI.text({ Text = "+" .. UI.won(coins), FontFace = UI.F.round, TextSize = 40, TextColor3 = Color3.fromRGB(255, 214, 60), Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = bb })
+	local sc = new("UIScale", { Scale = 0.5, Parent = label })
+	TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(bb, TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = bb.StudsOffset + Vector3.new(0, 2.2, 0) }):Play()
+	task.delay(0.7, function()
+		TweenService:Create(label, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+		local st = label:FindFirstChildOfClass("UIStroke")
+		if st then
+			TweenService:Create(st, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+		end
+	end)
+	task.delay(1.4, function()
+		bb:Destroy()
+	end)
+end
+
 -- 출장 중 일어난 일 (CartEvent)
 Api.onEvent(function(e)
 	local kind = e.kind
 	if kind == "result" then
 		showResult(e) -- 표 안 필드: place, diff, stars, sold, coins, missed, firstThree, reward, returned, best
 	elseif kind == "sold" then
-		tripSay("+" .. UI.won(e.coins or 0), Color3.fromRGB(255, 236, 120))
+		floatCoins(e.custId, e.coins or 0)
 		UI.coinSound()
 	elseif kind == "noItem" then
 		local want = (e.want == "any" or e.want == nil) and "달고나" or ShapeCatalog.itemName({ s = e.want })
