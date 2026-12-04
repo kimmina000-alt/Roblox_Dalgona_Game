@@ -763,15 +763,15 @@ Api.onState(function(cart, playerState)
 end)
 
 -- 출장 중 일어난 일 (CartEvent)
-Api.onEvent(function(kind, a, b, c, d)
+Api.onEvent(function(e)
+	local kind = e.kind
 	if kind == "result" then
-		showResult(type(a) == "table" and a or {})
+		showResult(e) -- 표 안 필드: place, diff, stars, sold, coins, missed, firstThree, reward, returned, best
 	elseif kind == "sold" then
-		-- a = custId, b = 도안, c = 받은 돈, d = 지금까지 판 수
-		tripSay("+" .. UI.won(c or 0), Color3.fromRGB(255, 236, 120))
+		tripSay("+" .. UI.won(e.coins or 0), Color3.fromRGB(255, 236, 120))
 		UI.coinSound()
 	elseif kind == "noItem" then
-		local want = (b == "any" or b == nil) and "달고나" or ShapeCatalog.itemName({ s = b })
+		local want = (e.want == "any" or e.want == nil) and "달고나" or ShapeCatalog.itemName({ s = e.want })
 		tripSay(want .. "이(가) 리어카에 없어요 · 화로에서 만들어 채워요", C.white)
 	elseif kind == "miss" then
 		tripSay("손님이 기다리다 떠났어요", Color3.fromRGB(255, 200, 190))

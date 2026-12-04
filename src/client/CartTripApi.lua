@@ -18,9 +18,39 @@ local listeners = { state = {}, event = {} }
 function Api.onState(fn) -- fn(cart, player)
 	table.insert(listeners.state, fn)
 end
-function Api.onEvent(fn) -- fn(kind, ...)
+function Api.onEvent(fn) -- fn(e): e = { kind = "sold", custId, s, coins, sold, ... } (api 노트 3장)
 	table.insert(listeners.event, fn)
 end
+-- CartEvent 두 모양을 모두 받음 (1244 시험: 서버는 표 하나 { kind = …, 필드… }를 보냄)
+--   표: 그대로 / 문자열: (kind, 값…) 순서를 api 노트 3장 표대로 이름 붙임
+local POSITIONAL = {
+	start = { "place", "diff", "endsAt" },
+	arrive = { "custId", "want" },
+	sold = { "custId", "s", "coins", "sold" },
+	noItem = { "custId", "want" },
+	miss = { "custId" },
+	rush = { "untilAt" },
+}
+function Api.toEvent(first, ...)
+	if type(first) == "table" then
+		return first.kind and first or nil
+	end
+	if type(first) ~= "string" then
+		return nil
+	end
+	local args = table.pack(...)
+	if first == "result" then -- ("result", { … })
+		local r = type(args[1]) == "table" and table.clone(args[1]) or {}
+		r.kind = "result"
+		return r
+	end
+	local e = { kind = first }
+	for i, name in ipairs(POSITIONAL[first] or {}) do
+		e[name] = args[i]
+	end
+	return e
+end
+
 local function emitState()
 	for _, fn in ipairs(listeners.state) do
 		task.spawn(fn, Api.cart or {}, Api.player or {})
@@ -77,9 +107,13 @@ end)
 task.spawn(function()
 	local ev = Remotes:WaitForChild("CartEvent", 60)
 	if ev then
-		ev.OnClientEvent:Connect(function(kind, ...)
+		ev.OnClientEvent:Connect(function(first, ...)
+			local e = Api.toEvent(first, ...)
+			if not e then
+				return
+			end
 			for _, fn in ipairs(listeners.event) do
-				task.spawn(fn, kind, ...)
+				task.spawn(fn, e)
 			end
 		end)
 	end
