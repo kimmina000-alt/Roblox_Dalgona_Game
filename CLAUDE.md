@@ -52,6 +52,7 @@
 - 세 틀 모두 공통 모듈 `Services/LayoutTemplate`(LayoutKey = 경로#번째로 맞춤). 틀 부품 이름을 바꾸면 새 부품으로 취급된다.
 
 - `ServerStorage.Assets.Furniture.<이름>`: 가구 상점 가구 15개 (사용자 `레퍼런스/store 1128.glb`, 색·재질은 Studio에서 입힘). 기준점 = 바닥 가운데, 앞 = -Z, `PrimaryPart` 없음 (정하면 기준점이 바뀜). 유리병(`bottle`)은 `레퍼런스/bottle/dalgona_bottle.glb`를 가져와야 함.
+- 리어카 출장 3D (1244, GDD 26, 서버 약속 = 노트 `cart-trip-1244-api.md` 5장): `ServerStorage.Assets.Carts.Cart1` (펼친 리어카, 출장지·가게 옆 공용, 실은 달고나 자리 `ItemSpot1~20` = 앞 선반 2줄, 윗판 = 속성 `ToolBoard`·`ToolBoardSize` 휴대 화로 자리, 진열 선반 `DisplayShelf`) + `Carts.Cart1Stand`(접은 모습, 예비), `Assets.TripPlaces.School` (학교 앞, 플레이어마다 복제, 표시 부품 `PlayerSpawn`·`CartSpot`·`StationSpot`(= 리어카 윗판, 속성 BoardSize; 땅 예비 `StationSpotGround`)·`CustomerSpawn1~3`·`QueueSpot1~8`·`ExitSpot`·`Bell`), `Assets.TripCustomers` (아이 손님 = `Assets.Customers` 0.8배, 기준점 발 가운데, 속성 RigScale). Part로 만듦: `tools/studio/cart_trip_1244.lua`를 Studio에서 돌리면 다시 만듦 (있던 것은 `ServerStorage.Backup_1244_Cart`로). 기준점 바닥 가운데, 앞 -Z = 손님. 가게 옆 리어카 자리 = `PlotLayout` 틀 부품 `CartStandSpot` (서버가 `Carts.Cart1Stand`를 세움, 게임에선 숨김).
 - `Workspace.Alley` 속성 `Baked = true`: 굳힌 골목. 편집 화면에서 고친 그대로 게임에 씀 (`AlleyBuilder.build`). 틀 자리 맞춤은 `tools/studio/edit_preview.lua`.
 
 ## Studio 동기화
