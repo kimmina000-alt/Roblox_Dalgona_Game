@@ -46,11 +46,15 @@ local ViewScale = Making:FindFirstChild("ViewScale") and require(Making.ViewScal
 local StageScene = Making:FindFirstChild("StageScene") and require(Making.StageScene)
 local GuestHide = Making:FindFirstChild("GuestHide") and require(Making.GuestHide)
 local function setFullSize(full)
+	-- 끝날 때는 StageScene을 먼저 (1241: 내 화면에서 올린 연탄을 원래 크기일 때 되돌려야 ViewScale이 그 값을 원래 값으로 기억함)
+	if not full and StageScene and station and station.model then
+		pcall(StageScene.set, station.model, false)
+	end
 	if ViewScale and station and station.model then
 		ViewScale.setFull(station.model, full)
 	end
-	if StageScene and station and station.model then
-		pcall(StageScene.set, station.model, full)
+	if full and StageScene and station and station.model then
+		pcall(StageScene.set, station.model, true)
 	end
 	-- 만드는 동안 손님 NPC를 내 화면에서만 숨김 (1237, Making/GuestHide)
 	if GuestHide then
