@@ -329,6 +329,20 @@ local function step(player)
 	end
 	local plot, i = plotOf(player)
 	local o = st.order
+	-- 리어카 출장 중(1244, 플레이어 속성 OnTrip): 주문 손님을 멈춤 (사용자 답 2026-12-05).
+	-- 새 손님은 안 오고, 와 있던 손님은 기다림이 안 줄고 자동 건네기도 안 함. 돌아오면 이어서
+	if player:GetAttribute("OnTrip") ~= nil then
+		if o and o.untilT then
+			o.untilT += 1
+			if plot then
+				setAttrs(plot, o)
+			end
+		end
+		if not o and os.clock() >= st.nextAt then
+			st.nextAt = os.clock() + jitter(O.every)
+		end
+		return
+	end
 	if o then
 		local now = workspace:GetServerTimeNow()
 		-- 내가 만드는 중이면 기다림이 절반 속도 (D59, D56 계산과 같음): 1초마다 도는 step이라 그만큼 뒤로 미룸

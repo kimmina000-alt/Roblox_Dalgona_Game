@@ -20,14 +20,14 @@ if not remotes then
 	remotes.Name = "Remotes"
 	remotes.Parent = ReplicatedStorage
 end
-for _, name in ipairs({ "StartProduction", "SubmitProduction", "BuyIngredient", "GetPlayerState", "PackDalgona", "GrowthAction", "SubmitPpopgi", "StartMachineMake", "SubmitMachineMake" }) do
+for _, name in ipairs({ "StartProduction", "SubmitProduction", "BuyIngredient", "GetPlayerState", "PackDalgona", "GrowthAction", "SubmitPpopgi", "StartMachineMake", "SubmitMachineMake", "CartAction" }) do
 	if not remotes:FindFirstChild(name) then
 		local rf = Instance.new("RemoteFunction")
 		rf.Name = name
 		rf.Parent = remotes
 	end
 end
-for _, name in ipairs({ "PlayerState", "Notify", "MakingState" }) do
+for _, name in ipairs({ "PlayerState", "Notify", "MakingState", "CartState", "CartEvent" }) do
 	if not remotes:FindFirstChild(name) then
 		local re = Instance.new("RemoteEvent")
 		re.Name = name
@@ -116,6 +116,7 @@ require(Services:WaitForChild("MarketService")).init(PlayerDataService, EconomyS
 require(Services:WaitForChild("MachineMakeService")).init(PlayerDataService, EconomyService, remotes) -- 2·3단계 기계 직접 만들기 (D35·D41)
 require(Services:WaitForChild("BuildService")).init(PlayerDataService, EconomyService, PlotService) -- 건설(꾸미기) 모드 (D53)
 require(Services:WaitForChild("DeliveryService")).init(PlayerDataService, EconomyService, PlotService) -- 공장 대량 납품 (D47)
+require(Services:WaitForChild("CartService")).init(PlayerDataService, EconomyService, PlotService, remotes) -- 리어카 출장 (D80, 1244)
 MachineDisplay.init() -- 가게 기계 자리 모습 (2~4단계 기계, MachineSlot 속성 Stage를 따라 바꿈, 20번)
 FactoryDisplay.init() -- 공장 건물(부지별 공장 공간)·가게 뒤 공장 문 모습 (5단계)
 -- 레트로 골목 맵 (21번): 길·길 건너 꾸미기 가게 줄·전봇대·소품·골목 끝, 낮 조명. 부지 자리는 건드리지 않음

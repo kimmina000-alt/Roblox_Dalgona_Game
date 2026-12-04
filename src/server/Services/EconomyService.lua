@@ -38,6 +38,10 @@ local function fire(name, ...)
 		task.spawn(fn, ...)
 	end
 end
+-- 다른 서비스가 같은 일을 알림 (1244 리어카 출장 판매 → "sold": 일일 목표가 셈)
+function EconomyService.emit(name, ...)
+	fire(name, ...)
+end
 EconomyService.extendSnapshot = nil -- function(player, data, snap) (GrowthService가 채움)
 
 local ingredientById = {}

@@ -376,6 +376,13 @@ PlayerDataService.MIGRATIONS = {
 		end
 		data.builtinDisplay = keep
 	end,
+	[23] = function(data)
+		-- v22 → v23 (2026-12-05 묶음 1244 D80 리어카 출장): 리어카 없음·별 0으로 시작. 칸은 reconcile이 G.DefaultData.cart로 채움.
+		-- 혹시 이름이 겹친 옛 칸이 표가 아니면 비움
+		if data.cart ~= nil and type(data.cart) ~= "table" then
+			data.cart = nil
+		end
+	end,
 }
 
 local JOB_ID = (game.JobId ~= "" and game.JobId) or ("studio-" .. HttpService:GenerateGUID(false))
