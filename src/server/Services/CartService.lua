@@ -306,7 +306,7 @@ local function showLoad(cart, n)
 	f.Parent = cart
 end
 
--- 가게 옆 리어카 (가지고 있으면, 접은 Cart1Stand). 자리 = 부지 틀 CartStandSpot(예전 이름 CartSpot), 없으면 입구 옆
+-- 가게 옆 리어카 (접은 Cart1Stand; 안 샀으면 "팝니다" 모습). 자리 = 부지 틀 CartStandSpot(예전 이름 CartSpot), 없으면 입구 옆
 local function placeHomeCart(player)
 	local d = Data.get(player)
 	local plot = Plots.get(player)
@@ -325,15 +325,31 @@ local function placeHomeCart(player)
 			sp.CanTouch = false
 		end
 	end
-	if not c.owned then
+	-- 사기 전(PM 2026-12-05): 같은 자리에 접은 리어카를 "팝니다" 모습(반투명 + 가격표)으로 세우고, 프롬프트를 누르면 사기 창.
+	-- 사면 진짜 리어카로 바꿈 (속성 ForSale로 구분)
+	local saleTier = (not c.owned) and G.Cart.tiers[(c.tier or 0) + 1] or nil
+	if not c.owned and not saleTier then
 		if cart then
 			cart:Destroy()
 		end
 		return
 	end
+	local forSale = saleTier ~= nil
+	if cart and (cart:GetAttribute("ForSale") == true) ~= forSale then
+		cart:Destroy()
+		cart = nil
+	end
 	if not cart then
-		cart = cartTemplate(c.tier, true)
+		cart = cartTemplate(forSale and 1 or c.tier, true)
 		anchorAll(cart, true)
+		if forSale then
+			cart:SetAttribute("ForSale", true)
+			for _, p in ipairs(cart:GetDescendants()) do
+				if p:IsA("BasePart") and p.Transparency < 1 then
+					p.Transparency = math.max(p.Transparency, 0.45)
+				end
+			end
+		end
 		local spot = plot.model:FindFirstChild("CartStandSpot", true) or plot.model:FindFirstChild("CartSpot", true)
 		local cf = spot and spotCF(spot)
 		if not cf then
@@ -351,16 +367,46 @@ local function placeHomeCart(player)
 		if holder then
 			local pr = Instance.new("ProximityPrompt")
 			pr.Name = "CartPrompt"
-			pr.ActionText = "리어카"
-			pr.ObjectText = "출장"
+			pr.ActionText = forSale and "리어카 사기" or "리어카"
+			pr.ObjectText = forSale and G.won(saleTier.price) or "출장"
 			pr.HoldDuration = 0
 			pr.RequiresLineOfSight = false
 			pr.MaxActivationDistance = G.Cart.promptDistance
 			pr.Parent = holder
+			if forSale then
+				-- 가격표 (불투명·테두리 없음, 가까이에서만)
+				local bb = Instance.new("BillboardGui")
+				bb.Name = "SaleTag"
+				bb.Size = UDim2.fromOffset(150, 46)
+				bb.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
+				bb.MaxDistance = 45
+				bb.LightInfluence = 0
+				bb.AlwaysOnTop = false
+				local bg = Instance.new("Frame")
+				bg.Size = UDim2.fromScale(1, 1)
+				bg.BackgroundColor3 = Color3.fromRGB(255, 246, 222)
+				bg.BorderSizePixel = 0
+				local corner = Instance.new("UICorner")
+				corner.CornerRadius = UDim.new(0, 16)
+				corner.Parent = bg
+				local tl = Instance.new("TextLabel")
+				tl.BackgroundTransparency = 1
+				tl.Size = UDim2.new(1, -12, 1, -6)
+				tl.Position = UDim2.fromOffset(6, 3)
+				tl.TextScaled = true
+				tl.Font = Enum.Font.GothamBold
+				tl.TextColor3 = Color3.fromRGB(92, 64, 44)
+				tl.Text = string.format("🛒 팝니다\n%s · Lv%d부터", G.won(saleTier.price), saleTier.level)
+				tl.Parent = bg
+				bg.Parent = bb
+				bb.Parent = holder
+			end
 		end
 		cart.Parent = plot.model
 	end
-	showLoad(cart, #c.load)
+	if not forSale then
+		showLoad(cart, #c.load)
+	end
 end
 
 ---------------------------------------------------------------- 출장 장소
