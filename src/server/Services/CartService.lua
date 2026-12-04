@@ -471,7 +471,7 @@ local function rollWant(d, pl)
 	if math.random() < pl.cartWantChance then
 		local pool = {}
 		for _, it in ipairs(c.load) do
-			if it.s and not it.plain and not it.bread then
+			if it.s and not it.plain and not it.bread and rank(it.g) >= rank(pl.minQ) then -- 품질이 모자라 못 파는 것은 빼고
 				table.insert(pool, it.s)
 			end
 		end
@@ -908,24 +908,27 @@ function finish(player, reason)
 		Economy.announceLevels(player, ups)
 	end
 	trips[player] = nil
-	-- 손 작업대를 가게로 (만드는 중이면 끝난 뒤 PlotService가 옮김)
-	local ws = Plots.workstation(player)
-	if ws then
-		ws:SetAttribute("OnTrip", nil)
-	end
-	Plots.setTripPlace(player, nil)
 	for _, c in pairs(t.customers) do
 		if c.model then
 			c.model:Destroy()
 		end
 	end
-	if t.folder then
-		t.folder:Destroy()
-	end
+	t.customers = {}
 	if player.Parent then
 		player:SetAttribute("OnTrip", nil)
 		player:SetAttribute("TripEndsAt", nil)
-		if not leaving then
+	end
+	-- 정리: 손 작업대를 가게로, 장소 공간 치우기, 가게 입구로, 결과
+	local function wrapUp()
+		local ws = Plots.workstation(player)
+		if ws then
+			ws:SetAttribute("OnTrip", nil)
+		end
+		Plots.setTripPlace(player, nil)
+		if t.folder then
+			t.folder:Destroy()
+		end
+		if player.Parent and not leaving then
 			Plots.teleportHome(player)
 			event(player, result)
 			local msg = stars > 0 and string.format("출장 끝! 별 %d개 · %d개 팔아 %s", stars, t.sold, G.won(t.coins)) or string.format("출장 끝! %d개 팔았어요 (별은 %d개부터)", t.sold, t.df.goals[1])
@@ -933,6 +936,29 @@ function finish(player, reason)
 			CartService.push(player)
 			placeHomeCart(player)
 		end
+	end
+	-- 시간이 끝났을 때 현장에서 만드는 중이면: 판은 끝났지만(손님 없음) 그 판을 마저 만들 때까지 장소·작업대를 두고, 끝나면 돌아감
+	-- (만든 달고나는 보관함·작업대 앞 진열로, 출장 판 수에는 안 셈)
+	if player.Parent and not leaving and player:GetAttribute("Making") == true then
+		notify(player, "출장 시간이 끝났어요. 만들던 것을 마치면 가게로 돌아가요")
+		local done = false
+		local conn
+		conn = player:GetAttributeChangedSignal("Making"):Connect(function()
+			if player:GetAttribute("Making") ~= true and not done then
+				done = true
+				conn:Disconnect()
+				task.delay(0.5, wrapUp)
+			end
+		end)
+		task.delay(600, function()
+			if not done then
+				done = true
+				conn:Disconnect()
+				wrapUp()
+			end
+		end)
+	else
+		wrapUp()
 	end
 	print(string.format("[Cart] %s trip end %s diff=%d reason=%s sold=%d coins=%d missed=%d stars=%d returned=%d first3=%s", player.Name, t.placeId, t.diff, reason, t.sold, t.coins, t.missed, stars, result.returned, tostring(result.firstThree)))
 	return result
