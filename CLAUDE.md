@@ -52,6 +52,7 @@
 - 세 틀 모두 공통 모듈 `Services/LayoutTemplate`(LayoutKey = 경로#번째로 맞춤). 틀 부품 이름을 바꾸면 새 부품으로 취급된다.
 
 - `ServerStorage.Assets.Furniture.<이름>`: 가구 상점 가구 15개 (사용자 `레퍼런스/store 1128.glb`, 색·재질은 Studio에서 입힘). 기준점 = 바닥 가운데, 앞 = -Z, `PrimaryPart` 없음 (정하면 기준점이 바뀜). 유리병(`bottle`)은 `레퍼런스/bottle/dalgona_bottle.glb`를 가져와야 함.
+- 리어카 출장 3D (1244, GDD 26): `ServerStorage.Assets.Cart1` (Folder: `Stand` 가게 옆 접은 모습 · `Open` 출장지 펼친 노점, 속성 ToolBoard·ToolBoardSize·BrazierSpot, 진열 선반 `DisplayShelf`(DisplayCase) + `DisplaySlots.Slot1~6`)와 `ServerStorage.Assets.TripSchool` (학교 앞, 플레이어마다 복제하는 Model, 자리 `CartSpot`·`SpawnSpot`·`QueuePath.Q1~8`·`WalkPath`·`Bell`). Part로 만듦: `tools/studio/cart_trip_1244.lua`를 Studio에서 돌리면 다시 만듦 (있던 것은 `ServerStorage.Backup_1244_Cart`로). 기준점 바닥 가운데, 앞 -Z = 손님.
 - `Workspace.Alley` 속성 `Baked = true`: 굳힌 골목. 편집 화면에서 고친 그대로 게임에 씀 (`AlleyBuilder.build`). 틀 자리 맞춤은 `tools/studio/edit_preview.lua`.
 
 ## Studio 동기화
