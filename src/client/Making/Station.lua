@@ -248,27 +248,37 @@ end
 
 -- 화로 구멍 바닥 (1238 사용자 폰 사진: 녹이기 화면에서 연탄이 없거나 작을 때 화로 가운데 구멍으로 테이블 윗면이 보임).
 -- 화로는 바닥이 뚫린 메시라서, 테이블 윗면 바로 위에 어두운 재 색 원판을 깔아 가림 (내 화면에서만, 한 번 만들고 다시 씀)
+-- 1241 (사용자 사진 62·63 "검은색 원 뭐야?"): 처음엔 TableTop 윗면에 화로 폭 0.7배로 깔았는데, TableTop은 화로 아래 판이 아니라
+-- 화로가 박힌 상판(윗면 = 화로 테두리 근처)이라 판이 연탄 윗면보다 위에 떠서 연탄을 다 덮거나(62) 연탄 둘레로 검은 고리가 보였음(63).
+-- → 연탄(Briquette) 바닥 높이에, 연탄과 같은 지름으로 깜. 화로 안쪽은 아래로 갈수록 좁아서(바닥 근처 안쪽 반지름 약 0.9 < 연탄 1.35)
+--   판 가장자리는 화로 벽 속에 묻혀 안 보이고, 연탄이 작아져도(setCoal은 바닥을 그대로 두고 높이만 줄임) 구멍 아래는 재 색 바닥으로 보임.
+-- 연탄 아래쪽이므로 연탄 불은 그대로 보임
 function Station:coverBrazierHole()
-	local br, top = self.Brazier, self.model:FindFirstChild("TableTop")
-	if not (br and top and top:IsA("BasePart")) then
+	local br = self.Brazier
+	local coal = br and br:FindFirstChild("Briquette")
+	if not (coal and coal:IsA("BasePart")) then
 		return
 	end
-	local cf, size = br:GetBoundingBox()
-	local d = math.min(size.X, size.Z) * 0.7
-	local y = top.Position.Y + top.Size.Y / 2 + 0.02
+	local bottom = coal.Position.Y - coal.Size.Y / 2
+	local burnt = br:FindFirstChild("BriquetteBurnt")
+	if burnt and burnt:IsA("BasePart") then
+		bottom = math.min(bottom, burnt.Position.Y - burnt.Size.Y / 2)
+	end
+	local d = math.max(coal.Size.X, coal.Size.Z)
 	local floor = br:FindFirstChild("HoleFloor")
 	if not floor then
 		floor = Instance.new("Part")
 		floor.Name = "HoleFloor"
 		floor.Shape = Enum.PartType.Cylinder
 		floor.Anchored, floor.CanCollide, floor.CanQuery, floor.CanTouch, floor.CastShadow = true, false, false, false, false
-		floor.Material = Enum.Material.Slate
-		floor.Color = Color3.fromRGB(38, 32, 30)
 		floor.TopSurface, floor.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 		floor.Parent = br
 	end
+	-- 재·숯 색 (어두운 회갈색)
+	floor.Material = Enum.Material.Sand
+	floor.Color = Color3.fromRGB(84, 74, 66)
 	floor.Size = Vector3.new(0.04, d, d)
-	floor.CFrame = CFrame.new(cf.Position.X, y, cf.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
+	floor.CFrame = CFrame.new(coal.Position.X, bottom + 0.03, coal.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
 end
 
 function Station:contentsTopY()

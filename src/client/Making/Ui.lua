@@ -669,10 +669,15 @@ function Ui:setPad(visible, u, v, active, ringFrac)
 		self.padDot = new("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromRGB(255, 120, 160), ZIndex = 6, Parent = pad }, { corner(11) })
 		new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Parent = self.padDot })
 		-- 1238 사용자 (폰 사진): 글씨 "여기를 눌러요" + 판을 가리키는 아래 화살표 (글·화살표만, 붓기 판 동작은 그대로)
-		local arrowSize = self.hintSize + 12
-		label({ Text = "여기를 눌러요", TextSize = self.hintSize, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -(arrowSize + 4)), Size = UDim2.new(1, 0, 0, self.hintSize + 4), ZIndex = 5, Parent = pad })
-		local arrow = label({ Text = "▼", TextSize = arrowSize, TextColor3 = Color3.fromRGB(255, 120, 160), TextStrokeColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -2), Size = UDim2.fromOffset(arrowSize + 8, arrowSize + 2), ZIndex = 5, Parent = pad })
-		TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0.5, 0, 0, 4) }):Play()
+		-- 1241 사용자 (사진 65): "화살표 크기 줄이고 글씨랑 한 줄 되도록" → "여기를 눌러요 ▼" 한 줄, 화살표는 글씨 높이(▼ 글리프가 작아서 +8), 살짝만 까딱임
+		local h = self.hintSize + 6
+		local row = new("Frame", { Name = "PadTip", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -4), Size = UDim2.new(1, 0, 0, h), ZIndex = 5, Parent = pad })
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = row })
+		local text = label({ Text = "여기를 눌러요", TextSize = self.hintSize, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, h), LayoutOrder = 1, ZIndex = 5, Parent = row })
+		text.TextXAlignment = Enum.TextXAlignment.Center
+		local slot = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(self.hintSize + 6, h), LayoutOrder = 2, ZIndex = 5, Parent = row })
+		local arrow = label({ Text = "▼", TextSize = self.hintSize + 8, TextColor3 = Color3.fromRGB(255, 120, 160), TextStrokeColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -1), Size = UDim2.fromOffset(self.hintSize + 4, h), ZIndex = 5, Parent = slot })
+		TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0.5, 0, 0.5, 2) }):Play()
 		self.pad = pad
 	end
 	self.pad.Visible = visible
