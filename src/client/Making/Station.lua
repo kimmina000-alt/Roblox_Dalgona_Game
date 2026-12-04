@@ -294,7 +294,7 @@ function Station:coverBrazierHole()
 end
 
 -- ── 가스 버너 (묶음 1243) ──
--- 손잡이가 도는 축: 손잡이가 납작한 원기둥이면 그 축(가장 얇은 쪽, 에셋 Knob = 1202 glb Cylinder.012 · 만든 주황 손잡이 모두),
+-- 손잡이가 도는 축: 손잡이가 납작한 원기둥이면 그 축(가장 얇은 쪽, 에셋 손잡이 = Studio GasBurner Cylinder2 · 만든 주황 손잡이 모두),
 -- 아니면 버너 가운데(그릇 불빛 판)에서 손잡이 쪽 수평 방향
 function Station:knobAxis()
 	local cf, sz = self.knobRest, self.Knob.Size

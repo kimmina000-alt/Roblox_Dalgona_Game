@@ -802,7 +802,7 @@ end
 -- 화로 업그레이드 Lv5(G.hasBurner)인 플레이어 작업대만. 에셋 ServerStorage.Assets[BURNER_ASSETS]가 없으면 예전 화로 그대로.
 -- 버너는 Brazier 모델 안(이름 Burner)에 넣어 lowerBrazier·ViewScale·Toon이 그대로 같이 움직이게 하고,
 -- 화로 몸통·연탄·불씨·철망은 투명하게 숨김(속성 BurnerT에 원래 값). 연탄 파티클·불빛은 끔.
---   Burner.BurnerKnob = 돌리는 손잡이 (에셋에 Knob 이름 부품이 없으면 주황 원기둥을 만듦)
+--   Burner.BurnerKnob = 돌리는 손잡이 (에셋에 손잡이 부품이 없으면 주황 원기둥을 만듦, 아래 BURNER_ROLES)
 --   Burner.BurnerGlow = 그릇 안 불빛 판 (Neon, 처음엔 투명 = 불 꺼짐). 안에 PointLight BurnerLight
 --   클라이언트 Making/Station·BurnerLight가 손잡이 돌리기·불 켜기를 그림
 -- 높이: 버너 바닥 = 테이블 윗면(TableTop, 없으면 HandTable). 그만큼 화로를 덜 내림(속성 BurnerDrop) → GrillTopY = 버너 윗면,
@@ -810,6 +810,7 @@ end
 local BURNER_ASSETS = { "GasBurner", "BurnerMesh", "Burner" }
 local BURNER_WIDTH = 2.3 -- 버너 그릇(윗부분) 지름: 국자 그릇(지름 1.7)보다 조금 넓게
 local BURNER_KNOB_DIR = Vector3.new(0.45, 0, 1).Unit -- 작업대 기준 손잡이 방향: 앞(+Z), 국자 손잡이(왼쪽 앞)와 안 겹치게 조금 오른쪽
+local BURNER_CAN_DIR = Vector3.new(-0.6, 0, -0.8).Unit -- 부탄 캔: 작업대 기준 뒤 왼쪽 (손잡이 반대편)
 local BURNER_HIDE = { Body = true, WornBody = true, Briquette = true, BriquetteBurnt = true, Ember = true, Grill = true, Band = true, Band2 = true, HoleFloor = true }
 
 local function burnerTemplate()
@@ -827,20 +828,22 @@ local function burnerTemplate()
 end
 Builder.burnerTemplate = burnerTemplate
 
--- 부품 찾기 (PM 2026-12-05 정한 순서): ① 3D 세션이 붙인 이름 Knob·Bowl·Body·Can → ② 1202 store.glb 원래 이름
--- (몸체 Cylinder · 그릇 Cylinder.005 · 캔 Cylinder.010 · 손잡이 Cylinder.012) → ③ 이름에 들어간 낱말·속성 BurnerRole.
--- 손잡이를 끝내 못 찾으면 makeBurner가 주황 손잡이를 만들어 붙임. 이름은 대소문자 무시
+-- 부품 찾기 (PM 2026-12-05 정한 순서): ① 이름 Knob·Bowl·Body·Can → ② 1202 store.glb 원래 이름 → ③ 이름에 들어간 낱말·속성 BurnerRole.
+-- 손잡이를 끝내 못 찾으면 makeBurner가 주황 손잡이를 만들어 붙임. 이름은 대소문자 무시.
+-- Studio GasBurner (2026-12-05 가져옴) 원래 이름: 몸체 Cylinder · 몸체 옆 밸브와 손잡이 Cylinder2 (사진 71 흰 동그라미, 몸체 메시의
+-- 두 번째 재질이라 나뉨) · 그릇 Cylinder.005 · 따로 선 부탄 캔 Cylinder.010 · 캔 위 꼭지 Cylinder.012 (손잡이 아님: 캔 꼭대기에 있음)
 local BURNER_ROLES = {
-	knob = { names = { "knob", "cylinder.012" }, words = { "knob", "손잡이" } },
+	knob = { names = { "knob", "cylinder2" }, words = { "knob", "손잡이" } },
 	bowl = { names = { "bowl", "cylinder.005" }, words = { "bowl", "그릇" } },
 	body = { names = { "body", "cylinder" }, words = { "body", "몸체" } },
 	can = { names = { "can", "cylinder.010" }, words = { "can", "캔" } },
+	cap = { names = { "cap", "cylinder.012" }, words = { "cap", "뚜껑" } },
 }
-local function findRole(root, role)
+local function findRole(root, role, skip)
 	local r = BURNER_ROLES[role]
 	local parts = {}
 	for _, d in ipairs(root:GetDescendants()) do
-		if d:IsA("BasePart") then
+		if d:IsA("BasePart") and not (skip and skip(d)) then
 			table.insert(parts, d)
 		end
 	end
@@ -930,10 +933,25 @@ local function makeBurner(tpl, ws, x, bottomY, z)
 	else
 		c.Size = c.Size * k
 	end
-	local knob = findRole(m, "knob")
 	local bowl = findRole(m, "bowl")
 	local body = findRole(m, "body") or bowl
 	local can = findRole(m, "can")
+	-- 캔 꼭대기에 얹힌 부품은 이름이 Knob이어도 캔 꼭지(뚜껑)로 봄 (Studio GasBurner 2026-12-05: 캔 위 Cylinder.012가 Knob으로 이름 바뀜,
+	-- 진짜 돌리는 손잡이는 몸체 옆 Cylinder2) → 손잡이 후보에서 빼고 캔과 같이 옮김
+	local onCan = {}
+	if can then
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") and d ~= can then
+				local dx = Vector3.new(d.Position.X - can.Position.X, 0, d.Position.Z - can.Position.Z).Magnitude
+				if dx < flat(can) / 2 and d.Position.Y > can.Position.Y then
+					onCan[d] = true
+				end
+			end
+		end
+	end
+	local knob = findRole(m, "knob", function(d)
+		return onCan[d] == true
+	end)
 	local wr = ws:GetPivot().Rotation
 	local want = wr:VectorToWorldSpace(BURNER_KNOB_DIR)
 	local function center()
@@ -957,6 +975,22 @@ local function makeBurner(tpl, ws, x, bottomY, z)
 	elseif can then
 		local back = wr:VectorToWorldSpace(Vector3.new(0, 0, -1))
 		turn(can.Position - center(), back)
+	end
+	-- 부탄 캔(+꼭지)은 에셋에서 몸체와 멀리 떨어져 있어(크기 맞춘 뒤 약 3.5) 탁자 밖으로 나감 → 몸체 뒤 왼쪽에 붙여 세움
+	if can and body and can ~= body then
+		local cap = findRole(m, "cap")
+		if cap then
+			onCan[cap] = true
+		end
+		local dir = wr:VectorToWorldSpace(BURNER_CAN_DIR)
+		local o = center()
+		-- 바닥도 몸체 바닥에 맞춤 (에셋에서는 캔이 조금 떠 있음)
+		local canAt = Vector3.new(o.X, body.Position.Y - body.Size.Y / 2 + can.Size.Y / 2, o.Z) + dir * (flat(body) / 2 + flat(can) / 2 + 0.15)
+		local mv = canAt - can.Position
+		can.CFrame += mv
+		for p in pairs(onCan) do
+			p.CFrame += mv
+		end
 	end
 	local cf, sz = m:GetBoundingBox()
 	local o = center()
@@ -993,7 +1027,11 @@ local function makeBurner(tpl, ws, x, bottomY, z)
 	glow.Name = "BurnerGlow"
 	glow.Shape = Enum.PartType.Cylinder
 	glow.Size = Vector3.new(0.04, gd, gd)
-	glow.CFrame = CFrame.new(x, gy, z) * CFrame.Angles(0, 0, math.rad(90))
+	local gx, gz = x, z
+	if bowl then
+		gx, gz = bowl.Position.X, bowl.Position.Z
+	end
+	glow.CFrame = CFrame.new(gx, gy, gz) * CFrame.Angles(0, 0, math.rad(90))
 	glow.Color = Color3.fromRGB(255, 70, 30)
 	glow.Material = Enum.Material.Neon
 	glow.Transparency = 1

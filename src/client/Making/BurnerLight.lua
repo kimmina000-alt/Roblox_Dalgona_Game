@@ -22,7 +22,7 @@ function BurnerLight.run(ctx)
 		return true
 	end
 	local cam = workspace.CurrentCamera
-	ui:say("손잡이를 돌려 불을 켜요", "주황 손잡이를 누른 채 돌려요")
+	ui:say("손잡이를 돌려 불을 켜요", "손잡이를 누른 채 돌려요")
 	local angle = 0
 	local grabbing = false
 	local seen = P.presses
@@ -43,7 +43,7 @@ function BurnerLight.run(ctx)
 			grabbing = (P.pos - ks).Magnitude <= GRAB_PX
 			lastA = nil
 			if not grabbing then
-				ui:hint("주황 손잡이를 눌러요")
+				ui:hint("손잡이를 눌러요")
 			end
 		end
 		if grabbing and not P.down then
