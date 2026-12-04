@@ -66,6 +66,7 @@ function Station.new(m)
 		-- 보이는 누름판 메시를 판정용 원판(Disc) 가운데에 맞춤: 편집 틀에서 메시만 옆으로 밀리면 누를 때 달고나와
 		-- 비켜나 보임 (2026-11-23 "누름판이 달고나와 살짝 옆으로"). 높이는 그대로
 		self:centerLadleMesh()
+		self:coverBrazierHole()
 		local disc, pm = self.Presser:FindFirstChild("Disc"), self.Presser:FindFirstChild("Mesh")
 		if disc and pm and pm:IsA("BasePart") then
 			local off = pm.Position - disc.Position
@@ -243,6 +244,31 @@ function Station:fitContents()
 			top:SetAttribute("PourOrigT", c.Transparency)
 		end
 	end
+end
+
+-- 화로 구멍 바닥 (1238 사용자 폰 사진: 녹이기 화면에서 연탄이 없거나 작을 때 화로 가운데 구멍으로 테이블 윗면이 보임).
+-- 화로는 바닥이 뚫린 메시라서, 테이블 윗면 바로 위에 어두운 재 색 원판을 깔아 가림 (내 화면에서만, 한 번 만들고 다시 씀)
+function Station:coverBrazierHole()
+	local br, top = self.Brazier, self.model:FindFirstChild("TableTop")
+	if not (br and top and top:IsA("BasePart")) then
+		return
+	end
+	local cf, size = br:GetBoundingBox()
+	local d = math.min(size.X, size.Z) * 0.7
+	local y = top.Position.Y + top.Size.Y / 2 + 0.02
+	local floor = br:FindFirstChild("HoleFloor")
+	if not floor then
+		floor = Instance.new("Part")
+		floor.Name = "HoleFloor"
+		floor.Shape = Enum.PartType.Cylinder
+		floor.Anchored, floor.CanCollide, floor.CanQuery, floor.CanTouch, floor.CastShadow = true, false, false, false, false
+		floor.Material = Enum.Material.Slate
+		floor.Color = Color3.fromRGB(38, 32, 30)
+		floor.TopSurface, floor.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		floor.Parent = br
+	end
+	floor.Size = Vector3.new(0.04, d, d)
+	floor.CFrame = CFrame.new(cf.Position.X, y, cf.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
 end
 
 function Station:contentsTopY()

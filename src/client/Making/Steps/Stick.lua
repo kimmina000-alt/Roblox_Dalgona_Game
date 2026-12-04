@@ -124,7 +124,7 @@ function Stick.place(ctx)
 	local cf = m.PrimaryPart.CFrame
 	st.stickModel = m
 	st.stickPlace = place
-	ui:say("아이스크림 막대를 반죽에 꽂아요", "막대를 끌어 반죽 가장자리에 얹어요 · 눌러만 줘도 꽂혀요")
+	ui:say("달고나 막대를 반죽에 꽂아요", "막대를 끌어 반죽 가장자리에 얹어요 · 눌러만 줘도 꽂혀요")
 	local cam = workspace.CurrentCamera
 	local seen = P.presses
 	local grabbing, anchor, cf0, t0 = false, nil, nil, 0
