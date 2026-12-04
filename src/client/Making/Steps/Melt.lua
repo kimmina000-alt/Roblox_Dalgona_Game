@@ -13,6 +13,7 @@ local Heat = require(Making:WaitForChild("Heat"))
 local SugarLook = require(Making:WaitForChild("SugarLook"))
 local Sfx = require(Making:WaitForChild("Sfx"))
 local CameraRig = require(Making:WaitForChild("CameraRig"))
+local BurnerLight = require(Making:WaitForChild("BurnerLight"))
 
 local Melt = {}
 
@@ -46,6 +47,12 @@ function Melt.run(ctx)
 	CameraRig.track(function()
 		return S.Bowl.Position - Stir.screenUp() * 0.3
 	end)
+	-- 가스 버너(1243)면 먼저 손잡이를 돌려 불을 켬 (켜는 시간은 녹이기 기록 밖)
+	if S.Burner and not S.burnerOn then
+		if not BurnerLight.run(ctx) then
+			return nil
+		end
+	end
 	local cfg = Config.Melt
 	local rec = { t0 = ctx.now(), green = 0, tempOk = 0, scorch = 0, burn = 0, burnt = false, samples = {} }
 	local stir = Stir.new()

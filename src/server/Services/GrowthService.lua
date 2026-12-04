@@ -1204,6 +1204,17 @@ local function syncHelpers(player, d)
 			end
 		end
 	end
+	-- 가스 버너 (묶음 1243): 화로 Lv5면 손 작업대 화로 → 버너 (에셋이 없으면 setBurner가 화로 그대로 둠).
+	-- 만드는 중에는 바꾸지 않음 (국자·카메라 높이가 바뀜) → 끝난 뒤 데이터가 바뀔 때 (제작 결과 저장) 다시 맞춤
+	if ws and player:GetAttribute("Making") ~= true then
+		local want = G.hasBurner(d)
+		if (ws:GetAttribute("Burner") == true) ~= want then
+			local ok, err = pcall(WorkstationBuilder.setBurner, ws, want)
+			if not ok then
+				warn("[Growth] setBurner failed", err)
+			end
+		end
+	end
 	-- 화로 연탄 모습 = 저장된 남은 양 (D44, 화로 알바가 태운 것·자리 비운 동안 쓴 것도)
 	local coal = tonumber(d.coalLeft) or 1
 	if ws and math.abs((ws:GetAttribute("CoalLeft") or 1) - coal) > 0.001 then

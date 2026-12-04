@@ -282,6 +282,9 @@ end
 function Builder.setCoal(ws, left)
 	left = math.clamp(left, 0, 1)
 	ws:SetAttribute("CoalLeft", left)
+	if ws:GetAttribute("Burner") then
+		return -- 가스 버너: 연탄은 숨긴 채로 (applyCoal이 다시 보이게 하지 않게)
+	end
 	applyCoal(ws:FindFirstChild("Brazier"), left)
 end
 
@@ -754,6 +757,12 @@ end
 Builder.BRAZIER_DROP = 2.4 -- 철망이 테이블 윗면 위 약 1.4에 오게 (원래 약 3.8)
 function Builder.lowerBrazier(ws, drop)
 	drop = drop or Builder.BRAZIER_DROP
+	-- 버너(묶음 1243)는 언제나 테이블 위에 서므로 내린 양이 따로 정해져 있음 (BurnerDrop). 부른 값은 BrazierDropBase에 남김
+	ws:SetAttribute("BrazierDropBase", drop)
+	local bd = ws:GetAttribute("BurnerDrop")
+	if type(bd) == "number" then
+		drop = bd
+	end
 	local d = drop - (ws:GetAttribute("BrazierDrop") or 0)
 	if math.abs(d) < 1e-3 then
 		return
@@ -786,6 +795,337 @@ function Builder.lowerBrazier(ws, drop)
 		end
 	end
 	ws:SetAttribute("BrazierDrop", drop)
+end
+
+-- ── 가스 버너 (묶음 1243, 사용자: "연탄화로 레벨업하면 해당 버너로 업그레이드. 하얀색 동그라미 버튼 돌리면
+-- 녹색 동그라미 속 안쪽에 불 붙어서 붉어지게. 위에 국자 올리고 연탄화로랑 역할은 동일") ──
+-- 화로 업그레이드 Lv5(G.hasBurner)인 플레이어 작업대만. 에셋 ServerStorage.Assets[BURNER_ASSETS]가 없으면 예전 화로 그대로.
+-- 버너는 Brazier 모델 안(이름 Burner)에 넣어 lowerBrazier·ViewScale·Toon이 그대로 같이 움직이게 하고,
+-- 화로 몸통·연탄·불씨·철망은 투명하게 숨김(속성 BurnerT에 원래 값). 연탄 파티클·불빛은 끔.
+--   Burner.BurnerKnob = 돌리는 손잡이 (에셋에 손잡이 부품이 없으면 주황 원기둥을 만듦, 아래 BURNER_ROLES)
+--   Burner.BurnerGlow = 그릇 안 불빛 판 (Neon, 처음엔 투명 = 불 꺼짐). 안에 PointLight BurnerLight
+--   클라이언트 Making/Station·BurnerLight가 손잡이 돌리기·불 켜기를 그림
+-- 높이: 버너 바닥 = 테이블 윗면(TableTop, 없으면 HandTable). 그만큼 화로를 덜 내림(속성 BurnerDrop) → GrillTopY = 버너 윗면,
+-- 국자·알바 국자·CameraRig(BrazierDrop)도 같이 따라 올라감. 작업대 속성 Burner = true
+local BURNER_ASSETS = { "GasBurner", "BurnerMesh", "Burner" }
+local BURNER_WIDTH = 2.3 -- 버너 그릇(윗부분) 지름: 국자 그릇(지름 1.7)보다 조금 넓게
+local BURNER_KNOB_DIR = Vector3.new(0.45, 0, 1).Unit -- 작업대 기준 손잡이 방향: 앞(+Z), 국자 손잡이(왼쪽 앞)와 안 겹치게 조금 오른쪽
+local BURNER_CAN_DIR = Vector3.new(-0.6, 0, -0.8).Unit -- 부탄 캔: 작업대 기준 뒤 왼쪽 (손잡이 반대편)
+local BURNER_HIDE = { Body = true, WornBody = true, Briquette = true, BriquetteBurnt = true, Ember = true, Grill = true, Band = true, Band2 = true, HoleFloor = true }
+
+local function burnerTemplate()
+	local assets = game:GetService("ServerStorage"):FindFirstChild("Assets")
+	if not assets then
+		return nil
+	end
+	for _, n in ipairs(BURNER_ASSETS) do
+		local t = assets:FindFirstChild(n)
+		if t and (t:IsA("Model") or t:IsA("BasePart")) then
+			return t
+		end
+	end
+	return nil
+end
+Builder.burnerTemplate = burnerTemplate
+
+-- 부품 찾기 (PM 2026-12-05 정한 순서): ① 이름 Knob·Bowl·Body·Can → ② 1202 store.glb 원래 이름 → ③ 이름에 들어간 낱말·속성 BurnerRole.
+-- 손잡이를 끝내 못 찾으면 makeBurner가 주황 손잡이를 만들어 붙임. 이름은 대소문자 무시.
+-- Studio GasBurner (2026-12-05 가져옴) 원래 이름: 몸체 Cylinder · 몸체 옆 밸브와 손잡이 Cylinder2 (사진 71 흰 동그라미, 몸체 메시의
+-- 두 번째 재질이라 나뉨) · 그릇 Cylinder.005 · 따로 선 부탄 캔 Cylinder.010 · 캔 위 꼭지 Cylinder.012 (손잡이 아님: 캔 꼭대기에 있음)
+local BURNER_ROLES = {
+	knob = { names = { "knob", "cylinder2" }, words = { "knob", "손잡이" } },
+	bowl = { names = { "bowl", "cylinder.005" }, words = { "bowl", "그릇" } },
+	body = { names = { "body", "cylinder" }, words = { "body", "몸체" } },
+	can = { names = { "can", "cylinder.010" }, words = { "can", "캔" } },
+	cap = { names = { "cap", "cylinder.012" }, words = { "cap", "뚜껑" } },
+}
+local function findRole(root, role, skip)
+	local r = BURNER_ROLES[role]
+	local parts = {}
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("BasePart") and not (skip and skip(d)) then
+			table.insert(parts, d)
+		end
+	end
+	for _, name in ipairs(r.names) do
+		for _, d in ipairs(parts) do
+			if d.Name:lower() == name then
+				return d
+			end
+		end
+	end
+	for _, d in ipairs(parts) do
+		if d:GetAttribute("BurnerRole") == role then
+			return d
+		end
+	end
+	for _, w in ipairs(r.words) do
+		for _, d in ipairs(parts) do
+			if d.Name:lower():find(w, 1, true) then
+				return d
+			end
+		end
+	end
+	return nil
+end
+
+local function tableSurface(ws)
+	local top = ws:FindFirstChild("TableTop") or ws:FindFirstChild("HandTable")
+	if top and top:IsA("BasePart") then
+		return top.Position.Y + top.Size.Y / 2
+	end
+	return nil
+end
+
+local function hideBrazierLook(b, hide)
+	for _, p in ipairs(b:GetDescendants()) do
+		if p:IsA("BasePart") and (BURNER_HIDE[p.Name] or p.Name:sub(1, 4) == "Hole") then
+			if hide then
+				if p:GetAttribute("BurnerT") == nil then
+					p:SetAttribute("BurnerT", p.Transparency)
+				end
+				p.Transparency = 1
+			elseif p:GetAttribute("BurnerT") ~= nil then
+				p.Transparency = p:GetAttribute("BurnerT")
+				p:SetAttribute("BurnerT", nil)
+			end
+		elseif p:IsA("ParticleEmitter") or p:IsA("PointLight") then
+			if hide then
+				if p:GetAttribute("BurnerOn") == nil then
+					p:SetAttribute("BurnerOn", p.Enabled)
+				end
+				p.Enabled = false
+			elseif p:GetAttribute("BurnerOn") ~= nil then
+				p.Enabled = p:GetAttribute("BurnerOn")
+				p:SetAttribute("BurnerOn", nil)
+			end
+		end
+	end
+end
+
+-- 에셋을 복제해 그릇(없으면 몸체·전체) 지름을 BURNER_WIDTH로 맞추고, 그릇 가운데를 (x, z)에, 바닥을 bottomY에 놓음.
+-- 방향: 손잡이 부품이 있으면 손잡이가 BURNER_KNOB_DIR(앞)을 보게, 없고 부탄 캔이 있으면 캔이 뒤(손님 쪽)로 가게
+local function makeBurner(tpl, ws, x, bottomY, z)
+	local m = Instance.new("Model")
+	m.Name = "Burner"
+	local c = tpl:Clone()
+	c.Parent = m
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+		elseif d:IsA("Script") or d:IsA("LocalScript") then
+			d:Destroy()
+		end
+	end
+	if c:IsA("BasePart") then
+		c.Anchored = true
+	end
+	local function flat(p)
+		return math.max(p.Size.X, p.Size.Z)
+	end
+	local ref = findRole(m, "bowl") or findRole(m, "body")
+	local _, size = m:GetBoundingBox()
+	local k = BURNER_WIDTH / math.max(ref and flat(ref) or math.max(size.X, size.Z), 0.01)
+	if c:IsA("Model") then
+		c:ScaleTo(c:GetScale() * k)
+	else
+		c.Size = c.Size * k
+	end
+	local bowl = findRole(m, "bowl")
+	local body = findRole(m, "body") or bowl
+	local can = findRole(m, "can")
+	-- 캔 꼭대기에 얹힌 부품은 이름이 Knob이어도 캔 꼭지(뚜껑)로 봄 (Studio GasBurner 2026-12-05: 캔 위 Cylinder.012가 Knob으로 이름 바뀜,
+	-- 진짜 돌리는 손잡이는 몸체 옆 Cylinder2) → 손잡이 후보에서 빼고 캔과 같이 옮김
+	local onCan = {}
+	if can then
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") and d ~= can then
+				local dx = Vector3.new(d.Position.X - can.Position.X, 0, d.Position.Z - can.Position.Z).Magnitude
+				if dx < flat(can) / 2 and d.Position.Y > can.Position.Y then
+					onCan[d] = true
+				end
+			end
+		end
+	end
+	local knob = findRole(m, "knob", function(d)
+		return onCan[d] == true
+	end)
+	local wr = ws:GetPivot().Rotation
+	local want = wr:VectorToWorldSpace(BURNER_KNOB_DIR)
+	local function center()
+		if body then
+			return body.Position
+		end
+		return (m:GetBoundingBox()).Position
+	end
+	-- 돌리기: from(지금 방향)이 to(원하는 방향)가 되게 몸체 가운데를 축으로
+	local function turn(from, to)
+		local v = Vector3.new(from.X, 0, from.Z)
+		if v.Magnitude < 1e-3 then
+			return
+		end
+		local a = math.atan2(v.X, v.Z) - math.atan2(to.X, to.Z)
+		local o = center()
+		m:PivotTo(CFrame.new(o) * CFrame.Angles(0, -a, 0) * CFrame.new(o):Inverse() * m:GetPivot())
+	end
+	if knob then
+		turn(knob.Position - center(), want)
+	elseif can then
+		local back = wr:VectorToWorldSpace(Vector3.new(0, 0, -1))
+		turn(can.Position - center(), back)
+	end
+	-- 부탄 캔(+꼭지)은 에셋에서 몸체와 멀리 떨어져 있어(크기 맞춘 뒤 약 3.5) 탁자 밖으로 나감 → 몸체 뒤 왼쪽에 붙여 세움
+	if can and body and can ~= body then
+		local cap = findRole(m, "cap")
+		if cap then
+			onCan[cap] = true
+		end
+		local dir = wr:VectorToWorldSpace(BURNER_CAN_DIR)
+		local o = center()
+		-- 바닥도 몸체 바닥에 맞춤 (에셋에서는 캔이 조금 떠 있음)
+		local canAt = Vector3.new(o.X, body.Position.Y - body.Size.Y / 2 + can.Size.Y / 2, o.Z) + dir * (flat(body) / 2 + flat(can) / 2 + 0.15)
+		local mv = canAt - can.Position
+		can.CFrame += mv
+		for p in pairs(onCan) do
+			p.CFrame += mv
+		end
+	end
+	local cf, sz = m:GetBoundingBox()
+	local o = center()
+	m:PivotTo(m:GetPivot() + Vector3.new(x - o.X, bottomY - (cf.Position.Y - sz.Y / 2), z - o.Z))
+	cf, sz = m:GetBoundingBox()
+	local topY = (bowl and bowl.Position.Y + bowl.Size.Y / 2) or (cf.Position.Y + sz.Y / 2)
+	if not knob then
+		-- 손잡이가 따로 없음: 몸체 앞 옆면에 주황 손잡이 (사진의 하얀 동그라미)
+		local bb = body or bowl
+		local r = bb and flat(bb) / 2 or BURNER_WIDTH / 2
+		local hy = bb and (bb.Position.Y - bb.Size.Y * 0.1) or (bottomY + sz.Y * 0.28)
+		local pos = Vector3.new(x, hy, z) + want * (r + 0.1)
+		knob = Instance.new("Part")
+		knob.Shape = Enum.PartType.Cylinder
+		knob.Size = Vector3.new(0.3, 0.42, 0.42)
+		knob.CFrame = CFrame.lookAt(pos, pos + want) * CFrame.Angles(0, math.rad(90), 0) -- 원기둥 축(X) = 바깥쪽
+		knob.Color = Color3.fromRGB(240, 120, 40)
+		knob.Material = Enum.Material.SmoothPlastic
+		knob.Anchored = true
+		knob.CanCollide = false
+		knob.Parent = m
+	end
+	knob.Name = "BurnerKnob"
+	-- 손잡이 제자리 = 몸체 기준 상대 위치 (클라 Station:knobRestCF). 클라는 내 화면 줄이기(ViewScale)로 몸체 크기·자리가 바뀌므로
+	-- 절대 CFrame을 기억하면 줄인 값을 원래 크기로 잘못 알고 한 번 더 줄여 손잡이가 몸체 속으로 들어감 (1243 시험 16-17)
+	local kb = body or bowl
+	if kb and kb ~= knob then
+		knob:SetAttribute("RestRel", kb.CFrame:ToObjectSpace(knob.CFrame))
+		knob:SetAttribute("RestBodyX", kb.Size.X)
+		knob:SetAttribute("RestBody", kb.Name)
+	end
+	-- 그릇 안 불빛 판: 그릇 부품이 있으면 그 안쪽 (윗면에서 높이의 35% 아래), 없으면 윗면에서 조금 아래
+	local gd, gy
+	if bowl then
+		gd = flat(bowl) * 0.72
+		gy = bowl.Position.Y + bowl.Size.Y * 0.15
+	else
+		gd = BURNER_WIDTH * 0.6
+		gy = topY - sz.Y * 0.2
+	end
+	local glow = Instance.new("Part")
+	glow.Name = "BurnerGlow"
+	glow.Shape = Enum.PartType.Cylinder
+	glow.Size = Vector3.new(0.04, gd, gd)
+	local gx, gz = x, z
+	if bowl then
+		gx, gz = bowl.Position.X, bowl.Position.Z
+	end
+	glow.CFrame = CFrame.new(gx, gy, gz) * CFrame.Angles(0, 0, math.rad(90))
+	glow.Color = Color3.fromRGB(255, 70, 30)
+	glow.Material = Enum.Material.Neon
+	glow.Transparency = 1
+	glow.Anchored = true
+	glow.CanCollide = false
+	glow.CanTouch = false
+	glow.CanQuery = false
+	glow.CastShadow = false
+	glow.Parent = m
+	local light = Instance.new("PointLight")
+	light.Name = "BurnerLight"
+	light.Color = Color3.fromRGB(255, 110, 50)
+	light.Range = 7
+	light.Brightness = 0
+	light.Enabled = false
+	light.Parent = glow
+	return m, topY
+end
+
+local function moveLadles(ws, dy)
+	if math.abs(dy) < 1e-4 then
+		return
+	end
+	local up = Vector3.new(0, dy, 0)
+	for _, c in ipairs(ws:GetChildren()) do
+		if c.Name == "Ladle" or c.Name:sub(1, 11) == "HelperLadle" then
+			c:PivotTo(c:GetPivot() + up)
+			local ctr = c:GetAttribute("Center")
+			if typeof(ctr) == "Vector3" then
+				c:SetAttribute("Center", ctr + up)
+			end
+		end
+	end
+end
+
+-- on = true: 에셋이 있으면 버너로 (true 돌려줌), 없으면 화로 그대로 (false). on = false: 화로로 되돌림
+function Builder.setBurner(ws, on)
+	local b = ws:FindFirstChild("Brazier")
+	if not b then
+		return false
+	end
+	local have = b:FindFirstChild("Burner")
+	if on and have then
+		return true
+	end
+	if not on and not have then
+		return false
+	end
+	local base = ws:GetAttribute("BrazierDropBase") or ws:GetAttribute("BrazierDrop") or 0
+	local cur = ws:GetAttribute("BrazierDrop") or 0
+	local grill = b:GetAttribute("GrillTopY")
+	if on then
+		local tpl = burnerTemplate()
+		local surface = tableSurface(ws)
+		local body = b:FindFirstChild("Body")
+		if not (tpl and surface and body and type(grill) == "number") then
+			return false
+		end
+		-- 지금 화로 높이(cur만큼 내림)에서 몸통 바닥에 버너를 세운 다음, 바닥이 테이블 윗면에 오게 BurnerDrop을 정함
+		local bodyBottom = body.Position.Y - body.Size.Y / 2
+		local burner, topY = makeBurner(tpl, ws, body.Position.X, bodyBottom, body.Position.Z)
+		hideBrazierLook(b, true)
+		burner.Parent = b
+		b:SetAttribute("GrillDeltaNoBurner", grill - (topY + 0.02)) -- 되돌릴 때: 화로 철망 = 버너 윗면 + 이 값
+		b:SetAttribute("GrillTopY", topY + 0.02)
+		moveLadles(ws, topY + 0.02 - grill)
+		ws:SetAttribute("Burner", true)
+		ws:SetAttribute("BurnerDrop", cur - (surface - bodyBottom))
+		ws:SetAttribute("BrazierDrop", cur)
+		Builder.lowerBrazier(ws, base)
+		return true
+	end
+	-- 되돌리기
+	local delta = b:GetAttribute("GrillDeltaNoBurner")
+	have:Destroy()
+	hideBrazierLook(b, false)
+	ws:SetAttribute("Burner", nil)
+	if type(delta) == "number" and type(grill) == "number" then
+		b:SetAttribute("GrillTopY", grill + delta)
+		moveLadles(ws, delta)
+	end
+	b:SetAttribute("GrillDeltaNoBurner", nil)
+	ws:SetAttribute("BurnerDrop", nil)
+	Builder.lowerBrazier(ws, base)
+	Builder.setCoal(ws, ws:GetAttribute("CoalLeft") or 1)
+	return false
 end
 
 -- 노점 배치 (2026-11-21 사용자: "연탄화로는 땅 위에 테이블 옆에", "테이블 길이를 줄여", "나무젓가락 소다통 옆으로")
@@ -1213,6 +1553,9 @@ local function setShown(root, shown)
 end
 
 local function wornBrazier(ws, worn)
+	if ws:GetAttribute("Burner") then
+		return -- 가스 버너를 쓰는 동안 화로 몸통은 숨김 (Builder.setBurner)
+	end
 	local b = ws:FindFirstChild("Brazier")
 	local body = b and b:FindFirstChild("Body")
 	if not (body and body:IsA("BasePart")) then

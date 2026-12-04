@@ -292,6 +292,11 @@ G.Upgrades = {
 	table = { name = "작업대", costs = { 12500, 50000, 175000 }, desc = "달고나 보관함 +10/Lv" }, -- Lv2~4
 }
 G.UpgradeOrder = { "stove", "presser", "table" }
+-- 묶음 1243: 화로를 끝(Lv5)까지 올리면 연탄화로 대신 가스 버너 (손잡이 돌려 불 켜기, 연탄 안 씀)
+function G.hasBurner(d)
+	local ups = d and type(d.upgrades) == "table" and d.upgrades or nil
+	return ups ~= nil and ((ups.stove or 0) + 1) >= #G.Upgrades.stove.costs + 1
+end
 G.StoveBandPerLevel = 0.08 -- 적정 온도 구간 폭 ×(1 + 0.08×(Lv-1)), DEVELOPMENT_PLAN 3장 14번
 G.PresserBandPerLevel = 0.08
 G.TableStockPerLevel = 25 -- 작업대 Lv2~4마다 +25 (D42: +10 → +25, 최대 125)

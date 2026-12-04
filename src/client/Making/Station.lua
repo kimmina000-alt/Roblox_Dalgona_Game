@@ -33,11 +33,22 @@ function Station.new(m)
 	self.Bowl = self.Ladle:WaitForChild("Bowl")
 	self.Contents = self.Ladle:WaitForChild("Contents")
 	self.Flame = self.Brazier:WaitForChild("Briquette"):WaitForChild("FireAtt"):WaitForChild("Flame")
+	-- 가스 버너 (묶음 1243, 서버 WorkstationBuilder.setBurner): 화로 대신 버너. 손잡이를 돌려 불을 켜야 녹이기 시작
+	local burner = m:GetAttribute("Burner") == true and self.Brazier:FindFirstChild("Burner")
+	if burner then
+		self.Burner = burner
+		self.Knob = burner:FindFirstChild("BurnerKnob", true)
+		self.Glow = burner:FindFirstChild("BurnerGlow", true)
+		local bn = self.Knob and self.Knob:GetAttribute("RestBody")
+		self.KnobBody = type(bn) == "string" and burner:FindFirstChild(bn, true) or nil
+		self.knobRest = self.Knob and self:knobRestCF()
+		self.burnerOn = false
+	end
 
 	self.grillTop = self.Brazier:GetAttribute("GrillTopY") or (self.Bowl.Position.Y - 0.825)
 	-- 실제 철망(Grill 부품) 윗면이 더 높으면 그 값 (2026-11-22: 화로를 옮긴 뒤 속성이 1칸 낮게 남아 국자가 철망 밑으로 내려갔음)
 	for _, d in ipairs(self.Brazier:GetDescendants()) do
-		if d:IsA("BasePart") and d.Name == "Grill" then
+		if d:IsA("BasePart") and d.Name == "Grill" and not self.Burner then -- 버너면 숨긴 철망은 안 봄 (국자는 버너 위)
 			self.grillTop = math.max(self.grillTop, d.Position.Y + d.Size.Y / 2)
 		end
 	end
@@ -74,6 +85,8 @@ function Station.new(m)
 				pm.CFrame = pm.CFrame - Vector3.new(off.X, 0, off.Z)
 			end
 		end
+		-- 버너 손잡이를 몸체 옆 제자리로 (예전 판이 줄인 화면에서 남긴 자리가 있어도 바로잡음)
+		self:turnKnob(0)
 	end
 	-- 소다 통 숟가락은 안 씀 (사용자 요청 2026-11-19: 소다컵에 숟가락 삭제). 모델은 남겨 두고 이 화면에서만 숨김
 	for _, p in ipairs(self.SodaSpoon:GetDescendants()) do
@@ -254,6 +267,9 @@ end
 --   판 가장자리는 화로 벽 속에 묻혀 안 보이고, 연탄이 작아져도(setCoal은 바닥을 그대로 두고 높이만 줄임) 구멍 아래는 재 색 바닥으로 보임.
 -- 연탄 아래쪽이므로 연탄 불은 그대로 보임
 function Station:coverBrazierHole()
+	if self.Burner then
+		return -- 버너는 테이블 위에 서 있어 구멍이 없음
+	end
 	local br = self.Brazier
 	local coal = br and br:FindFirstChild("Briquette")
 	if not (coal and coal:IsA("BasePart")) then
@@ -279,6 +295,66 @@ function Station:coverBrazierHole()
 	floor.Color = Color3.fromRGB(84, 74, 66)
 	floor.Size = Vector3.new(0.04, d, d)
 	floor.CFrame = CFrame.new(coal.Position.X, bottom + 0.03, coal.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
+end
+
+-- ── 가스 버너 (묶음 1243) ──
+-- 손잡이가 도는 축: 손잡이가 납작한 원기둥이면 그 축(가장 얇은 쪽, 에셋 손잡이 = Studio GasBurner Cylinder2 · 만든 주황 손잡이 모두),
+-- 아니면 버너 가운데(그릇 불빛 판)에서 손잡이 쪽 수평 방향
+-- 손잡이 제자리: 서버가 넣은 몸체 기준 상대 위치(RestRel, 원래 크기 몸체 폭 RestBodyX)를 지금 몸체에 맞춰 계산.
+-- 절대 CFrame을 기억해 두면 내 화면 줄이기(ViewScale) 때 줄인 값을 원래 값으로 잘못 알아 손잡이가 몸체 속으로 들어감 (1243 시험)
+function Station:knobRestCF()
+	local b, rel, bx = self.KnobBody, self.Knob:GetAttribute("RestRel"), self.Knob:GetAttribute("RestBodyX")
+	if b and typeof(rel) == "CFrame" and type(bx) == "number" and bx > 0 then
+		return b.CFrame * (CFrame.new(rel.Position * (b.Size.X / bx)) * rel.Rotation)
+	end
+	return self.knobRest or self.Knob.CFrame
+end
+
+function Station:knobAxis()
+	self.knobRest = self:knobRestCF()
+	local cf, sz = self.knobRest, self.Knob.Size
+	local dims = { { sz.X, cf.RightVector }, { sz.Y, cf.UpVector }, { sz.Z, cf.LookVector } }
+	table.sort(dims, function(a, b)
+		return a[1] < b[1]
+	end)
+	if dims[1][1] < dims[2][1] * 0.8 then
+		return dims[1][2]
+	end
+	local c = self.Glow and self.Glow.Position or (self.Burner:GetBoundingBox()).Position
+	local v = self.knobRest.Position - c
+	v = Vector3.new(v.X, 0, v.Z)
+	return v.Magnitude > 1e-3 and v.Unit or self.knobRest.RightVector
+end
+
+-- 손잡이를 a(라디안)만큼 돌린 모습 (0 = 제자리)
+function Station:turnKnob(a)
+	if not (self.Knob and self.knobRest) then
+		return
+	end
+	-- 내 화면에서 줄인 동안(만들기 밖)은 손대지 않음: 건드리면 ViewScale이 그 값을 원래 크기로 알고 한 번 더 줄임
+	local vs = self.model:GetAttribute("ViewScale")
+	if not (vs == nil or vs == 1) then
+		return
+	end
+	local axis = self:knobAxis() -- knobRest도 지금 몸체 기준으로 새로 잼
+	local p = self.knobRest.Position
+	self.Knob.CFrame = CFrame.new(p) * CFrame.fromAxisAngle(axis, -a) * (self.knobRest - p)
+end
+
+-- 그릇 안 불빛 (0 = 꺼짐, 1 = 가장 셈): 어두운 빨강 → 밝은 주홍
+function Station:setBurnerFire(f)
+	local g = self.Glow
+	if not g then
+		return
+	end
+	f = math.clamp(f, 0, 1)
+	g.Transparency = f <= 0.001 and 1 or (0.35 - 0.3 * f)
+	g.Color = Color3.fromRGB(170, 28, 14):Lerp(Color3.fromRGB(255, 86, 36), f)
+	local light = g:FindFirstChild("BurnerLight")
+	if light then
+		light.Enabled = f > 0.001
+		light.Brightness = 2.4 * f
+	end
 end
 
 function Station:contentsTopY()
@@ -371,6 +447,11 @@ function Station:reset(keepPlaces)
 		h.part.Transparency = 0
 	end
 	self.Flame.Rate = 30
+	if self.Burner then
+		self:turnKnob(0)
+		self:setBurnerFire(0)
+		self.burnerOn = false
+	end
 	self:presserSeeThrough(false)
 	self:hidePresser(false)
 	local chosen = self.Chopsticks:FindFirstChild("Chosen")

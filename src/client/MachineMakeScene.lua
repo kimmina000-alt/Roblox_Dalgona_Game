@@ -435,7 +435,7 @@ function Scene:station()
 		ViewScale.setFull(ws, false)
 	end
 	clone.Name = "MachineStation"
-	for _, k in ipairs({ "OwnerUserId", "ViewScale", "AtInside", "ViewOrigin", "PlotIndex" }) do
+	for _, k in ipairs({ "OwnerUserId", "ViewScale", "AtInside", "ViewOrigin", "PlotIndex", "Burner" }) do -- Burner: 기계 화면은 버너 불 켜기 없음
 		clone:SetAttribute(k, nil)
 	end
 	-- 손 작업대 앞(+Z, 플레이어 쪽) = 기계 앞(-Z) → 180° 돌림 (화면 위쪽 = 기계 뒤)
