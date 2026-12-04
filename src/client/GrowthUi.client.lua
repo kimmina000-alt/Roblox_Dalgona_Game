@@ -277,6 +277,7 @@ end
 -- 가게 성장 시험 단계 이름 (서버 StoreGrowthService 머리말과 같음)
 local STORE_STAGE_NAMES = { "손 작업대", "작업대 + 파라솔", "작은 나무 노점", "중간 가게", "큰 가게" }
 
+local showConstruction -- 아래 (1237: 가게 건설 장면)
 local function render()
 	if not state or not state.growth then
 		return
@@ -314,6 +315,7 @@ local function render()
 				end)
 				if ok and type(res) == "table" and res.ok then
 					setMsg(string.format("가게가 %d단계로 커져요!", n + 1), true)
+					showConstruction(sg) -- 1237 사용자: 창을 끄고 가게가 지어지는 모습 보여 주기
 				else
 					setMsg((ok and type(res) == "table" and res.reason) or "지금은 키울 수 없어요", false)
 				end
@@ -529,6 +531,25 @@ local function render()
 		row(page, i, (g.done and "✅ " or "") .. g.text, string.format("%d / %d · 보상 %d EXP + %s", g.p, g.n, G.ExpDailyGoal, UI.won(G.Daily.rewardCoins)))
 	end
 	label({ LayoutOrder = 10, Text = "목표는 날마다(UTC) 바뀌어요", Size = UDim2.new(1, -8, 0, 22), TextSize = 15, TextColor3 = C.cream, ZIndex = 13, Parent = page })
+end
+
+-- 1237 사용자 "n단계로 키우기 누르면 가게 키우기 창 끄고 가게 건설되는 화면 보여 주기":
+-- 창을 닫고 카메라를 가게 성장 자리(폴더 속성 SiteCFrame) 앞 비스듬히 위에서 약 4초 비춘 뒤 원래 카메라로
+showConstruction = function(sg)
+	win.Visible = false
+	local site = sg:GetAttribute("SiteCFrame")
+	if typeof(site) ~= "CFrame" then
+		return
+	end
+	local cam = workspace.CurrentCamera
+	local target = site.Position + Vector3.new(0, 6, 0)
+	local from = (site * CFrame.new(0, 22, -42)).Position
+	cam.CameraType = Enum.CameraType.Scriptable
+	cam.CFrame = CFrame.lookAt(from, target)
+	game:GetService("TweenService"):Create(cam, TweenInfo.new(4, Enum.EasingStyle.Sine), { CFrame = CFrame.lookAt((site * CFrame.new(10, 18, -36)).Position, target) }):Play()
+	task.delay(4.2, function()
+		cam.CameraType = Enum.CameraType.Custom
+	end)
 end
 
 -- 가게 단계가 바뀌면 창을 다시 그림 (1236)
