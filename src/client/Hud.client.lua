@@ -619,8 +619,11 @@ local function watchMaking(screen)
 	local function sync()
 		panel.Visible = not screen.Enabled
 		menu.Visible = not screen.Enabled
+		-- 1237 사용자 "작업대 앞 진열 칸에 놓았어요 → Excellent 창 위로, 글씨 작게": 만드는 동안엔 화면 가운데쯤(완성 창 위)
 		toast.AnchorPoint = screen.Enabled and Vector2.new(0.5, 1) or Vector2.new(0.5, 0)
-		toast.Position = screen.Enabled and UDim2.new(0.5, 0, 1, -24) or UDim2.new(0.5, 0, 0, 74)
+		toast.Position = screen.Enabled and UDim2.new(0.5, 0, 0.52, -8) or UDim2.new(0.5, 0, 0, 74)
+		toastText.TextSize = screen.Enabled and 15 or 19
+		toast.Size = UDim2.fromOffset(0, screen.Enabled and 34 or 44)
 		if screen.Enabled then
 			shop.Visible = false
 		end
