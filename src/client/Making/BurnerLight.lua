@@ -11,7 +11,7 @@ local BurnerLight = {}
 local TURN = math.rad(90) -- 이만큼 돌리면 켜짐
 local HOLD_SPEED = math.rad(150) -- 누르고만 있어도 초당 이만큼 돎
 local BACK_SPEED = math.rad(360) -- 떼면 초당 이만큼 되돌아감
-local GRAB_PX = 70 -- 손잡이 화면 위치에서 이 거리(px) 안을 누르면 잡음
+local GRAB_PX = 110 -- 손잡이 화면 위치에서 이 거리(px) 안을 누르면 잡음 (1243 시험: 넉넉하게)
 local IGNITE_T = 0.4 -- 불이 붙어 밝아지는 시간
 
 -- 반환: true = 불 켜짐, nil = 그만둠(나가기)
@@ -36,7 +36,16 @@ function BurnerLight.run(ctx)
 			S:turnKnob(0)
 			return nil
 		end
-		local kp = cam:WorldToScreenPoint(S.Knob.Position)
+		-- 손잡이 부품(밸브 줄기+둥근 머리)의 가운데는 몸체 가장자리에 걸림 → 바깥쪽 둥근 머리 쪽을 가리키고 그 둘레를 잡음
+		local kpos = S.Knob.Position
+		local c = S.Glow and S.Glow.Position
+		if c then
+			local out = Vector3.new(kpos.X - c.X, 0, kpos.Z - c.Z)
+			if out.Magnitude > 1e-3 then
+				kpos += out.Unit * math.min(S.Knob.Size.X, S.Knob.Size.Z) * 0.35
+			end
+		end
+		local kp = cam:WorldToScreenPoint(kpos)
 		local ks = Vector2.new(kp.X, kp.Y)
 		if P.down and P.presses ~= seen then
 			seen = P.presses
@@ -73,7 +82,7 @@ function BurnerLight.run(ctx)
 			ticked = math.floor(angle / math.rad(30))
 		end
 		S:turnKnob(angle)
-		ui:setArrow(not grabbing and Vector2.new(ks.X, ks.Y - 10) or nil, "손잡이")
+		ui:setArrow(not grabbing and Vector2.new(ks.X, ks.Y) or nil, "손잡이")
 		if angle >= TURN - 1e-3 then
 			break
 		end

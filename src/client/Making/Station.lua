@@ -39,7 +39,9 @@ function Station.new(m)
 		self.Burner = burner
 		self.Knob = burner:FindFirstChild("BurnerKnob", true)
 		self.Glow = burner:FindFirstChild("BurnerGlow", true)
-		self.knobRest = self.Knob and self.Knob.CFrame
+		local bn = self.Knob and self.Knob:GetAttribute("RestBody")
+		self.KnobBody = type(bn) == "string" and burner:FindFirstChild(bn, true) or nil
+		self.knobRest = self.Knob and self:knobRestCF()
 		self.burnerOn = false
 	end
 
@@ -83,6 +85,8 @@ function Station.new(m)
 				pm.CFrame = pm.CFrame - Vector3.new(off.X, 0, off.Z)
 			end
 		end
+		-- 버너 손잡이를 몸체 옆 제자리로 (예전 판이 줄인 화면에서 남긴 자리가 있어도 바로잡음)
+		self:turnKnob(0)
 	end
 	-- 소다 통 숟가락은 안 씀 (사용자 요청 2026-11-19: 소다컵에 숟가락 삭제). 모델은 남겨 두고 이 화면에서만 숨김
 	for _, p in ipairs(self.SodaSpoon:GetDescendants()) do
@@ -296,7 +300,18 @@ end
 -- ── 가스 버너 (묶음 1243) ──
 -- 손잡이가 도는 축: 손잡이가 납작한 원기둥이면 그 축(가장 얇은 쪽, 에셋 손잡이 = Studio GasBurner Cylinder2 · 만든 주황 손잡이 모두),
 -- 아니면 버너 가운데(그릇 불빛 판)에서 손잡이 쪽 수평 방향
+-- 손잡이 제자리: 서버가 넣은 몸체 기준 상대 위치(RestRel, 원래 크기 몸체 폭 RestBodyX)를 지금 몸체에 맞춰 계산.
+-- 절대 CFrame을 기억해 두면 내 화면 줄이기(ViewScale) 때 줄인 값을 원래 값으로 잘못 알아 손잡이가 몸체 속으로 들어감 (1243 시험)
+function Station:knobRestCF()
+	local b, rel, bx = self.KnobBody, self.Knob:GetAttribute("RestRel"), self.Knob:GetAttribute("RestBodyX")
+	if b and typeof(rel) == "CFrame" and type(bx) == "number" and bx > 0 then
+		return b.CFrame * (CFrame.new(rel.Position * (b.Size.X / bx)) * rel.Rotation)
+	end
+	return self.knobRest or self.Knob.CFrame
+end
+
 function Station:knobAxis()
+	self.knobRest = self:knobRestCF()
 	local cf, sz = self.knobRest, self.Knob.Size
 	local dims = { { sz.X, cf.RightVector }, { sz.Y, cf.UpVector }, { sz.Z, cf.LookVector } }
 	table.sort(dims, function(a, b)
@@ -316,8 +331,14 @@ function Station:turnKnob(a)
 	if not (self.Knob and self.knobRest) then
 		return
 	end
+	-- 내 화면에서 줄인 동안(만들기 밖)은 손대지 않음: 건드리면 ViewScale이 그 값을 원래 크기로 알고 한 번 더 줄임
+	local vs = self.model:GetAttribute("ViewScale")
+	if not (vs == nil or vs == 1) then
+		return
+	end
+	local axis = self:knobAxis() -- knobRest도 지금 몸체 기준으로 새로 잼
 	local p = self.knobRest.Position
-	self.Knob.CFrame = CFrame.new(p) * CFrame.fromAxisAngle(self:knobAxis(), -a) * (self.knobRest - p)
+	self.Knob.CFrame = CFrame.new(p) * CFrame.fromAxisAngle(axis, -a) * (self.knobRest - p)
 end
 
 -- 그릇 안 불빛 (0 = 꺼짐, 1 = 가장 셈): 어두운 빨강 → 밝은 주홍

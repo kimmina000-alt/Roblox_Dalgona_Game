@@ -1014,6 +1014,14 @@ local function makeBurner(tpl, ws, x, bottomY, z)
 		knob.Parent = m
 	end
 	knob.Name = "BurnerKnob"
+	-- 손잡이 제자리 = 몸체 기준 상대 위치 (클라 Station:knobRestCF). 클라는 내 화면 줄이기(ViewScale)로 몸체 크기·자리가 바뀌므로
+	-- 절대 CFrame을 기억하면 줄인 값을 원래 크기로 잘못 알고 한 번 더 줄여 손잡이가 몸체 속으로 들어감 (1243 시험 16-17)
+	local kb = body or bowl
+	if kb and kb ~= knob then
+		knob:SetAttribute("RestRel", kb.CFrame:ToObjectSpace(knob.CFrame))
+		knob:SetAttribute("RestBodyX", kb.Size.X)
+		knob:SetAttribute("RestBody", kb.Name)
+	end
 	-- 그릇 안 불빛 판: 그릇 부품이 있으면 그 안쪽 (윗면에서 높이의 35% 아래), 없으면 윗면에서 조금 아래
 	local gd, gy
 	if bowl then
