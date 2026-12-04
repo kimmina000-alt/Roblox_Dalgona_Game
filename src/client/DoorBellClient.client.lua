@@ -4,6 +4,11 @@
 
 local BELL_ID = "rbxassetid://9125935023"
 local BELL_VOLUME = 0.6
+-- 1243 사용자 "가게 창문 열고 닫기 … 열고 닫을 때 효과음 / 가게 문 … 효과음" (Roblox 무료 소리)
+local SWING_OPEN_ID = "rbxassetid://9120839581" -- Wood Door Open Soft Close 1 (ProSoundEffects): 여닫이 문 열림 (앞 0.9초)
+local SWING_CLOSE_ID = "rbxassetid://8981398719" -- Door Shut/Close (검증 제작자): 여닫이 문 닫힘
+local WINDOW_OPEN_ID = "rbxassetid://9114748697" -- Half Glass Door 5 (ProSoundEffects): 창문 열림 (앞 1초)
+local WINDOW_CLOSE_ID = "rbxassetid://9114129140" -- Door Bang Rattle 1 (ProSoundEffects, 작게): 창문 닫힘
 
 local hooked = setmetatable({}, { __mode = "k" })
 
@@ -14,13 +19,39 @@ local function anchorPart(m)
 	return m:FindFirstChildWhichIsA("BasePart", true)
 end
 
+-- 1243: 여닫이 문(DoorKind "auto")은 문종 + 나무 문 여는 소리·닫는 소리, 창문(DoorKind "click"·"window")은 창문 여닫는 소리
 -- 1230 3차: 슈퍼 오른쪽 미닫이는 고정되고 왼쪽 나무 문이 여닫이(DoorKind "auto", 서버 AutoDoorService)로 열림 → 그 문도 문종
 local function isDoor(m)
-	return m:GetAttribute("AutoDoor") or m:GetAttribute("DoorKind") == "auto"
+	return m:GetAttribute("AutoDoor") or m:GetAttribute("DoorKind") ~= nil
+end
+
+local function newSound(part, name, id, volume)
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = id
+	s.Volume = volume
+	s.RollOffMaxDistance = 60
+	s.Parent = part
+	return s
+end
+
+-- 앞부분만 울리고 멈춤 (열고 닫는 소리가 한 파일에 같이 든 것)
+local function playFor(s, seconds)
+	s.TimePosition = 0
+	s:Play()
+	if seconds then
+		local token = {}
+		s:SetAttribute("PlayToken", tostring(token))
+		task.delay(seconds, function()
+			if s:GetAttribute("PlayToken") == tostring(token) then
+				s:Stop()
+			end
+		end)
+	end
 end
 
 local function hook(m)
-	if hooked[m] or not (m:IsA("Model") or m:IsA("Folder")) or not isDoor(m) then
+	if hooked[m] or not (m:IsA("Model") or m:IsA("Folder") or m:IsA("BasePart")) or not isDoor(m) then
 		return
 	end
 	local part = anchorPart(m)
@@ -28,16 +59,42 @@ local function hook(m)
 		return
 	end
 	hooked[m] = true
-	local s = Instance.new("Sound")
-	s.Name = "DoorBell"
-	s.SoundId = BELL_ID
-	s.Volume = BELL_VOLUME
-	s.RollOffMaxDistance = 60
-	s.Parent = part
+	local kind = m:GetAttribute("DoorKind")
+	local window = kind == "click" or kind == "window"
+	-- 골목 슈퍼 나무 문(Mk_Look 안)은 서버가 미닫이로 열어서 문종만 (AutoDoorService SLIDE_INSTEAD)
+	local swing = kind == "auto" and not m:GetAttribute("AutoDoor") and not (m.Parent and m.Parent.Name == "Mk_Look")
+	local bell = not window and newSound(part, "DoorBell", BELL_ID, BELL_VOLUME) or nil
+	local openS = (window and newSound(part, "WindowOpen", WINDOW_OPEN_ID, 0.5)) or (swing and newSound(part, "DoorOpenSfx", SWING_OPEN_ID, 0.55)) or nil
+	local closeS = (window and newSound(part, "WindowClose", WINDOW_CLOSE_ID, 0.3)) or (swing and newSound(part, "DoorCloseSfx", SWING_CLOSE_ID, 0.45)) or nil
+	-- 양쪽 창문(같은 DoorGroup)은 짝마다 소리가 나면 겹치므로 그룹에서 처음 걸린 짝만
+	if window then
+		local g = m:GetAttribute("DoorGroup")
+		if g then
+			local key = "WinGroup_" .. tostring(g)
+			if workspace:GetAttribute(key) and workspace:GetAttribute(key) ~= m:GetFullName() then
+				openS, closeS = nil, nil
+			else
+				workspace:SetAttribute(key, m:GetFullName()) -- 내 화면에서만 (클라이언트 속성)
+			end
+		end
+	end
+	local was = m:GetAttribute("DoorOpen") == true
 	m:GetAttributeChangedSignal("DoorOpen"):Connect(function()
-		if m:GetAttribute("DoorOpen") == true then
-			s.TimePosition = 0
-			s:Play()
+		local open = m:GetAttribute("DoorOpen") == true
+		if open == was then
+			return
+		end
+		was = open
+		if open then
+			if bell then
+				bell.TimePosition = 0
+				bell:Play()
+			end
+			if openS then
+				playFor(openS, window and 1.0 or 0.9)
+			end
+		elseif closeS then
+			playFor(closeS, nil)
 		end
 	end)
 end

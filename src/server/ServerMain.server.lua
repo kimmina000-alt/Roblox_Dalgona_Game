@@ -124,6 +124,7 @@ require(Services:WaitForChild("AlleyBuilder")).build()
 require(Services:WaitForChild("ShelfShopService")).init(PlayerDataService, EconomyService)
 require(Services:WaitForChild("AutoDoorService")).init() -- 새 슈퍼 미닫이 자동문 (2026-12-01)
 require(Services:WaitForChild("StoreGrowthService")).init() -- 노점→작은 가게→큰 가게 성장 시험 (1229, 단독·저장 안 함)
+require(Services:WaitForChild("GrowthCaseService")).init(PlotService) -- 성장 4단계 유리 진열장 = 작업대 앞 진열 칸 (1243)
 ProductionService.hooks.mods = GrowthService.mods
 ProductionService.hooks.canStart = EconomyService.canMake
 ProductionService.hooks.tools = EconomyService.tools -- 도구 없이 누르기·찍기 결과 거절 (D77)

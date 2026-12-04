@@ -63,8 +63,30 @@ local function workbenchArea(p)
 	end
 	return nil
 end
+-- 가게 성장 단계의 유리 진열장 (1243, 부품 속성 DisplayCase, 서버 GrowthCaseService) = 작업대 앞 진열 칸 → area "wb"
+local function caseArea(p)
+	return p:GetAttribute("DisplayCase") == true and "wb" or nil
+end
 local function areaOf(p)
-	return ROLE_AREA[p:GetAttribute("Role") or ""] or furnArea(p) or workbenchArea(p)
+	return ROLE_AREA[p:GetAttribute("Role") or ""] or furnArea(p) or workbenchArea(p) or caseArea(p)
+end
+-- 내가 주인인 성장 자리(Workspace.StoreGrowth, 속성 OwnerUserId)의 진열장 부품
+local function growthCases()
+	local list = {}
+	local f = workspace:FindFirstChild("StoreGrowth")
+	if not (f and f:GetAttribute("OwnerUserId") == player.UserId) then
+		return list
+	end
+	for _, c in ipairs(f:GetChildren()) do
+		if c:IsA("Model") and c.Name:match("^Stage%d+$") and not c:GetAttribute("Leaving") then
+			for _, d in ipairs(c:GetDescendants()) do
+				if d:IsA("BasePart") and d:GetAttribute("DisplayCase") == true then
+					table.insert(list, d)
+				end
+			end
+		end
+	end
+	return list
 end
 
 local function furniture(plot)
@@ -75,6 +97,9 @@ local function furniture(plot)
 		if area and (not stall or area == "wb") then -- 노점이면 작업대 앞 진열장만 (D70)
 			table.insert(list, d)
 		end
+	end
+	for _, d in ipairs(growthCases()) do
+		table.insert(list, d)
 	end
 	return list
 end
