@@ -570,10 +570,15 @@ local function toastLook(h) -- h = 알림 높이: 그림 비율에 맞춰 글 �
 	local k = h / TOAST_IMG_H
 	toast.Size = UDim2.fromOffset(0, h)
 	toastImg.SliceScale = k
-	toastPad.PaddingLeft = UDim.new(0, math.floor(275 * k)) -- 확성기 끝 오른쪽부터 글
+	toastPad.PaddingLeft = UDim.new(0, math.floor(290 * k)) -- 확성기·반짝이 끝(그림 x 약 285) 오른쪽부터 글
 	toastPad.PaddingRight = UDim.new(0, math.floor(70 * k))
 	toastPad.PaddingTop = UDim.new(0, math.floor(80 * k)) -- 크림 띠 = 그림 y 70~215
 	toastPad.PaddingBottom = UDim.new(0, math.floor(36 * k))
+	-- 1240 시험: 그림도 Toast 안이라 UIPadding이 걸려 글 자리만큼 줄었음 → 패딩만큼 밖으로 늘려 Toast 전체를 덮게
+	local L, R = toastPad.PaddingLeft.Offset, toastPad.PaddingRight.Offset
+	local T, B = toastPad.PaddingTop.Offset, toastPad.PaddingBottom.Offset
+	toastImg.Position = UDim2.fromOffset(-L, -T)
+	toastImg.Size = UDim2.new(1, L + R, 1, T + B)
 end
 fit(toast, 600, 64) -- 알림 글씨는 창 배율 (읽혀야 함)
 local toastText = label({ Text = "", TextSize = 19, TextColor3 = C.ink, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21, Parent = toast })
