@@ -4,8 +4,9 @@
 --   ② 장소 지도: 장소 카드(학교 앞 + 잠긴 곳) · 난이도 1~3 카드(별, 목표, 손님 인내) → [출발!]
 --   ③ 출장 중 HUD: 남은 시간(3분), 판 개수·남은 달고나, 별 목표 막대
 --   ④ 결과 화면: 별 1~3, 판 개수, 번 돈, 처음 클리어 보상 → [가게로 돌아가기]
--- 여는 법: 리어카 ProximityPrompt 이름 "CartPrompt"를 누르거나 이 스크립트의 BindableEvent Open:Fire() (Studio 시험).
--- 서버 연결은 CartTripApi 모듈 하나에 모음 (Remote가 없으면 가짜 상태로 화면만 돎).
+-- 여는 법: 가게 옆 리어카의 ProximityPrompt "CartPrompt"(서버가 만듦, 주인 것만 켜짐) 또는 이 스크립트의 BindableEvent Open:Fire() (Studio 시험).
+-- 서버 연결은 CartTripApi 모듈 하나 (서버 약속: 노트 cart-trip-1244-api.md). 숫자는 모두 CartState에서 읽음.
+-- 손님 머리 위 원하는 것·인내 막대는 CartCustomerTags.client.lua.
 -- 섬 마을 UiStyle, 불투명, 테두리 없음. 폰 가로(약 750×310)에서 창은 fit(…, true)로 화면 비율.
 
 local Players = game:GetService("Players")
@@ -27,7 +28,13 @@ local gui = UI.screen("CartTripUi", 8, playerGui)
 local root = UI.root(gui)
 local fit = UI.fitter(root)
 
-local state = Api.snapshot() or {}
+local state, ps = {}, {} -- CartState, PlayerState
+-- 아직 안 만든 장소 (지도에 잠긴 채 보여 주기만, GDD 26-2). 서버 places에 같은 id가 오면 그걸 씀
+local FUTURE = {
+	{ id = "playground", name = "놀이터", icon = "🛝", level = 8 },
+	{ id = "festival", name = "행사장", icon = "🎪", level = 12 },
+	{ id = "department", name = "백화점", icon = "🏬", level = 16 },
+}
 local W = {} -- 화면 조각들 (로컬 변수 200개 제한 때문에 표에 모음)
 
 ---------------------------------------------------------------- 공용
@@ -103,11 +110,17 @@ local function scroller(props)
 end
 
 local function loadedCount(s)
+	if s.loadCount then
+		return s.loadCount
+	end
 	local n = 0
 	for _, r in ipairs(s.load or {}) do
 		n += tonumber(r.n) or 0
 	end
 	return n
+end
+local function kindOf(row, n)
+	return { s = row.s, plain = row.plain, bread = row.bread, n = n }
 end
 
 local function starText(n, max)
@@ -145,7 +158,7 @@ do
 	local card = UI.card({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.8, 0, 1, -16), Radius = 24, ZIndex = 12, Parent = buyView })
 	UI.text({ Text = "🛒", TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromScale(0, 0.04), Size = UDim2.fromScale(1, 0.3), ZIndex = 13, Parent = card })
 	UI.text({ Text = "리어카", TextSize = 26, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromScale(0, 0.36), Size = UDim2.new(1, 0, 0, 30), ZIndex = 13, Parent = card })
-	UI.text({ Text = "달고나를 싣고 학교 앞으로 출장 가요!\n출장 동안 가게는 기계·알바생이 돌려요.  적재 20개", TextSize = 15, TextWrapped = true, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0.05, 0, 0.36, 32), Size = UDim2.new(0.9, 0, 0, 44), ZIndex = 13, Parent = card })
+	W.buyInfo = UI.text({ Text = "", TextSize = 15, TextWrapped = true, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0.05, 0, 0.36, 32), Size = UDim2.new(0.9, 0, 0, 44), ZIndex = 13, Parent = card })
 	W.buyBtn = UI.button({ Text = "50,000원에 사기", Color = C.yellow, TextSize = 20, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -30), Size = UDim2.fromOffset(230, 46), ZIndex = 13, Parent = card })
 	W.buyMsg = UI.text({ Text = "", TextSize = 14, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -6), Size = UDim2.new(1, 0, 0, 20), ZIndex = 13, Parent = card })
 end
@@ -161,7 +174,7 @@ local function stockCard(row, order)
 	})
 	UI.text({ Text = "×" .. tostring(row.n), FontFace = UI.F.round, TextSize = 15, TextColor3 = C.white, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 17, Parent = badge })
 	b.Activated:Connect(function()
-		local ok, msg = Api.act("load", { s = row.s, plain = row.plain, bread = row.bread }, 1)
+		local ok, msg = Api.act("load", kindOf(row, 1))
 		say(W.loadMsg, msg or "", not ok)
 	end)
 end
@@ -171,7 +184,7 @@ local function cartSlot(row, order)
 	if row then
 		preview(b, row, 14)
 		b.Activated:Connect(function()
-			local ok, msg = Api.act("unload", { s = row.s, plain = row.plain, bread = row.bread }, 1)
+			local ok, msg = Api.act("unload", kindOf(row, 1))
 			say(W.loadMsg, msg or "", not ok)
 		end)
 	else
@@ -185,22 +198,28 @@ local function renderCart()
 	W.buyView.Visible = not s.owned
 	W.loadView.Visible = s.owned == true
 	if not s.owned then
-		local lv, need = s.level or 1, s.unlockLevel or Api.CART.unlockLevel
-		local price = s.price or Api.CART.price
-		if lv < need then
+		local b = s.buy or {}
+		local lv, need, price = ps.level or 1, b.level or 0, b.price or 0
+		W.buyInfo.Text = string.format("달고나를 싣고 학교 앞으로 출장 가요!\n출장 동안 가게는 기계·알바생이 돌려요.  적재 %d개", b.cap or 0)
+		if not s.buy then
+			UI.setButton(W.buyBtn, { Text = "준비 중이에요", Enabled = false })
+		elseif lv < need then
 			UI.setButton(W.buyBtn, { Text = "Lv" .. need .. "부터 살 수 있어요", Enabled = false })
 		else
-			UI.setButton(W.buyBtn, { Text = UI.won(price) .. "에 사기", Enabled = (s.money or 0) >= price })
-			say(W.buyMsg, (s.money or 0) >= price and "" or "돈이 모자라요")
+			local afford = (ps.coins or 0) >= price
+			UI.setButton(W.buyBtn, { Text = UI.won(price) .. "에 사기", Enabled = afford })
+			if W.buyMsg.TextColor3 ~= C.bad then
+				say(W.buyMsg, afford and "" or "돈이 모자라요")
+			end
 		end
 		return
 	end
-	local cap = s.cap or Api.CART.cap
+	local cap = s.cap or 0
 	local n = loadedCount(s)
 	W.cartHead.Text = string.format("리어카 %d / %d", n, cap)
 	local stockN = 0
 	clearList(W.stockList)
-	for i, r in ipairs(s.stock or {}) do
+	for i, r in ipairs(ps.stockList or {}) do
 		if (tonumber(r.n) or 0) > 0 then
 			stockN += r.n
 			stockCard(r, i)
@@ -264,28 +283,24 @@ do
 end
 W.sel = { place = "school", diff = 1 }
 
-local function diffUnlocked(stars, d)
-	return d == 1 or ((stars and stars[d - 1]) or 0) >= 1 -- 앞 난이도에서 별 1개 이상이면 열림 (GDD 26-2)
-end
-
 local renderMap
 local function placeCard(p, order)
-	local lv = state.level or 1
-	local locked = p.soon or lv < (p.level or 0)
+	local lv = ps.level or 1
+	local soon = p.soon == true
+	local locked = soon or not p.unlocked
 	local selected = W.sel.place == p.id
 	local b = new("TextButton", { Name = p.id, Text = "", AutoButtonColor = false, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = selected and C.tealLight or C.cream2, ZIndex = 13, Parent = W.placeList }, { UI.corner(16) })
-	UI.text({ Text = p.icon, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(6, 8), Size = UDim2.fromOffset(42, 42), ZIndex = 14, Parent = b })
-	UI.text({ Text = p.name, TextSize = 18, Position = UDim2.fromOffset(54, 6), Size = UDim2.new(1, -60, 0, 24), ZIndex = 14, Parent = b })
+	UI.text({ Text = p.icon or "📍", TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(6, 8), Size = UDim2.fromOffset(42, 42), ZIndex = 14, Parent = b })
+	UI.text({ Text = p.name or p.id, TextSize = 18, Position = UDim2.fromOffset(54, 6), Size = UDim2.new(1, -60, 0, 24), ZIndex = 14, Parent = b })
 	local sub
-	if p.soon then
+	if soon then
 		sub = "🔒 다음에 열려요"
-	elseif lv < (p.level or 0) then
-		sub = "🔒 Lv" .. p.level .. "부터"
+	elseif locked then
+		sub = (lv < (p.level or 0)) and ("🔒 Lv" .. p.level .. "부터") or "🔒 리어카가 있어야 해요"
 	else
-		local st = (state.stars or {})[p.id] or {}
 		local total = 0
-		for _, v in pairs(st) do
-			total += v
+		for _, d in ipairs(p.diffs or {}) do
+			total += d.stars or 0
 		end
 		sub = string.format("★ %d / %d", total, 3 * #(p.diffs or {}))
 	end
@@ -295,7 +310,7 @@ local function placeCard(p, order)
 	end
 	b.Activated:Connect(function()
 		if locked then
-			say(W.mapMsg, p.soon and (p.name .. "은(는) 다음에 열려요") or ("Lv" .. p.level .. "부터 갈 수 있어요"), true)
+			say(W.mapMsg, soon and ((p.name or "") .. "은(는) 다음에 열려요") or sub:gsub("🔒 ", ""), true)
 			return
 		end
 		W.sel.place = p.id
@@ -305,20 +320,31 @@ local function placeCard(p, order)
 	end)
 end
 
-local function diffCard(p, d, info, stars)
-	local open = diffUnlocked(stars, d)
+local function diffCard(p, info)
+	local d = info.n
+	local open = info.open == true
 	local selected = open and W.sel.diff == d
-	local got = (stars and stars[d]) or 0
+	local got = info.stars or 0
 	local b = new("TextButton", { Name = "Diff" .. d, Text = "", AutoButtonColor = false, LayoutOrder = d, Size = UDim2.new(1 / #p.diffs, -6, 1, 0), BackgroundColor3 = selected and C.tealLight or (open and C.cream2 or Color3.fromRGB(232, 226, 214)), ZIndex = 14, Parent = W.diffRow }, { UI.corner(16) })
 	UI.text({ Text = "난이도 " .. d, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 22), ZIndex = 15, Parent = b })
 	if not open then
 		UI.text({ Text = "🔒", TextSize = 30, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 34), ZIndex = 15, Parent = b })
 		UI.text({ Text = "앞 난이도\n별 1개", TextSize = 13, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 0, 34), ZIndex = 15, Parent = b })
 	else
-		UI.text({ Text = starText(got), FontFace = UI.F.round, TextSize = 24, TextColor3 = Color3.fromRGB(240, 170, 20), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 28), ZIndex = 15, Parent = b })
-		local g = info.goals or {}
-		UI.text({ Text = string.format("목표 %s개", table.concat(g, "·")), TextSize = 13, TextColor3 = C.ink, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(2, 64), Size = UDim2.new(1, -4, 0, 18), TextScaled = true, ZIndex = 15, Parent = b })
-		UI.text({ Text = string.format("손님 인내 %d초", info.patience or 0), TextSize = 13, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(2, 84), Size = UDim2.new(1, -4, 0, 18), TextScaled = true, ZIndex = 15, Parent = b })
+		UI.text({ Text = starText(math.clamp(got, 0, 3)), FontFace = UI.F.round, TextSize = 24, TextColor3 = Color3.fromRGB(240, 170, 20), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 28), ZIndex = 15, Parent = b })
+		UI.text({ Text = string.format("목표 %s개", table.concat(info.goals or {}, "·")), TextSize = 13, TextColor3 = C.ink, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(2, 60), Size = UDim2.new(1, -4, 0, 17), TextScaled = true, ZIndex = 15, Parent = b })
+		UI.text({ Text = string.format("손님 인내 %d초", info.patience or 0), TextSize = 13, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(2, 78), Size = UDim2.new(1, -4, 0, 17), TextScaled = true, ZIndex = 15, Parent = b })
+		local fr = info.firstReward
+		if fr and not info.gotReward then
+			local parts = {}
+			if (fr.coins or 0) > 0 then
+				table.insert(parts, UI.won(fr.coins))
+			end
+			if (fr.exp or 0) > 0 then
+				table.insert(parts, fr.exp .. " EXP")
+			end
+			UI.text({ Text = "🎁 ★3 " .. table.concat(parts, "+"), TextSize = 12, TextColor3 = Color3.fromRGB(214, 140, 20), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(2, 96), Size = UDim2.new(1, -4, 0, 16), TextScaled = true, ZIndex = 15, Parent = b })
+		end
 	end
 	b.Activated:Connect(function()
 		if not open then
@@ -333,22 +359,42 @@ end
 
 renderMap = function()
 	clearList(W.placeList)
-	for i, p in ipairs(Api.PLACES) do
+	local list, seen = {}, {}
+	for _, p in ipairs(state.places or {}) do
+		table.insert(list, p)
+		seen[p.id] = true
+	end
+	for _, f in ipairs(FUTURE) do
+		if not seen[f.id] then
+			table.insert(list, { id = f.id, name = f.name, icon = f.icon, level = f.level, soon = true })
+		end
+	end
+	for i, p in ipairs(list) do
 		placeCard(p, i)
 	end
-	local p = Api.place(W.sel.place) or Api.PLACES[1]
-	W.placeTitle.Text = p.icon .. " " .. p.name
-	W.placeDesc.Text = p.desc or ""
+	local p = Api.place(W.sel.place) or (state.places or {})[1]
 	clearList(W.diffRow)
-	local stars = (state.stars or {})[p.id] or {}
-	for d, info in ipairs(p.diffs or {}) do
-		diffCard(p, d, info, stars)
+	if not p then
+		W.placeTitle.Text = "장소를 불러오는 중"
+		W.placeDesc.Text = ""
+		UI.setButton(W.depart, { Enabled = false })
+		return
+	end
+	W.sel.place = p.id
+	W.placeTitle.Text = (p.icon or "") .. " " .. (p.name or p.id)
+	W.placeDesc.Text = p.desc or "손님이 와서 원하는 달고나를 말해요. 손님을 누르면 팔려요!"
+	local cur
+	for _, info in ipairs(p.diffs or {}) do
+		diffCard(p, info)
+		if info.n == W.sel.diff then
+			cur = info
+		end
 	end
 	local n = loadedCount(state)
 	if W.mapMsg.TextColor3 ~= C.bad then -- 방금 띄운 안내(빨강)는 남김
-		say(W.mapMsg, string.format("리어카에 달고나 %d개 · 한 판 %d분", n, math.floor(Api.TRIP_SECONDS / 60 + 0.5)))
+		say(W.mapMsg, string.format("리어카에 달고나 %d개 · 모자라면 현장에서 만들어요", n))
 	end
-	UI.setButton(W.depart, { Enabled = n > 0 and diffUnlocked(stars, W.sel.diff) })
+	UI.setButton(W.depart, { Enabled = n > 0 and p.unlocked == true and cur ~= nil and cur.open == true })
 end
 
 ---------------------------------------------------------------- ③ 출장 중 HUD (가운데 위, 레벨 줄 아래)
@@ -360,7 +406,14 @@ do
 	UI.text({ Text = "남은 시간", TextSize = 12, TextColor3 = C.white, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 14), ZIndex = 7, Parent = clock })
 	W.time = UI.text({ Text = "3:00", FontFace = UI.F.round, TextSize = 28, TextColor3 = C.white, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), ZIndex = 7, Parent = clock })
 	W.sold = UI.text({ Text = "판 개수 0개", TextSize = 17, Position = UDim2.fromOffset(110, 6), Size = UDim2.new(1, -120, 0, 22), ZIndex = 6, Parent = hud })
-	W.left = UI.text({ Text = "남은 달고나 0", TextSize = 13, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(110, 8), Size = UDim2.new(1, -122, 0, 18), ZIndex = 6, Parent = hud })
+	W.left = UI.text({ Text = "실은 것 0", TextSize = 13, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(110, 8), Size = UDim2.new(1, -122, 0, 18), ZIndex = 6, Parent = hud })
+	W.quit = UI.button({ Text = "그만하기", Color = C.grey, TextSize = 14, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 1, 6), Size = UDim2.fromOffset(92, 32), ZIndex = 6, Parent = hud })
+	W.rush = new("Frame", { Name = "Rush", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 0, 1, 6), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.yellow, Visible = false, ZIndex = 6, Parent = hud }, {
+		UI.corner("round"),
+		new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
+	})
+	W.rushText = UI.text({ Text = "🔔 하교 종! 손님이 몰려요", TextSize = 15, TextColor3 = C.ink, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 7, Parent = W.rush })
+	W.tripMsg = UI.text({ Text = "", TextSize = 17, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 44), Size = UDim2.new(1, 80, 0, 24), Visible = false, ZIndex = 6, Parent = hud })
 	local back, fill = UI.bar({ Name = "Goal", Position = UDim2.fromOffset(112, 38), Size = UDim2.new(1, -132, 0, 16), Color = C.yellow, ZIndex = 6, Parent = hud })
 	W.goalBack, W.goalFill = back, fill
 	W.goalStars = {}
@@ -376,12 +429,13 @@ local function renderHud()
 	local t = state.trip
 	W.hud.Visible = t ~= nil
 	if not t then
+		W.confirm.Visible = false
 		return
 	end
-	local goals = t.goals or { 10, 15, 20 }
-	local top = goals[#goals]
-	W.sold.Text = string.format("판 개수 %d개", t.sold or 0)
-	W.left.Text = string.format("남은 달고나 %d", t.left or loadedCount(state))
+	local goals = t.goals or {}
+	local top = goals[#goals] or 1
+	W.sold.Text = string.format("판 개수 %d개 · %s", t.sold or 0, UI.won(t.coins or 0))
+	W.left.Text = string.format("실은 것 %d · 기다림 %d", loadedCount(state), t.waiting or 0)
 	W.goalFill.Size = UDim2.fromScale(math.clamp((t.sold or 0) / top, 0, 1), 1)
 	for i, g in ipairs(W.goalStars) do
 		local goal = goals[i]
@@ -402,6 +456,21 @@ local function renderHud()
 	end
 end
 
+-- 출장 중 한 줄 안내 (HUD 아래, 2.5초)
+local msgSeq = 0
+local function tripSay(text, color)
+	msgSeq += 1
+	local my = msgSeq
+	W.tripMsg.Text = text
+	W.tripMsg.TextColor3 = color or C.white
+	W.tripMsg.Visible = true
+	task.delay(2.5, function()
+		if msgSeq == my then
+			W.tripMsg.Visible = false
+		end
+	end)
+end
+
 RunService.Heartbeat:Connect(function()
 	local t = state.trip
 	if not (t and W.hud.Visible) then
@@ -410,6 +479,31 @@ RunService.Heartbeat:Connect(function()
 	local left = math.max(0, math.ceil((t.endsAt or 0) - workspace:GetServerTimeNow()))
 	W.time.Text = string.format("%d:%02d", left // 60, left % 60)
 	W.time.TextColor3 = left <= 30 and Color3.fromRGB(255, 236, 120) or C.white -- 마지막 30초는 노랗게
+	W.rush.Visible = (t.rushUntil or 0) > workspace:GetServerTimeNow() -- 하교 종 몰림
+end)
+
+-- [그만하기] → 한 번 묻고 leave (PM 1244 답 3)
+do
+	local box = UI.card({ Name = "QuitConfirm", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(340, 150), Radius = 24, Visible = false, ZIndex = 30, Parent = root })
+	fit(box, 340, 150)
+	W.confirm = box
+	UI.text({ Text = "정말 그만할까요?", TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 28), ZIndex = 31, Parent = box })
+	UI.text({ Text = "지금까지 판 것으로 결과가 나와요", TextSize = 14, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 20), ZIndex = 31, Parent = box })
+	W.quitYes = UI.button({ Text = "그만하기", Color = C.red, TextSize = 17, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -6, 1, -16), Size = UDim2.fromOffset(130, 44), ZIndex = 31, Parent = box })
+	W.quitNo = UI.button({ Text = "계속하기", Color = C.teal, TextSize = 17, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 6, 1, -16), Size = UDim2.fromOffset(130, 44), ZIndex = 31, Parent = box })
+end
+W.quit.Activated:Connect(function()
+	W.confirm.Visible = true
+end)
+W.quitNo.Activated:Connect(function()
+	W.confirm.Visible = false
+end)
+W.quitYes.Activated:Connect(function()
+	W.confirm.Visible = false
+	local ok, msg = Api.act("leave")
+	if not ok and msg then
+		tripSay(msg, C.bad)
+	end
 end)
 
 ---------------------------------------------------------------- ④ 결과 화면
@@ -437,16 +531,23 @@ do
 end
 
 local function showResult(r)
-	local p = Api.place(r.place) or { icon = "", name = tostring(r.place) }
-	W.resPlace.Text = string.format("%s %s · 난이도 %d%s", p.icon, p.name, r.diff or 1, r.best and "  ·  새 기록!" or "")
-	W.resSold.Text = string.format("판 개수 %d개", r.sold or 0)
-	W.resMoney.Text = "번 돈 " .. UI.won(r.earned or 0)
-	local f = r.first
+	local p = Api.place(r.place) or { icon = "", name = tostring(r.place or "") }
+	W.resPlace.Text = string.format("%s %s · 난이도 %d", p.icon or "", p.name or "", r.diff or 1)
+	local extra = {}
+	if (r.missed or 0) > 0 then
+		table.insert(extra, "놓친 손님 " .. r.missed)
+	end
+	if (r.returned or 0) > 0 then
+		table.insert(extra, "보관함으로 " .. r.returned .. "개")
+	end
+	W.resSold.Text = string.format("판 개수 %d개", r.sold or 0) .. (#extra > 0 and ("  ·  " .. table.concat(extra, " · ")) or "")
+	W.resMoney.Text = "번 돈 " .. UI.won(r.coins or 0)
+	local f = r.reward
 	W.resFirst.Visible = f ~= nil
 	if f then
 		local parts = {}
-		if (f.money or 0) > 0 then
-			table.insert(parts, "+" .. UI.won(f.money))
+		if (f.coins or 0) > 0 then
+			table.insert(parts, "+" .. UI.won(f.coins))
 		end
 		if (f.exp or 0) > 0 then
 			table.insert(parts, "+" .. f.exp .. " EXP")
@@ -455,6 +556,7 @@ local function showResult(r)
 	end
 	W.cartWin.Visible = false
 	W.mapWin.Visible = false
+	W.confirm.Visible = false
 	W.resWin.Visible = true
 	local n = math.clamp(r.stars or 0, 0, 3)
 	for i, s in ipairs(W.resStars) do
@@ -468,14 +570,13 @@ local function showResult(r)
 			end)
 		end
 	end
-	if (r.earned or 0) > 0 then
+	if (r.coins or 0) > 0 then
 		task.delay(0.4 + 0.35 * n, UI.coinSound)
 	end
 end
 
-W.home.Activated:Connect(function()
+W.home.Activated:Connect(function() -- 서버가 이미 가게로 보냄 → 창만 닫음
 	W.resWin.Visible = false
-	Api.act("leave")
 end)
 
 ---------------------------------------------------------------- 흐름
@@ -511,7 +612,7 @@ W.depart.Activated:Connect(function()
 	if not W.depart:GetAttribute("Enabled") then
 		return
 	end
-	local ok, msg = Api.act("start", W.sel.place, W.sel.diff)
+	local ok, msg = Api.act("start", { place = W.sel.place, diff = W.sel.diff })
 	if ok then
 		W.mapWin.Visible = false
 	else
@@ -519,8 +620,9 @@ W.depart.Activated:Connect(function()
 	end
 end)
 
-Api.onState(function(s)
-	state = s or {}
+Api.onState(function(cart, playerState)
+	state = cart or {}
+	ps = playerState or {}
 	if W.cartWin.Visible then
 		renderCart()
 	end
@@ -533,14 +635,27 @@ Api.onState(function(s)
 	end
 	renderHud()
 end)
-Api.onResult(showResult)
 
--- 출장 중 표시: 다른 화면(Hud 등)이 보고 숨길 수 있게 플레이어 속성 (내 화면에서만)
-Api.onState(function(s)
-	player:SetAttribute("CartTripUi", s and s.trip ~= nil or nil)
+-- 출장 중 일어난 일 (CartEvent)
+Api.onEvent(function(kind, a, b, c, d)
+	if kind == "result" then
+		showResult(type(a) == "table" and a or {})
+	elseif kind == "sold" then
+		-- a = custId, b = 도안, c = 받은 돈, d = 지금까지 판 수
+		tripSay("+" .. UI.won(c or 0), Color3.fromRGB(255, 236, 120))
+		UI.coinSound()
+	elseif kind == "noItem" then
+		local want = (b == "any" or b == nil) and "달고나" or ShapeCatalog.itemName({ s = b })
+		tripSay(want .. "이(가) 리어카에 없어요 · 화로에서 만들어 채워요", C.white)
+	elseif kind == "miss" then
+		tripSay("손님이 기다리다 떠났어요", Color3.fromRGB(255, 200, 190))
+	elseif kind == "rush" then
+		tripSay("🔔 하교 종이 울렸어요! 손님이 몰려와요", Color3.fromRGB(255, 236, 120))
+	elseif kind == "start" then
+		W.resWin.Visible = false
+	end
 end)
 
--- 여는 곳: 리어카 상호작용 버튼 (3D·서버 세션이 이름 CartPrompt로 만듦) + 시험용 BindableEvent
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "CartPrompt" then
 		openCart()
