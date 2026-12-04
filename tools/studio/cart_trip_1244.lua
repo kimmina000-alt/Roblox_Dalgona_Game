@@ -1,18 +1,19 @@
--- 묶음 1244 리어카 출장 3D (GDD 26-2·26-3, D80). Studio 명령줄(또는 MCP execute_luau)에서 한 번 돌리면
--- ServerStorage.Assets.Cart1 (Folder: Stand, Open)과 ServerStorage.Assets.TripSchool (Model)을 Part로 만든다.
+-- 묶음 1244 리어카 출장 3D (GDD 26-2·26-3, D80). Studio 명령줄(또는 MCP execute_luau)에서 한 번 돌리면 Part로 만든다.
+--   서버 약속 (노트 cart-trip-1244-api.md 5장, 서버 브랜치 claude/cart-server-1244):
+--   ServerStorage.Assets.Carts.Cart1 (펼친 리어카, 출장지·가게 옆 공용) + Carts.Cart1Stand (접은 모습, 예비)
+--   ServerStorage.Assets.TripPlaces.School (학교 앞)
+--   ServerStorage.Assets.TripCustomers.<이름> (아이 손님 = Assets.Customers 0.8배)
 -- 이미 있으면 ServerStorage.Backup_1244_Cart로 옮겨 두고 새로 만든다. 장소 저장은 하지 않는다.
 --
 -- 공통: 기준점(WorldPivot) = 바닥 가운데, 앞 = -Z (손님 쪽), 모든 부품 Anchored.
--- Cart1.Stand / Cart1.Open (리어카 1단계, 그림체 = 파스텔 골목·가게 성장 단계와 같은 나무·민트·분홍·크림)
---   - Open 속성 ToolBoard (CFrame, 윗판 윗면 가운데) · ToolBoardSize (Vector3, X×0×Z) = 가게 성장 단계와 같은 규칙
---     (PlotService.setGrowthPlace로 손 작업대를 판 크기에 맞춰 놓을 수 있음)
---   - Open 속성 BrazierSpot (CFrame) + 투명 부품 BrazierSpot = 휴대 화로 자리 (윗판 오른쪽)
---   - Open 부품 DisplayShelf (속성 DisplayCase = true, DisplayHeight) = 앞으로 펼친 진열 선반, 투명 부품 Slot1~6 = 칸 자리
+-- Carts.Cart1 (리어카 1단계 펼친 노점, 그림체 = 파스텔 골목·가게 성장 단계와 같은 나무·민트·분홍·크림)
+--   - 투명 부품 ItemSpot1~20 = 실은 달고나 자리 (1~10 앞 진열 선반 윗면, 11~20 윗판 앞쪽, 바닥 가운데·앞 -Z)
+--   - 부품 DisplayShelf (속성 DisplayCase, DisplayHeight) = 앞으로 펼친 진열 선반
 --   - 손님은 앞(-Z), 장사하는 사람은 뒤(+Z). 손잡이는 +X 끝, 바퀴는 가운데 앞뒤.
--- TripSchool (학교 앞, 플레이어마다 복제해 마을에서 먼 곳에 놓는 Model 하나, 130×120)
---   - 투명 부품 CartSpot (리어카 Open을 이 CFrame에 PivotTo), SpawnSpot (순간이동해 오는 자리, 리어카 뒤)
---   - Folder QueuePath: Q1(리어카 바로 앞) ~ Q8 (줄 끝), 부품 앞(LookVector) = 다음 칸/리어카 쪽
---   - Folder WalkPath: Gate1(교문 안) · Gate2(교문 밖 인도) · StreetL · StreetR (손님이 나타나고 사라지는 곳)
+-- TripPlaces.School (학교 앞, 플레이어마다 복제해 마을에서 먼 곳에 놓는 Model 하나, 130×120). 투명 표시 부품:
+--   - PlayerSpawn (도착, 리어카·작업대 뒤) · CartSpot (리어카 바닥 가운데, 앞 = 손님 쪽)
+--   - StationSpot (손 작업대 바닥 가운데, 리어카 왼쪽 옆, 앞 = 손님 쪽)
+--   - CustomerSpawn1 (교문 안) · 2 (인도 왼쪽 끝) · 3 (인도 오른쪽 끝) · QueueSpot1 (리어카 앞) ~ 8 · ExitSpot (인도 오른쪽 끝)
 --   - 부품 Bell = 하교 종 소리 자리 (학교 시계 옆), 둘레 투명 벽 Bound
 --   - 문방구 = 골목 Workspace.AlleyStationery 겉모습 복제 (스크립트·프롬프트 뺌)
 
@@ -183,19 +184,13 @@ local function buildCart(open)
 		for _, x in ipairs({ -5.6, -2.8, 2.8, 5.6 }) do -- 가운데는 앞바퀴 자리
 			part(m, "ShelfBrace", Vector3.new(0.18, 1.0, 0.18), CFrame.new(x, 2.55, -2.95) * CFrame.Angles(math.rad(40), 0, 0), C.woodDark, { collide = false })
 		end
-		local slots = Instance.new("Folder")
-		slots.Name = "DisplaySlots"
-		slots.Parent = m
-		for i = 1, 6 do
-			marker(slots, "Slot" .. i, Vector3.new(1.6, 2.2, 1), CFrame.new(-5 + (i - 1) * 2, 3.05 + 1.1, -3.3))
+		-- 실은 달고나 자리 (서버 약속 ItemSpot1~20): 1~10 앞 선반 윗면, 11~20 윗판 앞쪽
+		for i = 1, 20 do
+			local k = (i - 1) % 10
+			local cf = i <= 10 and CFrame.new(-5.4 + k * 1.2, 3.05, -3.3) or CFrame.new(-5.4 + k * 1.2, 3.4, -1.4)
+			marker(m, "ItemSpot" .. i, Vector3.new(1, 0.1, 1), cf):SetAttribute("Index", i)
 		end
-
-		-- 휴대 화로 자리 (윗판 오른쪽) · 작업대 판
-		local spot = marker(m, "BrazierSpot", Vector3.new(2.4, 0.1, 2.4), CFrame.new(3.6, 3.45, 0.2))
-		m:SetAttribute("BrazierSpot", spot.CFrame)
-		m:SetAttribute("ToolBoard", CFrame.new(0, 3.4, 0))
-		m:SetAttribute("ToolBoardSize", Vector3.new(12, 0, 5))
-		m:SetAttribute("Note", "리어카 1단계 펼친 모습 (1244): 기준점 바닥 가운데, 앞 -Z = 손님. ToolBoard·ToolBoardSize = 윗판(가게 성장 단계와 같은 규칙), BrazierSpot = 휴대 화로 자리, DisplayShelf(DisplayCase) + DisplaySlots.Slot1~6 = 진열 자리, 장사하는 사람은 뒤 +Z")
+		m:SetAttribute("Note", "리어카 1단계 (1244, 서버 약속 cart-trip-1244-api 5장): 출장지·가게 옆 공용. 기준점 바닥 가운데, 앞 -Z = 손님. ItemSpot1~10 = 앞 진열 선반 윗면, 11~20 = 윗판 앞쪽 (실은 달고나 자리, 바닥 가운데·앞 -Z). 장사하는 사람은 뒤 +Z, 손잡이 +X")
 	end
 	m.WorldPivot = CFrame.new()
 	local _, size = m:GetBoundingBox()
@@ -244,7 +239,7 @@ end
 
 local function buildSchool()
 	local m = Instance.new("Model")
-	m.Name = "TripSchool"
+	m.Name = "School"
 	local ground = Instance.new("Model")
 	ground.Name = "Ground"
 	ground.Parent = m
@@ -373,30 +368,27 @@ local function buildSchool()
 		s.Parent = m
 	end
 
-	-- 자리 표시 (투명): 리어카·순간이동·줄·오가는 길
-	local cart = marker(m, "CartSpot", Vector3.new(12, 0.2, 5), CFrame.new(-22, 0.3, -16))
-	cart:SetAttribute("Note", "리어카 Open을 이 CFrame에 PivotTo (앞 -Z = 차도·손님 쪽)")
-	local spawn = marker(m, "SpawnSpot", Vector3.new(4, 1, 4), CFrame.new(-22, 0.8, -10.5))
-	spawn:SetAttribute("Note", "순간이동해 오는 자리 (리어카 뒤, 앞 -Z = 리어카를 봄)")
-	local q = Instance.new("Folder")
-	q.Name = "QueuePath"
-	q.Parent = m
+	-- 자리 표시 (투명, 서버 약속 cart-trip-1244-api 5장)
+	marker(m, "PlayerSpawn", Vector3.new(4, 1, 4), CFrame.new(-27.5, 0.8, -10.5)):SetAttribute("Note", "도착 자리 (리어카·작업대 뒤, 앞 -Z)")
+	marker(m, "CartSpot", Vector3.new(12, 0.2, 5), CFrame.new(-22, 0.3, -16)):SetAttribute("Note", "리어카 바닥 가운데, 앞(LookVector) = -Z = 손님 쪽")
+	marker(m, "StationSpot", Vector3.new(8, 0.2, 5.5), CFrame.new(-33.5, 0.3, -16)):SetAttribute("Note", "손 작업대 바닥 가운데 (리어카 왼쪽 옆), 앞 -Z = 만드는 사람 반대쪽(손님 쪽)")
 	local qpos = { Vector3.new(-22, 0.3, -21.6) }
 	for i = 2, 8 do
 		table.insert(qpos, Vector3.new(-22 - (i - 1) * 3.4, 0.3, -22.5))
 	end
 	for i, p in ipairs(qpos) do
 		local look = (i == 1) and Vector3.new(-22, 0.3, -16) or qpos[i - 1]
-		local qp = marker(q, "Q" .. i, Vector3.new(2, 0.2, 2), CFrame.lookAt(p, Vector3.new(look.X, p.Y, look.Z)))
-		qp:SetAttribute("Index", i)
+		marker(m, "QueueSpot" .. i, Vector3.new(2, 0.2, 2), CFrame.lookAt(p, Vector3.new(look.X, p.Y, look.Z))):SetAttribute("Index", i)
 	end
-	local walk = Instance.new("Folder")
-	walk.Name = "WalkPath"
-	walk.Parent = m
-	marker(walk, "Gate1", Vector3.new(2, 0.2, 2), CFrame.lookAt(Vector3.new(0, 0.3, -2), Vector3.new(0, 0.3, -12)))
-	marker(walk, "Gate2", Vector3.new(2, 0.2, 2), CFrame.lookAt(Vector3.new(0, 0.3, -13), Vector3.new(-22, 0.3, -22)))
-	marker(walk, "StreetL", Vector3.new(2, 0.2, 2), CFrame.lookAt(Vector3.new(-62, 0.3, -18), Vector3.new(-22, 0.3, -18)))
-	marker(walk, "StreetR", Vector3.new(2, 0.2, 2), CFrame.lookAt(Vector3.new(62, 0.3, -18), Vector3.new(-22, 0.3, -18)))
+	local spawns = {
+		{ Vector3.new(0, 0.3, -2), Vector3.new(0, 0.3, -12), "교문 안 (하교 아이)" },
+		{ Vector3.new(-62, 0.3, -18), Vector3.new(-22, 0.3, -18), "인도 왼쪽 끝" },
+		{ Vector3.new(62, 0.3, -18), Vector3.new(-22, 0.3, -18), "인도 오른쪽 끝" },
+	}
+	for i, v in ipairs(spawns) do
+		marker(m, "CustomerSpawn" .. i, Vector3.new(2, 0.2, 2), CFrame.lookAt(v[1], v[2])):SetAttribute("Note", v[3])
+	end
+	marker(m, "ExitSpot", Vector3.new(2, 0.2, 2), CFrame.lookAt(Vector3.new(62, 0.3, -14), Vector3.new(70, 0.3, -14))):SetAttribute("Note", "떠나는 곳 (인도 오른쪽 끝)")
 
 	-- 둘레 투명 벽
 	local bound = Instance.new("Folder")
@@ -410,8 +402,29 @@ local function buildSchool()
 	m.WorldPivot = CFrame.new()
 	m:SetAttribute("Place", "school")
 	m:SetAttribute("FootSize", Vector3.new(130, 30, 120))
-	m:SetAttribute("Note", "출장 장소 학교 앞 (1244, GDD 26-2): 플레이어마다 복제해 마을에서 먼 곳에 놓음. 기준점 바닥 가운데. CartSpot · SpawnSpot · QueuePath(Q1~Q8) · WalkPath(Gate1·Gate2·StreetL·StreetR) · Bell(하교 종)")
+	m:SetAttribute("Note", "출장 장소 학교 앞 (1244, 서버 약속 cart-trip-1244-api 5장). 기준점 바닥 가운데, 앞 -Z. PlayerSpawn · CartSpot · StationSpot · CustomerSpawn1~3 · QueueSpot1~8 · ExitSpot · Bell(하교 종)")
 	return m
+end
+
+---------------------------------------------------------------- 아이 손님 (Assets.Customers 0.8배, 기준점 = 발 가운데)
+local function buildKids()
+	local f = Instance.new("Folder")
+	f.Name = "TripCustomers"
+	for _, c in ipairs(Assets.Customers:GetChildren()) do
+		if c:IsA("Model") then
+			local k = c:Clone()
+			local cf, sz = k:GetBoundingBox()
+			k.WorldPivot = CFrame.new(cf.Position.X, cf.Position.Y - sz.Y / 2, cf.Position.Z)
+			k:ScaleTo(0.8)
+			k:PivotTo(CFrame.new())
+			k:SetAttribute("CustomerType", (c.Name:gsub("^Customer_", "")))
+			k:SetAttribute("RigScale", 0.8)
+			k:SetAttribute("Kid", true)
+			k:SetAttribute("Note", "학교 앞 아이 손님 (1244): Assets.Customers 복제 0.8배, 기준점 = 발 가운데(바닥), 앞 -Z. CustomerRig 값은 RigScale(0.8)을 곱해 씀")
+			k.Parent = f
+		end
+	end
+	return f
 end
 
 ---------------------------------------------------------------- 넣기 (있으면 백업)
@@ -428,21 +441,35 @@ local function keep(inst)
 	inst.Name = inst.Name .. "_" .. os.date("!%m%d%H%M")
 	inst.Parent = backup
 end
-keep(Assets:FindFirstChild("Cart1"))
-keep(Assets:FindFirstChild("TripSchool"))
+local function folder(name)
+	local f = Assets:FindFirstChild(name)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = name
+		f.Parent = Assets
+	end
+	return f
+end
+local carts, places = folder("Carts"), folder("TripPlaces")
+keep(carts:FindFirstChild("Cart1"))
+keep(carts:FindFirstChild("Cart1Stand"))
+keep(places:FindFirstChild("School"))
+keep(Assets:FindFirstChild("TripCustomers"))
 
-local cart = Instance.new("Folder")
-cart.Name = "Cart1"
-cart:SetAttribute("Note", "리어카 1단계 (1244): Stand = 가게 옆에 세운 모습, Open = 출장지에서 펼친 노점 모습")
-buildCart(false).Parent = cart
-buildCart(true).Parent = cart
-cart.Parent = Assets
-buildSchool().Parent = Assets
+local open = buildCart(true)
+open.Name = "Cart1"
+open.Parent = carts
+local stand = buildCart(false)
+stand.Name = "Cart1Stand"
+stand:SetAttribute("Note", "리어카 1단계 접은 모습 (예비, 서버는 Cart1 하나를 씀)")
+stand.Parent = carts
+buildSchool().Parent = places
+buildKids().Parent = Assets
 
 local n = 0
-for _, d in ipairs(Assets.TripSchool:GetDescendants()) do
+for _, d in ipairs(places.School:GetDescendants()) do
 	if d:IsA("BasePart") then
 		n += 1
 	end
 end
-return ("Cart1 Stand %d parts, Open %d parts, TripSchool %d parts"):format(#Assets.Cart1.Stand:GetDescendants(), #Assets.Cart1.Open:GetDescendants(), n)
+return ("Carts.Cart1 %d desc, TripPlaces.School %d parts, TripCustomers %d"):format(#carts.Cart1:GetDescendants(), n, #Assets.TripCustomers:GetChildren())
