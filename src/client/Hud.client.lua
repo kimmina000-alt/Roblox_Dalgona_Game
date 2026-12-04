@@ -204,6 +204,42 @@ bagBtn.Activated:Connect(function()
 	ingBar.Visible = not ingBar.Visible
 end)
 
+-- 1239 사용자 "상단 ui에 연한 그림자 효과": 레벨·가게 이름판·돈·재고·가방 아래에 같은 모양의 옅은 검은 판을 살짝 아래로 깔아 둠
+-- (ZIndexBehavior가 Sibling이라 자식은 늘 부모 위에 그려짐 → 그림자는 panel 바로 아래 ZIndex 0 형제로 두고 대상 자리를 따라감)
+local SHADOW_DY, SHADOW_T = 3, 0.84
+local function dropShadow(target, radius)
+	local sh = new("Frame", {
+		Name = target.Name .. "Shadow",
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = SHADOW_T,
+		BorderSizePixel = 0,
+		ZIndex = 0,
+		Parent = panel,
+	}, { UI.corner(radius) })
+	local function sync()
+		local k = panelScale.Scale
+		if k <= 0 then
+			return
+		end
+		local rel = (target.AbsolutePosition - panel.AbsolutePosition) / k
+		local sz = target.AbsoluteSize / k
+		sh.Position = UDim2.fromOffset(rel.X, rel.Y + SHADOW_DY)
+		sh.Size = UDim2.fromOffset(sz.X, sz.Y)
+		sh.Visible = target.Visible
+	end
+	target:GetPropertyChangedSignal("AbsolutePosition"):Connect(sync)
+	target:GetPropertyChangedSignal("AbsoluteSize"):Connect(sync)
+	target:GetPropertyChangedSignal("Visible"):Connect(sync)
+	panel:GetPropertyChangedSignal("AbsolutePosition"):Connect(sync)
+	panelScale:GetPropertyChangedSignal("Scale"):Connect(sync)
+	task.defer(sync)
+end
+dropShadow(lvCircle, "round")
+dropShadow(plank, 20)
+dropShadow(coinPill, 20)
+dropShadow(stockPill, 20)
+dropShadow(bagBtn, "round")
+
 ---------------------------------------------------------------- 오른쪽 위: 네모 메뉴 버튼 (상점, 성장은 GrowthUi가 여기 넣음)
 local menu = new("Frame", {
 	Name = "Menu",
