@@ -137,7 +137,12 @@ do
 	local loadView = new("Frame", { Name = "Load", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 11, Parent = body })
 	W.loadView = loadView
 	W.stockHead = UI.text({ Text = "보관함", Position = UDim2.fromOffset(6, 4), Size = UDim2.new(0.5, -12, 0, 24), TextSize = 18, ZIndex = 12, Parent = loadView })
-	W.cartHead = UI.text({ Text = "리어카 0 / 20", Position = UDim2.new(0.5, 6, 0, 4), Size = UDim2.new(0.5, -12, 0, 24), TextSize = 18, ZIndex = 12, Parent = loadView })
+	W.cartHead = UI.text({ Text = "리어카 0 / 20", Position = UDim2.new(0.5, 6, 0, 4), Size = UDim2.new(0.5, -170, 0, 24), TextSize = 18, TextScaled = true, ZIndex = 12, Parent = loadView })
+	new("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 10, Parent = W.cartHead })
+	-- 1244 PM: "몇 단계 출장용" 고르기 (서버는 이 난이도가 안 사는 것을 안 실음). 칩은 renderCart가 채움
+	W.diffPick = new("Frame", { Name = "DiffPick", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -2, 0, 2), Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 12, Parent = loadView }, {
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
 	W.stockList = scroller({ Name = "Stock", Position = UDim2.fromOffset(0, 32), Size = UDim2.new(0.5, -6, 1, -84), Parent = loadView })
 	local sg = new("UIGridLayout", { CellSize = UDim2.fromOffset(86, 110), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = W.stockList })
 	UI.fillGrid(sg, 80, 1, 26)
@@ -169,41 +174,65 @@ local GRADE_RANK = {}
 for i, gr in ipairs(DalgonaConfig.Grades) do
 	GRADE_RANK[gr.name] = #DalgonaConfig.Grades - i + 1
 end
--- 싣기 기준: 서버가 state.loadMinQ를 주면 그것, 아니면 열린 장소·난이도 minQ 중 가장 낮은 것 (그보다 낮으면 어디서도 못 팖)
-local function loadFloor()
-	if state.loadMinQ then
-		return state.loadMinQ, state.loadMinQPlace
+-- 싣기 기준 난이도 (1244 서버 688fd4f): 서버는 고른 난이도가 안 사는 것(minQ 미만·accept·등급)을 빼고 실음.
+-- W.loadDiff = 고른 난이도 번호 (nil이면 열린 가장 높은 난이도, 서버 기본과 같음)
+local function loadTarget()
+	local p = Api.place(W.sel and W.sel.place or "school") or (state.places or {})[1]
+	if not p then
+		return nil, nil
 	end
-	local best, where
-	for _, p in ipairs(state.places or {}) do
-		if p.unlocked then
-			for _, d in ipairs(p.diffs or {}) do
-				if d.open and d.minQ and (not best or (GRADE_RANK[d.minQ] or 0) < (GRADE_RANK[best] or 0)) then
-					best, where = d.minQ, p.name
-				end
+	local top, pick
+	for _, d in ipairs(p.diffs or {}) do
+		if d.open then
+			top = d
+			if d.n == W.loadDiff then
+				pick = d
 			end
 		end
 	end
-	return best, where
+	return p, pick or top
 end
--- 이 보관함 묶음 중 실을 수 있는 개수 (g = {[등급] = 개수}가 없으면 모두로 봄)
-local function loadableCount(row, floor)
-	if not floor or type(row.g) ~= "table" then
-		return tonumber(row.n) or 0
+-- 이 묶음 중 그 난이도에서 팔리는(=실리는) 개수와 안 되는 이유 (서버 CartService.matches와 같은 규칙)
+local function sellableCount(row, df)
+	local n = tonumber(row.n) or 0
+	if not df then
+		return n
 	end
-	local need = GRADE_RANK[floor] or 0
-	local n = 0
-	for grade, k in pairs(row.g) do
-		if (GRADE_RANK[grade] or 0) >= need then
-			n += tonumber(k) or 0
+	local isShape = not row.plain and not row.bread
+	if df.accept and df.accept ~= "any" then
+		if not isShape then
+			return 0, (row.bread and "빵" or "민짜") .. " 안 팔려요"
+		end
+		if df.grades then
+			local e = ShapeCatalog.get(row.s or "")
+			if not (e and table.find(df.grades, e.grade)) then
+				return 0, "등급이 안 맞아요"
+			end
 		end
 	end
-	return n
+	if not df.minQ or type(row.g) ~= "table" then
+		return n
+	end
+	local need = GRADE_RANK[df.minQ] or 0
+	local ok = 0
+	for grade, k in pairs(row.g) do
+		if (GRADE_RANK[grade] or 0) >= need then
+			ok += tonumber(k) or 0
+		end
+	end
+	return ok, "품질 부족"
+end
+local function loadArg(extra)
+	local p, df = loadTarget()
+	extra = extra or {}
+	extra.place = p and p.id or nil
+	extra.diff = df and df.n or nil
+	return extra
 end
 
 local function stockCard(row, order)
-	local floor, where = loadFloor()
-	local can = loadableCount(row, floor)
+	local place, df = loadTarget()
+	local can, why = sellableCount(row, df)
 	local b = new("TextButton", { Name = "S_" .. tostring(row.s), Text = "", AutoButtonColor = false, LayoutOrder = order, BackgroundColor3 = C.cream2, ZIndex = 13, Parent = W.stockList }, { UI.corner(14) })
 	local pic = new("Frame", { Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 1, -34), BackgroundTransparency = 1, ZIndex = 13, Parent = b })
 	preview(pic, row, 14)
@@ -216,7 +245,7 @@ local function stockCard(row, order)
 	-- 품질이 모자라면 흐리게 + 짧은 표시 (일부만 모자라면 실을 수 있는 수)
 	if can < (tonumber(row.n) or 0) then
 		local tag = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.new(1, -10, 0, 22), BackgroundColor3 = can > 0 and C.yellow or C.grey, ZIndex = 18, Parent = b }, { UI.corner("round") })
-		local t = UI.text({ Text = can > 0 and string.format("%d개만 실어요", can) or ((where or "") .. " 품질 부족"), TextScaled = true, TextColor3 = can > 0 and C.ink or C.white, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 1, -4), ZIndex = 19, Parent = tag })
+		local t = UI.text({ Text = can > 0 and string.format("%d개만 실어요", can) or string.format("%d단계 %s", df and df.n or 0, why or "안 팔려요"), TextScaled = true, TextColor3 = can > 0 and C.ink or C.white, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 1, -4), ZIndex = 19, Parent = tag })
 		new("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 8, Parent = t })
 		if can <= 0 then
 			b.BackgroundColor3 = Color3.fromRGB(226, 220, 208)
@@ -231,7 +260,7 @@ local function stockCard(row, order)
 		end
 	end
 	b.Activated:Connect(function()
-		local ok, msg = Api.act("load", kindOf(row, 1))
+		local ok, msg = Api.act("load", loadArg(kindOf(row, 1)))
 		say(W.loadMsg, msg or "", not ok)
 	end)
 end
@@ -274,6 +303,28 @@ local function renderCart()
 	local cap = s.cap or 0
 	local n = loadedCount(s)
 	W.cartHead.Text = string.format("리어카 %d / %d", n, cap)
+	clearList(W.diffPick)
+	local place, df = loadTarget()
+	if place then
+		UI.text({ Text = "출장", LayoutOrder = 0, TextSize = 14, TextColor3 = C.soft, Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 13, Parent = W.diffPick })
+		for _, d in ipairs(place.diffs or {}) do
+			local on = df and df.n == d.n
+			local chip = new("TextButton", { Name = "D" .. d.n, Text = "", AutoButtonColor = false, LayoutOrder = d.n, Size = UDim2.fromOffset(34, 28), BackgroundColor3 = on and C.teal or (d.open and C.cream or Color3.fromRGB(232, 226, 214)), ZIndex = 13, Parent = W.diffPick }, { UI.corner("round") })
+			UI.text({ Text = d.open and (d.n .. "단") or "🔒", FontFace = UI.F.bold, TextSize = 13, TextColor3 = on and C.white or (d.open and C.ink or C.soft), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 14, Parent = chip })
+			chip.Activated:Connect(function()
+				if not d.open then
+					say(W.loadMsg, "난이도 " .. (d.n - 1) .. "에서 별을 1개 이상 받아야 열려요", true)
+					return
+				end
+				W.loadDiff = d.n
+				W.sel.diff = d.n -- 지도에서도 같은 난이도로 시작
+				local q = d.minQ and d.minQ ~= "Poor" and (d.minQ .. " 이상 ") or ""
+				local what = (d.accept and d.accept ~= "any") and ((d.grades and table.concat(d.grades, "·") .. " ") or "") .. "모양 달고나" or "모든 달고나"
+				say(W.loadMsg, string.format("난이도 %d용: %s%s만 실어요", d.n, q, what))
+				renderCart()
+			end)
+		end
+	end
 	local stockN = 0
 	clearList(W.stockList)
 	for i, r in ipairs(ps.stockList or {}) do
@@ -311,7 +362,10 @@ W.buyBtn.Activated:Connect(function()
 end)
 W.allIn.Activated:Connect(function()
 	if W.allIn:GetAttribute("Enabled") then
-		local ok, msg = Api.act("loadAll")
+		local ok, msg, res = Api.act("loadAll", loadArg())
+		if ok and not msg and res and (res.refused or 0) > 0 then
+			msg = string.format("이 난이도에서 안 팔리는 %d개는 빼고 실었어요", res.refused)
+		end
 		say(W.loadMsg, msg or "", not ok)
 	end
 end)
@@ -449,7 +503,18 @@ renderMap = function()
 	end
 	local n = loadedCount(state)
 	if W.mapMsg.TextColor3 ~= C.bad then -- 방금 띄운 안내(빨강)는 남김
-		say(W.mapMsg, string.format("리어카에 달고나 %d개 · 모자라면 현장에서 만들어요", n))
+		-- 1244 PM: 고른 난이도에서 안 팔리는 것을 실었으면 출발 전에 알려 줌 (출발은 막지 않음)
+		local bad = 0
+		for _, r in ipairs(state.load or {}) do
+			local can = sellableCount(r, cur)
+			bad += math.max(0, (tonumber(r.n) or 0) - can)
+		end
+		if cur and bad > 0 then
+			say(W.mapMsg, string.format("실은 것 중 %d개는 난이도 %d에서 안 팔려요 · 현장에서 만들어 채워요", bad, cur.n))
+			W.mapMsg.TextColor3 = Color3.fromRGB(214, 120, 20)
+		else
+			say(W.mapMsg, string.format("리어카에 달고나 %d개 · 모자라면 현장에서 만들어요", n))
+		end
 	end
 	UI.setButton(W.depart, { Enabled = n > 0 and p.unlocked == true and cur ~= nil and cur.open == true })
 end
@@ -657,6 +722,10 @@ W.go.Activated:Connect(function()
 		return
 	end
 	W.cartWin.Visible = false
+	local _, df = loadTarget()
+	if df then
+		W.sel.diff = df.n -- 지도는 싣기 때 고른 난이도로 시작
+	end
 	say(W.mapMsg, "")
 	renderMap()
 	W.mapWin.Visible = true
