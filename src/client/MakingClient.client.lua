@@ -354,6 +354,7 @@ local function runSession()
 
 	station:reset()
 	ui:hideResult()
+	ui:clearSteps() -- 1242: 지난 판에서 X로 나간 단계의 막대·판이 남지 않게
 	ui:setQuality(100, Config.StarCut)
 	roundsPlayed += 1
 	ui:setSubAlways(roundsPlayed <= SUB_ROUNDS)

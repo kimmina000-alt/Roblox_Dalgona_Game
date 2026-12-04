@@ -1141,13 +1141,43 @@ function Ui:show(on)
 	self.gui.Enabled = on
 	if not on then
 		self.result.Visible = false
-		self.gauge.Visible = false
-		self.pgauge.Visible = false
-		if self.skipBtn then
-			self.skipBtn.Visible = false
-		end
-		self.meter.Visible = false
+		self:clearSteps()
 	end
+end
+
+-- 단계 UI 모두 숨김 (1242, 1241 시험: 녹이기 중 X로 나가면 다음 판 설탕 단계에 "속도" 막대가 남음.
+-- 단계는 정상으로 끝날 때만 자기 막대를 숨기고, X(중단)면 그대로 돌아가서 다음 판 show(true) 때 다시 보였음).
+-- 끝낼 때(show(false))와 새 판 시작 때 부름. 붓기 판(setPad)은 숨기기만 (동작은 그대로)
+function Ui:clearSteps()
+	local function try(f, ...)
+		pcall(f, self, ...)
+	end
+	try(self.setGauge, false) -- 세로 속도 막대 + 가로·누르기 게이지
+	try(self.setPressGauge, false)
+	try(self.setMeter, false) -- 온도·거품 양
+	try(self.setHeight, false) -- 국자 높이 막대 + 안내 손가락 + 높이 말
+	try(self.setCoach, false)
+	try(self.setThick, false)
+	try(self.setArrow, nil)
+	try(self.setWorldTip, nil)
+	if self.pad then
+		try(self.setPad, false)
+	end
+	if self.moldPad then
+		try(self.setMoldPad, false)
+	end
+	if self.ppPad then
+		try(self.setPpPad, false)
+	end
+	if self.skipBtn then
+		self.skipBtn.Visible = false
+	end
+	if self.meterTrend then
+		self.meterTrend.Visible = false
+	end
+	self.trendUntil = nil
+	self.hintUntil = 0
+	self.sub.TextColor3 = SUB_INK
 end
 
 function Ui:setStep(i)

@@ -14,8 +14,12 @@ local NL = 4 -- 테두리 넘어 말리는 고리
 local NW = 14 -- 바깥 면 따라 흘러내리는 고리
 local B, UP, DN = 2.4, 3.0, 2.0 -- 경계 상자 (국자 가운데·테두리 높이 기준): 옆 ±B, 위 UP, 아래 DN
 local OFF = Vector3.new(0, (UP - DN) / 2, 0) -- 경계 상자 가운데 (메시 좌표는 이 점 기준)
+local IN_K = 0.84 -- 띠 안쪽 반지름 / 테두리 반지름 (국자 안쪽 벽 약 0.87 바로 안)
+local LIP_IN = 0.07 -- 띠 안쪽 가장자리가 테두리보다 이만큼 아래 (벽에 붙은 거품)
 
-function Foam.new(parent, color, seed)
+-- open = true (1242): 가운데가 뚫린 띠 — 국자 안쪽 벽에서 시작해 테두리를 넘어 바깥 면으로 흘러내림 (국자 속 반죽은 그대로 보임).
+-- false: 예전 닫힌 돔 (국자 위를 덮음, "펑" 터지기 전 부풀어 오르는 순간에만 씀)
+function Foam.new(parent, color, seed, open)
 	local ok, res = pcall(function()
 		local em = AssetService:CreateEditableMesh()
 		if not em then
@@ -23,6 +27,7 @@ function Foam.new(parent, color, seed)
 		end
 		local self = setmetatable({}, Foam)
 		self.em = em
+		self.open = open == true
 		local rng = Random.new(seed or 1)
 		-- 흘러내리는 줄기: 각도 · 폭 · 길이
 		self.tongues = {}
@@ -56,7 +61,9 @@ function Foam.new(parent, color, seed)
 		local R = self.rings
 		for j = 1, NA do
 			local j2 = j % NA + 1
-			em:AddTriangle(self.top, R[1][j2], R[1][j])
+			if not self.open then
+				em:AddTriangle(self.top, R[1][j2], R[1][j]) -- 띠 모양은 가운데를 비움
+			end
 			for i = 1, NR - 1 do
 				local a, b = R[i][j], R[i][j2]
 				local c, d = R[i + 1][j], R[i + 1][j2]
@@ -124,6 +131,7 @@ function Foam:update(rimCenter, Rb, depth, apex, domeR, sheet, run)
 		return math.sqrt(math.max(Rs * Rs - dy * dy, 0))
 	end
 	local leave = -depth * 0.62 -- 이 아래로는 국자 면을 떠나 곧게 늘어짐
+	local inR = Rb * IN_K -- 띠 안쪽 가장자리 (국자 안쪽 벽 바로 안)
 	local wallLeave = wall(leave)
 	em:SetPosition(self.top, Vector3.new(0, apex, 0) - OFF)
 	for j = 1, NA do
@@ -137,7 +145,12 @@ function Foam:update(rimCenter, Rb, depth, apex, domeR, sheet, run)
 		local dR = domeR * wob
 		for i = 1, self.NR do
 			local rho, y
-			if i <= ND then
+			if i <= ND and self.open then
+				-- 띠: 국자 안쪽 벽(테두리 조금 아래) → 테두리 위로 살짝 솟은 거품 턱 → 가장자리 (sheet 높이)
+				local u = (i - 1) / (ND - 1)
+				rho = inR + (dR - inR) * u
+				y = -LIP_IN * (1 - u) ^ 2 + sheet * math.sin(u * math.pi / 2) + (0.02 + sheet * 0.5) * math.sin(u * math.pi)
+			elseif i <= ND then
 				-- 돔: 가운데 꼭대기 → 가장자리 (테두리 위 sheet 높이)
 				local u = i / ND
 				rho = dR * u
