@@ -489,7 +489,7 @@ local function raiseBrazier(ws, on)
 	local home = ws:GetAttribute("GrowDropHome")
 	if on then
 		if type(home) ~= "number" then
-			home = ws:GetAttribute("BrazierDrop") or 0
+			home = ws:GetAttribute("BrazierDropBase") or ws:GetAttribute("BrazierDrop") or 0 -- 버너(1243)면 BrazierDrop은 버너 높이
 			ws:SetAttribute("GrowDropHome", home)
 		end
 		WorkstationBuilder.lowerBrazier(ws, home - BRAZIER_RAISE)

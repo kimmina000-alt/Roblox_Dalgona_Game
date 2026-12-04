@@ -177,6 +177,18 @@ end
 function Heat.flame(station, h)
 	local cfg = Config.Melt
 	local f = 1 - (h - cfg.hMin) / (cfg.hMax - cfg.hMin)
+	if station.Burner then
+		-- 가스 버너 (1243): 연탄 불꽃 대신 그릇 안이 붉게. 국자가 가까울수록 조금 더 밝고 살짝 일렁임
+		station.Flame.Rate = 0
+		if not station.burnerOn then
+			station:setBurnerFire(0)
+			Sfx.loop("fire", 0, 1)
+			return
+		end
+		station:setBurnerFire(0.7 + 0.25 * f + 0.05 * math.sin(os.clock() * 9))
+		Sfx.loop("fire", 0.1 + 0.3 * f, 1.15 + 0.2 * f)
+		return
+	end
 	station.Flame.Rate = 18 + 40 * f
 	-- 불 소리: 국자가 불에 가까울수록 크고 조금 높게
 	Sfx.loop("fire", 0.15 + 0.45 * f, 0.9 + 0.2 * f)

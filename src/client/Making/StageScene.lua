@@ -127,6 +127,9 @@ local function liftCoal(st)
 end
 
 local function enterCoal(ws, st)
+	if ws:GetAttribute("Burner") then
+		return -- 가스 버너(1243)는 테이블 위에 서 있어 연탄을 들어 올릴 일이 없음
+	end
 	local br = ws:FindFirstChild("Brazier")
 	local coal = br and br:FindFirstChild("Briquette")
 	local body = br and br:FindFirstChild("Body")

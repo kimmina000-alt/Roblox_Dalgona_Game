@@ -248,7 +248,7 @@ local function setUnturned(on)
 				p.CFrame = cf
 			end
 			local function watch(p)
-				if not p:IsA("BasePart") then
+				if not p:IsA("BasePart") or p.Name == "BurnerKnob" then -- 버너 손잡이(1243)는 내 화면에서 돌림 → 서버 값 아님
 					return
 				end
 				mine[p] = mine[p] or p.CFrame -- 지금 값은 이미 되돌린 값

@@ -12,6 +12,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local G = require(Shared:WaitForChild("GrowthConfig"))
 local ShapeCatalog = require(Shared:WaitForChild("ShapeCatalog"))
+local WorkstationBuilder = require(script.Parent:WaitForChild("WorkstationBuilder"))
+
+-- 가스 버너 (묶음 1243): 화로 Lv5 + 버너 에셋이 있으면 손 작업대는 연탄을 안 씀 (에셋이 없으면 예전 화로 = 연탄 씀)
+local function usesBurner(d)
+	return G.hasBurner(d) and WorkstationBuilder.burnerTemplate() ~= nil
+end
 
 local EconomyService = {}
 
@@ -470,7 +476,7 @@ function EconomyService.canMake(player, shape)
 		return false, "재료가 모자라요: " .. table.concat(missing, ", ") .. " 필요 (상점에서 사요)"
 	end
 	-- 연탄 (D44): 화로 연탄이 다 탔고 보관한 연탄도 없으면 시작 못 함
-	if (tonumber(data.coalLeft) or 1) <= 0.001 and (data.ingredients.coal or 0) < 1 then
+	if not usesBurner(data) and (tonumber(data.coalLeft) or 1) <= 0.001 and (data.ingredients.coal or 0) < 1 then
 		return false, "연탄이 다 떨어졌어요 (재료 상점에서 사요)"
 	end
 	return true
@@ -547,7 +553,7 @@ function EconomyService.coalStart(player)
 	local left = 1
 	Data.update(player, function(d)
 		left = tonumber(d.coalLeft) or 1
-		if left > 0.001 then
+		if left > 0.001 or usesBurner(d) then
 			return false
 		end
 		if (d.ingredients.coal or 0) < 1 then
@@ -564,6 +570,10 @@ end
 function EconomyService.coalBurn(player, amount)
 	local left = 0
 	Data.update(player, function(d)
+		if usesBurner(d) then
+			left = tonumber(d.coalLeft) or 1
+			return false -- 가스 버너: 연탄 그대로
+		end
 		d.coalLeft = math.max(0, (tonumber(d.coalLeft) or 1) - G.coalPerMake(d)) -- 연탄 덮개면 1/15 (amount는 예전 값)
 		left = d.coalLeft
 	end)
