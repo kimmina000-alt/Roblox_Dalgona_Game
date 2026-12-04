@@ -808,7 +808,7 @@ end
 -- 높이: 버너 바닥 = 테이블 윗면(TableTop, 없으면 HandTable). 그만큼 화로를 덜 내림(속성 BurnerDrop) → GrillTopY = 버너 윗면,
 -- 국자·알바 국자·CameraRig(BrazierDrop)도 같이 따라 올라감. 작업대 속성 Burner = true
 local BURNER_ASSETS = { "GasBurner", "BurnerMesh", "Burner" }
-local BURNER_WIDTH = 2.6 -- 국자 그릇(지름 1.7)보다 조금 넓게
+local BURNER_WIDTH = 2.3 -- 버너 그릇(윗부분) 지름: 국자 그릇(지름 1.7)보다 조금 넓게
 local BURNER_KNOB_DIR = Vector3.new(0.45, 0, 1).Unit -- 작업대 기준 손잡이 방향: 앞(+Z), 국자 손잡이(왼쪽 앞)와 안 겹치게 조금 오른쪽
 local BURNER_HIDE = { Body = true, WornBody = true, Briquette = true, BriquetteBurnt = true, Ember = true, Grill = true, Band = true, Band2 = true, HoleFloor = true }
 
@@ -827,18 +827,32 @@ local function burnerTemplate()
 end
 Builder.burnerTemplate = burnerTemplate
 
-local function findRole(root, words)
+-- 부품 찾기: 이름이 names 중 하나와 같거나(대소문자 무시), 이름에 words 중 하나가 들어가거나, 속성 BurnerRole = role
+-- 1202 store.glb 버너 (3D 세션 분석, 2026-12-04): 몸체 Cylinder · 윗부분(그릇) Cylinder.005 · 부탄 캔 Cylinder.010 · 캔 뚜껑 Cylinder.012.
+-- 돌리는 손잡이는 몸체 메시에 붙어 있어 따로 없음 → 주황 손잡이를 만들어 붙임
+local BURNER_ROLES = {
+	knob = { names = {}, words = { "knob", "손잡이" } },
+	bowl = { names = { "cylinder.005" }, words = { "bowl", "그릇" } },
+	body = { names = { "cylinder" }, words = { "body", "몸체" } },
+	can = { names = { "cylinder.010" }, words = { "can", "캔" } },
+}
+local function findRole(root, role)
+	local r = BURNER_ROLES[role]
+	local hit = nil
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("BasePart") then
 			local n = d.Name:lower()
-			for _, w in ipairs(words) do
-				if n:find(w, 1, true) or d:GetAttribute("BurnerRole") == w then
-					return d
+			if d:GetAttribute("BurnerRole") == role or table.find(r.names, n) then
+				return d
+			end
+			for _, w in ipairs(r.words) do
+				if not hit and n:find(w, 1, true) then
+					hit = d
 				end
 			end
 		end
 	end
-	return nil
+	return hit
 end
 
 local function tableSurface(ws)
@@ -875,7 +889,8 @@ local function hideBrazierLook(b, hide)
 	end
 end
 
--- 에셋을 복제해 너비 BURNER_WIDTH로 맞추고, 손잡이가 BURNER_KNOB_DIR을 보게 돌려 바닥 가운데를 (x, bottomY, z)에 놓음
+-- 에셋을 복제해 그릇(없으면 몸체·전체) 지름을 BURNER_WIDTH로 맞추고, 그릇 가운데를 (x, z)에, 바닥을 bottomY에 놓음.
+-- 방향: 손잡이 부품이 있으면 손잡이가 BURNER_KNOB_DIR(앞)을 보게, 없고 부탄 캔이 있으면 캔이 뒤(손님 쪽)로 가게
 local function makeBurner(tpl, ws, x, bottomY, z)
 	local m = Instance.new("Model")
 	m.Name = "Burner"
@@ -893,35 +908,56 @@ local function makeBurner(tpl, ws, x, bottomY, z)
 	if c:IsA("BasePart") then
 		c.Anchored = true
 	end
+	local function flat(p)
+		return math.max(p.Size.X, p.Size.Z)
+	end
+	local ref = findRole(m, "bowl") or findRole(m, "body")
 	local _, size = m:GetBoundingBox()
-	local k = BURNER_WIDTH / math.max(size.X, size.Z, 0.01)
+	local k = BURNER_WIDTH / math.max(ref and flat(ref) or math.max(size.X, size.Z), 0.01)
 	if c:IsA("Model") then
 		c:ScaleTo(c:GetScale() * k)
 	else
 		c.Size = c.Size * k
 	end
-	local knob = findRole(m, { "knob", "손잡이" })
-	local bowl = findRole(m, { "bowl", "그릇" })
-	-- 손잡이 방향 맞추기 (에셋 안에 손잡이가 따로 있을 때만)
+	local knob = findRole(m, "knob")
+	local bowl = findRole(m, "bowl")
+	local body = findRole(m, "body") or bowl
+	local can = findRole(m, "can")
 	local wr = ws:GetPivot().Rotation
 	local want = wr:VectorToWorldSpace(BURNER_KNOB_DIR)
-	local cf, sz = m:GetBoundingBox()
-	if knob then
-		local v = Vector3.new(knob.Position.X - cf.Position.X, 0, knob.Position.Z - cf.Position.Z)
-		if v.Magnitude > 1e-3 then
-			local a = math.atan2(v.X, v.Z) - math.atan2(want.X, want.Z)
-			m:PivotTo(CFrame.new(cf.Position) * CFrame.Angles(0, -a, 0) * CFrame.new(cf.Position):Inverse() * m:GetPivot())
+	local function center()
+		if body then
+			return body.Position
 		end
+		return (m:GetBoundingBox()).Position
 	end
+	-- 돌리기: from(지금 방향)이 to(원하는 방향)가 되게 몸체 가운데를 축으로
+	local function turn(from, to)
+		local v = Vector3.new(from.X, 0, from.Z)
+		if v.Magnitude < 1e-3 then
+			return
+		end
+		local a = math.atan2(v.X, v.Z) - math.atan2(to.X, to.Z)
+		local o = center()
+		m:PivotTo(CFrame.new(o) * CFrame.Angles(0, -a, 0) * CFrame.new(o):Inverse() * m:GetPivot())
+	end
+	if knob then
+		turn(knob.Position - center(), want)
+	elseif can then
+		local back = wr:VectorToWorldSpace(Vector3.new(0, 0, -1))
+		turn(can.Position - center(), back)
+	end
+	local cf, sz = m:GetBoundingBox()
+	local o = center()
+	m:PivotTo(m:GetPivot() + Vector3.new(x - o.X, bottomY - (cf.Position.Y - sz.Y / 2), z - o.Z))
 	cf, sz = m:GetBoundingBox()
-	local bottom = cf.Position - Vector3.new(0, sz.Y / 2, 0)
-	m:PivotTo(m:GetPivot() + (Vector3.new(x, bottomY, z) - bottom))
-	cf, sz = m:GetBoundingBox()
-	local topY = cf.Position.Y + sz.Y / 2
+	local topY = (bowl and bowl.Position.Y + bowl.Size.Y / 2) or (cf.Position.Y + sz.Y / 2)
 	if not knob then
-		-- 에셋에 손잡이가 따로 없음: 몸통 옆(앞)에 주황 손잡이 (사진의 하얀 동그라미)
-		local r = sz.X / 2
-		local pos = Vector3.new(x, bottomY + sz.Y * 0.28, z) + want * (r + 0.12)
+		-- 손잡이가 따로 없음: 몸체 앞 옆면에 주황 손잡이 (사진의 하얀 동그라미)
+		local bb = body or bowl
+		local r = bb and flat(bb) / 2 or BURNER_WIDTH / 2
+		local hy = bb and (bb.Position.Y - bb.Size.Y * 0.1) or (bottomY + sz.Y * 0.28)
+		local pos = Vector3.new(x, hy, z) + want * (r + 0.1)
 		knob = Instance.new("Part")
 		knob.Shape = Enum.PartType.Cylinder
 		knob.Size = Vector3.new(0.3, 0.42, 0.42)
@@ -933,11 +969,11 @@ local function makeBurner(tpl, ws, x, bottomY, z)
 		knob.Parent = m
 	end
 	knob.Name = "BurnerKnob"
-	-- 그릇 안 불빛 판: 그릇 부품이 있으면 그 안쪽, 없으면 윗면에서 조금 아래
+	-- 그릇 안 불빛 판: 그릇 부품이 있으면 그 안쪽 (윗면에서 높이의 35% 아래), 없으면 윗면에서 조금 아래
 	local gd, gy
 	if bowl then
-		gd = math.min(bowl.Size.X, bowl.Size.Z) * 0.72
-		gy = bowl.Position.Y - bowl.Size.Y * 0.1
+		gd = flat(bowl) * 0.72
+		gy = bowl.Position.Y + bowl.Size.Y * 0.15
 	else
 		gd = BURNER_WIDTH * 0.6
 		gy = topY - sz.Y * 0.2
