@@ -137,6 +137,7 @@ local IMAGE_PROMPT = {
 		txt = { 0.4, 0.16, 0.94, 0.6 },
 		sub = { 0.4, 0.6, 0.94, 0.84 },
 		icon = "🛒",
+		hideAttr = "CartWindowOpen", -- 1245 시험: 리어카 창이 열려 있으면 버튼 숨김 (CartTripUi가 플레이어 속성으로 알림)
 		pick = function(prompt, spec)
 			return string.find(prompt.ActionText, "사기", 1, true) and spec.imageBuy or spec.imageOwned
 		end,
@@ -205,6 +206,14 @@ local function buildImage(prompt, inputType, spec)
 	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
 	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	local conns = {}
+	if spec.hideAttr then
+		local me = Players.LocalPlayer
+		local function syncHide()
+			plate.Visible = me:GetAttribute(spec.hideAttr) ~= true
+		end
+		syncHide()
+		table.insert(conns, me:GetAttributeChangedSignal(spec.hideAttr):Connect(syncHide))
+	end
 	table.insert(conns, plate.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 			prompt:InputHoldBegin()
