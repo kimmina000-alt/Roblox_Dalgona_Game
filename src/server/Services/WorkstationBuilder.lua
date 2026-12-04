@@ -827,32 +827,43 @@ local function burnerTemplate()
 end
 Builder.burnerTemplate = burnerTemplate
 
--- 부품 찾기: 이름이 names 중 하나와 같거나(대소문자 무시), 이름에 words 중 하나가 들어가거나, 속성 BurnerRole = role
--- 1202 store.glb 버너 (3D 세션 분석, 2026-12-04): 몸체 Cylinder · 윗부분(그릇) Cylinder.005 · 부탄 캔 Cylinder.010 · 캔 뚜껑 Cylinder.012.
--- 사진 71의 주황 손잡이 = Cylinder.012 (PM 2026-12-05, 원래 이름 그대로 GasBurner Model로 묶음). 손잡이가 없는 에셋이면 주황 손잡이를 만들어 붙임
+-- 부품 찾기 (PM 2026-12-05 정한 순서): ① 3D 세션이 붙인 이름 Knob·Bowl·Body·Can → ② 1202 store.glb 원래 이름
+-- (몸체 Cylinder · 그릇 Cylinder.005 · 캔 Cylinder.010 · 손잡이 Cylinder.012) → ③ 이름에 들어간 낱말·속성 BurnerRole.
+-- 손잡이를 끝내 못 찾으면 makeBurner가 주황 손잡이를 만들어 붙임. 이름은 대소문자 무시
 local BURNER_ROLES = {
-	knob = { names = { "cylinder.012" }, words = { "knob", "손잡이" } },
-	bowl = { names = { "cylinder.005" }, words = { "bowl", "그릇" } },
-	body = { names = { "cylinder" }, words = { "body", "몸체" } },
-	can = { names = { "cylinder.010" }, words = { "can", "캔" } },
+	knob = { names = { "knob", "cylinder.012" }, words = { "knob", "손잡이" } },
+	bowl = { names = { "bowl", "cylinder.005" }, words = { "bowl", "그릇" } },
+	body = { names = { "body", "cylinder" }, words = { "body", "몸체" } },
+	can = { names = { "can", "cylinder.010" }, words = { "can", "캔" } },
 }
 local function findRole(root, role)
 	local r = BURNER_ROLES[role]
-	local hit = nil
+	local parts = {}
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("BasePart") then
-			local n = d.Name:lower()
-			if d:GetAttribute("BurnerRole") == role or table.find(r.names, n) then
+			table.insert(parts, d)
+		end
+	end
+	for _, name in ipairs(r.names) do
+		for _, d in ipairs(parts) do
+			if d.Name:lower() == name then
 				return d
-			end
-			for _, w in ipairs(r.words) do
-				if not hit and n:find(w, 1, true) then
-					hit = d
-				end
 			end
 		end
 	end
-	return hit
+	for _, d in ipairs(parts) do
+		if d:GetAttribute("BurnerRole") == role then
+			return d
+		end
+	end
+	for _, w in ipairs(r.words) do
+		for _, d in ipairs(parts) do
+			if d.Name:lower():find(w, 1, true) then
+				return d
+			end
+		end
+	end
+	return nil
 end
 
 local function tableSurface(ws)
