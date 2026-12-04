@@ -416,7 +416,7 @@ function Pack.run(ctx, dal, st)
 		bagAt(m + up * toSlide, LIFT * toSlide / OUT)
 		return true
 	end
-	ui:say("비닐에 넣어요", "비닐 통을 눌러 비닐을 꺼내요")
+	ui:say("", "비닐 통을 눌러 비닐을 꺼내요") -- 1238 사용자: "비닐에 넣어요" 제목은 지우고 설명을 위로
 	local seen = P.presses
 	local idle = 0
 	local out = false
@@ -464,7 +464,7 @@ function Pack.run(ctx, dal, st)
 	if not flyTo(startPos, OUT, LIFT, 0.6) then
 		return nil
 	end
-	ui:say("비닐에 넣어요", "비닐을 아래로 끌어 달고나에 씌워요")
+	ui:say("", "비닐을 아래로 끌어 달고나에 씌워요")
 	seen = P.presses
 	idle = 0
 	local grab = nil -- 누른 순간의 (손가락 자리 - 비닐 자리) 거리
@@ -605,7 +605,7 @@ function Pack.run(ctx, dal, st)
 		end
 		drawTie(0)
 	end
-	ui:say("빵끈을 돌려 묶어요", "빙글 돌리거나 쓱 끌기 두 번! 비닐 아래가 모이며 묶여요")
+	ui:say("", "빙글 돌리거나 쓱 끌기 두 번! 비닐 아래가 모이며 묶여요") -- 1238: "빵끈을 돌려 묶어요" 제목 지움
 	local done = 0 -- 끝낸 끌기 수 (0~2)
 	local dragStart = nil
 	local dragLen, lastPos = 0, nil -- 이번에 끈(돌린) 길이: 직선이든 동그라미든 움직인 만큼

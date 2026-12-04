@@ -132,6 +132,8 @@ function Ui.new(player, steps)
 	self.touch = UserInputService.TouchEnabled
 	self.ref = self.touch and Vector2.new(820, 460) or Vector2.new(1280, 720)
 	self.btn = self.touch and 96 or 76
+	-- 1238 사용자 (폰 사진): 완성 묻기·결과 창 버튼이 너무 큼 → 창 버튼은 이 높이 (손가락 최소 크기는 지킴)
+	self.popBtn = self.touch and 64 or 52
 	-- 1225 사용자 (사진 req-1225-2): 만드는 방법 안내 글씨는 모두 아래 설명("누르고 있는 동안…")과 같은 크기, 바탕은 불투명·테두리 없음
 	-- 1228: 이름이 hint면 Ui:hint() 함수를 덮어써서 ui:hint(...)마다 오류 → 제작 화면이 닫혔음 (설탕 흘림·젓가락 빗나감 등)
 	self.hintSize = self.touch and 22 or 18
@@ -199,7 +201,9 @@ function Ui.new(player, steps)
 		self.pill.AnchorPoint = Vector2.new(0.5, 0)
 		self.pill.Position = UDim2.new(0.5, 0, 0, py)
 		self.sub.AnchorPoint = Vector2.new(0.5, 0)
-		self.sub.Position = UDim2.new(0.5, 0, 0, py + self.hintSize + 26)
+		self._pillY = py
+		-- 1238: 제목(청록 알약) 없이 설명만 띄울 때(say의 main이 "")는 설명을 제목 자리로 올림
+		self.sub.Position = UDim2.new(0.5, 0, 0, self.noPill and py or (py + self.hintSize + 26))
 		-- 누르기 두께 가로 게이지는 안내 문구 아래 (아래쪽은 누르는 손가락에 가려짐)
 		self.gauge.AnchorPoint = Vector2.new(0.5, 0)
 		self.gauge.Position = UDim2.new(0.5, 0, 0, qy + 96)
@@ -664,7 +668,11 @@ function Ui:setPad(visible, u, v, active, ringFrac)
 		-- 2026-11-20 "오른쪽 분홍 버튼 삭제": 판 위 점은 숨김 (링 = 설탕 원만 남김)
 		self.padDot = new("Frame", { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Color3.fromRGB(255, 120, 160), ZIndex = 6, Parent = pad }, { corner(11) })
 		new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Parent = self.padDot })
-		label({ Text = "여기를 누르고 끌어요", TextSize = self.hintSize, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.new(1, 0, 0, self.hintSize + 4), ZIndex = 5, Parent = pad })
+		-- 1238 사용자 (폰 사진): 글씨 "여기를 눌러요" + 판을 가리키는 아래 화살표 (글·화살표만, 붓기 판 동작은 그대로)
+		local arrowSize = self.hintSize + 12
+		label({ Text = "여기를 눌러요", TextSize = self.hintSize, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -(arrowSize + 4)), Size = UDim2.new(1, 0, 0, self.hintSize + 4), ZIndex = 5, Parent = pad })
+		local arrow = label({ Text = "▼", TextSize = arrowSize, TextColor3 = Color3.fromRGB(255, 120, 160), TextStrokeColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -2), Size = UDim2.fromOffset(arrowSize + 8, arrowSize + 2), ZIndex = 5, Parent = pad })
+		TweenService:Create(arrow, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0.5, 0, 0, 4) }):Play()
 		self.pad = pad
 	end
 	self.pad.Visible = visible
@@ -917,7 +925,19 @@ function Ui:setHeight(visible, h01, danger, active, band, anchor)
 		msg.Position = UDim2.new(0.5, 0, 0.3, 0)
 	end
 	-- 상태가 바뀌거나, 끄는 중이거나, 너무 가까운 채로 1.6초가 지나면 다시 띄움
-	if state ~= self.heightState or (active and now - (self.heightShown or 0) > 0.4) or (state == "near" and now - (self.heightShown or 0) > 1.6) then
+	-- 1238 사용자 (폰 사진): 높이 글씨는 "너무 가까워요! 위로 들어요"만 (적당해요·너무 멀어요는 안 띄움)
+	if state ~= "near" then
+		if self.heightState ~= state then
+			self.heightState = state
+			if self.heightTween then
+				self.heightTween:Cancel()
+			end
+			if self.heightStrokeTween then
+				self.heightStrokeTween:Cancel()
+			end
+			msg.Visible = false
+		end
+	elseif state ~= self.heightState or (active and now - (self.heightShown or 0) > 0.4) or (state == "near" and now - (self.heightShown or 0) > 1.6) then
 		self.heightState = state
 		self.heightShown = now
 		local info = {
@@ -1003,7 +1023,7 @@ function Ui:_buildResult()
 		Name = "Result",
 		AnchorPoint = self.touch and Vector2.new(1, 0.5) or Vector2.new(0.5, 1),
 		Position = self.touch and UDim2.new(1, -16, 0.5, 0) or UDim2.new(0.5, 0, 1, -24),
-		Size = UDim2.fromOffset(self.touch and 420 or 560, 224 + 132 + self.btn),
+		Size = UDim2.fromOffset(self.touch and 420 or 560, 224 + 132 + self.popBtn),
 		BackgroundColor3 = PAPER,
 		BackgroundTransparency = 0,
 		Visible = false,
@@ -1069,15 +1089,15 @@ function Ui:_buildResult()
 	self.resRows = new("Frame", { BackgroundTransparency = 1, Position = UDim2.new(0, 20, 0, 186), Size = UDim2.new(1, -40, 0, 126), ZIndex = 11, Parent = pop }, {
 		new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local row = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(self.touch and 400 or 520, self.btn + 8), ZIndex = 11, Parent = pop }, {
+	local row = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(self.touch and 400 or 520, self.popBtn + 8), ZIndex = 11, Parent = pop }, {
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local function btn(text, primary, order, name)
 		local b = new("TextButton", {
 			Name = name,
 			Text = text,
-			TextSize = 22,
-			Size = UDim2.fromOffset(self.touch and (primary and 170 or 105) or (primary and 200 or 140), self.btn),
+			Size = UDim2.fromOffset(self.touch and (primary and 136 or 96) or (primary and 160 or 116), self.popBtn),
+			TextSize = 20,
 			LayoutOrder = order,
 			ZIndex = 12,
 			Parent = row,
@@ -1175,15 +1195,24 @@ end
 
 local SUB_IDLE = 5
 function Ui:subShown()
-	return self.subAlways or os.clock() - self.lastInput > SUB_IDLE
+	return self.noPill or self.subAlways or os.clock() - self.lastInput > SUB_IDLE -- 제목이 없으면 설명은 늘 보임 (1238)
 end
 
 function Ui:setSubAlways(on)
 	self.subAlways = on
 end
 
+-- main이 ""이면 청록 제목 알약을 숨기고 설명(sub)을 그 자리에 (1238 사용자: 포장 "비닐에 넣어요"·"빵끈을 돌려 묶어요" 제목 지우기)
 function Ui:say(main, sub)
 	self.main.Text = main
+	local noPill = main == nil or main == ""
+	if noPill ~= (self.noPill == true) then
+		self.noPill = noPill
+		self.pill.Visible = not noPill
+		if self._pillY then
+			self.sub.Position = UDim2.new(0.5, 0, 0, noPill and self._pillY or (self._pillY + self.hintSize + 26))
+		end
+	end
 	self.baseSub = sub or ""
 	if os.clock() >= self.hintUntil then
 		self.sub.Text = self:subShown() and self.baseSub or ""
@@ -1583,7 +1612,7 @@ function Ui:ask(title, sub, first, second, opts)
 			Name = "Ask",
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.new(0.5, 0, 1, -24),
-			Size = UDim2.fromOffset(self.touch and 400 or 480, 132 + self.btn),
+			Size = UDim2.fromOffset(self.touch and 400 or 480, 132 + self.popBtn),
 			BackgroundColor3 = PAPER,
 			BackgroundTransparency = 0,
 			Visible = false,
@@ -1594,15 +1623,15 @@ function Ui:ask(title, sub, first, second, opts)
 		self.askTitle = label({ Text = "", TextSize = 24, TextColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(0, 11), Size = UDim2.new(1, 0, 0, 30), ZIndex = 11, Parent = pop })
 		outline(TEAL_D, 2.2).Parent = self.askTitle
 		self.askSub = label({ Text = "", TextSize = 16, Font = FONT_REG, TextColor3 = Color3.fromRGB(110, 100, 90), Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, ZIndex = 11, Parent = pop })
-		local row = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.new(1, -36, 0, self.btn), ZIndex = 11, Parent = pop }, {
+		local row = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.new(1, -36, 0, self.popBtn), ZIndex = 11, Parent = pop }, {
 			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		local function btn(primary, order, name)
 			local b = new("TextButton", {
 				Name = name,
 				Text = "",
-				TextSize = 22,
-				Size = UDim2.new(0.5, -6, 1, 0),
+				TextSize = 20,
+				Size = UDim2.new(0.36, 0, 1, 0), -- 1238: 반씩 꽉 차던 버튼을 줄임
 				LayoutOrder = order,
 				ZIndex = 12,
 				Parent = row,

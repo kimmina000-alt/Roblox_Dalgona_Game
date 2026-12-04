@@ -73,7 +73,8 @@ function Heat.control(st, P, ui, S)
 		end
 	end
 	Heat.handleScreen = handle
-	ui:setCoach(not coached or st.wantLift or Heat.sourceTemp(st.h) > cfg.burnTemp or st.temp > cfg.tempHigh + 1, handle)
+	-- 1238 사용자: "이 줄을 위로 끌면 국자가 올라가고 온도가 내려가요" 초록 말풍선·화살표는 안 띄움
+	ui:setCoach(false, handle)
 	-- 온도 막대 옆 화살표: 국자를 올리면 ▼(온도 내려감), 내리면 ▲ (2026-11-20 "국자 올려서 온도 조절하는 거 한눈에")
 	if ui.setTempTrend then
 		ui:setTempTrend((d.Y < -0.01 and -1) or (d.Y > 0.01 and 1) or 0)

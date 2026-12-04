@@ -102,7 +102,7 @@ function Melt.run(ctx)
 			idle += dt
 			if idle > Heat.IDLE_BURN then
 				st.burn = math.min(1, st.burn + dt / Heat.IDLE_BURN_T)
-				ui:hint("가만히 두면 타요! 계속 저어요")
+				-- (1238 사용자: 녹이기 안내는 "너무 빨라요"·"너무 가까워요"만)
 			end
 		end
 
@@ -132,13 +132,9 @@ function Melt.run(ctx)
 		end
 		if st.temp > 160 and zone == 1 and started then
 			rec.scorch += dt * 0.15
-			ui:hint("멈추지 말고 계속 저어요 (바닥이 눌어붙어요)")
 		end
-		if st.temp > cfg.burnTemp then
-			ui:hint("타고 있어요! 손잡이를 위로 끌어 국자를 올려요")
-		elseif danger or st.temp > cfg.tempHigh + 1 then
-			ui:hint("불에 너무 가까워요! 손잡이를 위로 끌어 국자를 올려요")
-		elseif zone == 3 and stir.active then
+		-- 1238 사용자 (폰 사진): 빨간 줄은 "너무 빨라요"만. 불에 가까우면 국자 아래 "너무 가까워요! 위로 들어요"(Ui:setHeight)가 알려 줌
+		if zone == 3 and stir.active and not (danger or st.temp > cfg.tempHigh + 1) then
 			ui:hint("너무 빨라요! 초록에 맞춰요")
 		end
 
