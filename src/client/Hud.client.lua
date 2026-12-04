@@ -551,16 +551,16 @@ local toast = UI.card({
 	Parent = root,
 })
 -- 1240 사용자 "ui 참고해서 첨부한 파일로 교체": 알림 = 확성기 든 알바생 + 크림 구름 띠 그림 (판 색·테두리 없이 그림만)
--- 그림 900×241 (가장자리 잡티 지움). 9칸 자르기: 왼쪽 330px(알바생·확성기)·오른쪽 100px은 그대로, 가운데 구름 띠만 글 길이만큼 늘어남
+-- 1241 사용자 "알림 ui 변경": 확성기 알바생 + 갈색 테두리 크림 알약 띠, 그림 1000×254 (가장자리 잡티 지움). 9칸 자르기: 왼쪽 300px(알바생·확성기)·오른쪽 110px(둥근 끝)은 그대로, 가운데 띠만 글 길이만큼 늘어남
 toast.BackgroundTransparency = 1
 toast:FindFirstChildOfClass("UIStroke"):Destroy()
-local TOAST_IMG_H = 241
+local TOAST_IMG_H = 254
 local toastImg = new("ImageLabel", {
 	Name = "Banner",
-	Image = "rbxassetid://78005713318321",
+	Image = "rbxassetid://124067328374103",
 	BackgroundTransparency = 1,
 	ScaleType = Enum.ScaleType.Slice,
-	SliceCenter = Rect.new(330, 100, 800, 140),
+	SliceCenter = Rect.new(300, 120, 890, 200),
 	Size = UDim2.fromScale(1, 1),
 	ZIndex = 20,
 	Parent = toast,
@@ -570,10 +570,10 @@ local function toastLook(h) -- h = 알림 높이: 그림 비율에 맞춰 글 �
 	local k = h / TOAST_IMG_H
 	toast.Size = UDim2.fromOffset(0, h)
 	toastImg.SliceScale = k
-	toastPad.PaddingLeft = UDim.new(0, math.floor(290 * k)) -- 확성기·반짝이 끝(그림 x 약 285) 오른쪽부터 글
-	toastPad.PaddingRight = UDim.new(0, math.floor(70 * k))
-	toastPad.PaddingTop = UDim.new(0, math.floor(80 * k)) -- 크림 띠 = 그림 y 70~215
-	toastPad.PaddingBottom = UDim.new(0, math.floor(36 * k))
+	toastPad.PaddingLeft = UDim.new(0, math.floor(285 * k)) -- 확성기 끝(그림 x 약 275) 오른쪽부터 글
+	toastPad.PaddingRight = UDim.new(0, math.floor(95 * k))
+	toastPad.PaddingTop = UDim.new(0, math.floor(92 * k)) -- 크림 띠 안쪽 = 그림 y 약 88~238
+	toastPad.PaddingBottom = UDim.new(0, math.floor(18 * k))
 	-- 1240 시험: 그림도 Toast 안이라 UIPadding이 걸려 글 자리만큼 줄었음 → 패딩만큼 밖으로 늘려 Toast 전체를 덮게
 	local L, R = toastPad.PaddingLeft.Offset, toastPad.PaddingRight.Offset
 	local T, B = toastPad.PaddingTop.Offset, toastPad.PaddingBottom.Offset
