@@ -12,6 +12,10 @@
 --               또는 Vector3 = 문짝 기준 로컬 경첩 위치. 회전축은 문짝 위쪽(UpVector)
 --     OpenDir = "+Z" / "-Z" / "+X" / "-X" : 열릴 때 손잡이 쪽 끝이 가는 방향(문짝 로컬). 숫자면 회전 부호(+1 / -1). 없으면 "-Z"(앞쪽)
 --     OpenAngle = 열리는 각도(도, 기본 90)
+--     (1243 사용자 "가게 문: 캐릭터가 들어가면 안쪽으로 나오면 바깥쪽으로 문 열리게") DoorKind "auto"는 다가온 사람 반대쪽으로 열림
+--       (밖에서 오면 안쪽, 안에서 나가면 바깥쪽). 닫혀 있을 때 방향을 정함. 속성 SwingAway = false면 예전처럼 OpenDir 쪽으로만
+--     (1243 사용자 "창문: 가게 주인만") "click"·"window"는 문짝 위쪽 어딘가에 속성 OwnerUserId(가게 성장 폴더·가게 부지)가 있으면
+--       그 사람만 누를 수 있음. 없으면 누구나
 --   3D 세션 방식(1230 3차, 우선): 문짝 Model의 WorldPivot = 경첩, HingeAxis(Vector3), OpenDir(Vector3 = 손잡이 쪽이 가는 방향)는
 --     단계 모델(속성 FootSize가 있는 위 Model) 기준, HingeSpace = "World"면 월드 기준. 회전 부호는 OpenDir 쪽으로 가는 쪽을 고름
 
@@ -139,6 +143,7 @@ end
 
 ---------------------------------------------------------------- 여닫이 문
 local RunService = game:GetService("RunService")
+local ownerOf -- 아래에서 정의
 local swings = {}
 local swingSet = {}
 local SWING_TIME = 0.5
@@ -205,6 +210,19 @@ local function ownerFrame(leaf)
 		a = a.Parent
 	end
 	return CFrame.new()
+end
+
+-- 문짝 위쪽에서 가게 주인 (가게 성장 폴더 StoreGrowth·가게 부지 Plot<n>의 속성 OwnerUserId). 없으면 nil
+function ownerOf(leaf)
+	local a = leaf.Parent
+	while a and a ~= workspace do
+		local o = a:GetAttribute("OwnerUserId")
+		if type(o) == "number" then
+			return o
+		end
+		a = a.Parent
+	end
+	return nil
 end
 
 local function addSwing(leaf)
@@ -274,6 +292,9 @@ local function addSwing(leaf)
 	local door = {
 		leaf = leaf,
 		kind = kind,
+		free = free,
+		absAngle = angle,
+		swingAway = kind == "auto" and leaf:GetAttribute("SwingAway") ~= false,
 		parts = parts,
 		homes = homes,
 		pivotPos = pivotPos,
@@ -294,7 +315,11 @@ local function addSwing(leaf)
 			cd.Name = "DoorClick"
 			cd.MaxActivationDistance = 24
 			cd.Parent = p
-			cd.MouseClick:Connect(function()
+			cd.MouseClick:Connect(function(player)
+				local owner = ownerOf(leaf)
+				if owner and player.UserId ~= owner then
+					return -- 가게 주인만 (1243)
+				end
 				local open = door.target < 0.5
 				for _, o in ipairs(swings) do
 					local same = (door.group ~= nil and o.group == door.group)
@@ -334,15 +359,35 @@ local function swingStep(door, dt)
 	end
 end
 
+-- 범위 안 가장 가까운 사람 위치 (없으면 nil)
 local function nearAny(pos, range)
+	local best, bestD
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local char = plr.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
-		if root and (root.Position - pos).Magnitude <= range then
-			return true
+		local d = root and (root.Position - pos).Magnitude
+		if d and d <= range and (not bestD or d < bestD) then
+			best, bestD = root.Position, d
 		end
 	end
-	return false
+	return best
+end
+
+-- 다가온 사람 반대쪽으로 열리게 회전 방향을 고름 (닫혀 있을 때만, 1243)
+local function aimAway(door, who)
+	if not (door.swingAway and who) or door.alpha > 0 then
+		return
+	end
+	local to = who - door.pivotPos
+	local best, bestScore
+	for _, s in ipairs({ 1, -1 }) do
+		local moved = CFrame.fromAxisAngle(door.axis, door.absAngle * s) * door.free - door.free
+		local score = moved:Dot(to)
+		if not bestScore or score < bestScore then
+			best, bestScore = s, score
+		end
+	end
+	door.angle = door.absAngle * best
 end
 
 local function startSwings()
@@ -374,7 +419,11 @@ local function startSwings()
 				table.remove(swings, i)
 			else
 				if check and door.kind == "auto" then
-					if nearAny(door.center, door.range) then
+					local who = nearAny(door.center, door.range)
+					if who then
+						if door.target == 0 then
+							aimAway(door, who)
+						end
 						door.lastNear = now
 						door.target = 1
 					elseif door.target > 0 and now - door.lastNear >= CLOSE_DELAY then
