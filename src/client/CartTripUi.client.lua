@@ -175,22 +175,22 @@ for i, gr in ipairs(DalgonaConfig.Grades) do
 	GRADE_RANK[gr.name] = #DalgonaConfig.Grades - i + 1
 end
 -- 싣기 기준 난이도 (1244 서버 688fd4f): 서버는 고른 난이도가 안 사는 것(minQ 미만·accept·등급)을 빼고 실음.
--- W.loadDiff = 고른 난이도 번호 (nil이면 열린 가장 높은 난이도, 서버 기본과 같음)
+-- W.loadDiff = 고른 난이도 번호 (nil이면 난이도 1 = 서버 3364a27 기본: loadMinQ·loadAccept와 같은 기준)
 local function loadTarget()
 	local p = Api.place(W.sel and W.sel.place or "school") or (state.places or {})[1]
 	if not p then
 		return nil, nil
 	end
-	local top, pick
+	local first, pick
 	for _, d in ipairs(p.diffs or {}) do
 		if d.open then
-			top = d
-			if d.n == W.loadDiff then
+			first = first or d
+			if d.n == (W.loadDiff or 1) then
 				pick = d
 			end
 		end
 	end
-	return p, pick or top
+	return p, pick or first
 end
 -- 이 묶음 중 그 난이도에서 팔리는(=실리는) 개수와 안 되는 이유 (서버 CartService.matches와 같은 규칙)
 local function sellableCount(row, df)
