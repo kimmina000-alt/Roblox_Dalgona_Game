@@ -656,7 +656,8 @@ function placeWorkstation(i, first)
 		return
 	end
 	local new, toolSize
-	local g = plot.growth
+	-- 리어카 출장(1244, CartService) 중이면 출장 장소 리어카 옆이 먼저 (= 휴대 화로). 성장 시험 자리는 그대로 두고 돌아오면 다시 씀
+	local g = plot.trip or plot.growth
 	if g then
 		new, toolSize = growthPivot(ws, g)
 	end
@@ -712,7 +713,10 @@ function placeWorkstation(i, first)
 			d:SetAttribute("Center", delta * ctr)
 		end
 	end
-	for _, h in ipairs(first and {} or plot.model:GetChildren()) do
+	-- 출장 장소로 가고 올 때는 알바생 미니미를 안 옮김 (가게에 남아 일함)
+	local tripMove = plot.trip ~= nil or plot.tripMoved == true
+	plot.tripMoved = plot.trip ~= nil
+	for _, h in ipairs((first or tripMove) and {} or plot.model:GetChildren()) do
 		if h:IsA("Model") and (h.Name:match("^Helper%d+$") or h.Name:match("^Helper_idle")) then -- 화로 알바·대기 알바 (D34)
 			h:PivotTo(delta * h:GetPivot())
 		end
@@ -899,6 +903,8 @@ function PlotService.release(player)
 	end
 	byPlayer[player] = nil
 	plots[i].growth = nil
+	plots[i].trip = nil
+	plots[i].tripMoved = nil
 	setOwner(i, nil)
 	clearWorkstation(i)
 	PlotService.setShopState(i, "stall", false, nil)
@@ -915,6 +921,26 @@ function PlotService.setGrowthPlace(player, place)
 	plots[i].growth = place
 	placeWorkstation(i)
 	return true
+end
+
+-- 리어카 출장 장소로 손 작업대를 옮김 (1244, CartService). place = { cf = 바닥 가운데 CFrame(앞 = -Z), floor = true } 또는 nil(가게로).
+-- 만드는 중이면 끝난 뒤 옮김 (deferIfMaking). 부지가 없으면 false
+function PlotService.setTripPlace(player, place)
+	local i = byPlayer[player]
+	if not i then
+		return false
+	end
+	plots[i].trip = place
+	placeWorkstation(i)
+	return true
+end
+
+-- 가게 입구로 순간이동 (출장에서 돌아올 때, 1244)
+function PlotService.teleportHome(player)
+	local i = byPlayer[player]
+	if i then
+		teleport(player, i)
+	end
 end
 
 -- 그 플레이어 가게의 손 작업대 (없으면 nil)

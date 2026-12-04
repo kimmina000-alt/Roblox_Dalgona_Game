@@ -48,7 +48,7 @@ G.Save = {
 }
 
 -- 스키마 버전. 데이터 모양을 바꾸면 올리고 PlayerDataService.MIGRATIONS[새 버전]에 옮기는 함수를 넣는다.
-G.SchemaVersion = 22 -- v22 (2026-12-02 묶음 1222): builtinDisplay — 예전 가게(빌렸거나 진열장 단계·35~73칸 진열이 있던 저장)는 true, 새 가게는 작은 탁자·벽면 진열장 없이 G.DisplayCompact / v21 (2026-12-14 D77·D78, 묶음 1214): 돈 단위 = 원 (가진 돈·저장 안 돈 값 × G.MoneyScale), 도구 d.tools (이전 저장 = 둘 다 가짐), 인트로·새 안내 안 봄 / v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
+G.SchemaVersion = 23 -- v23 (2026-12-05 묶음 1244 D80): 리어카 출장 cart = { owned, tier, stars = { [장소] = { 난이도별 0~3 } }, load = 실은 달고나 } / v22 (2026-12-02 묶음 1222): builtinDisplay — 예전 가게(빌렸거나 진열장 단계·35~73칸 진열이 있던 저장)는 true, 새 가게는 작은 탁자·벽면 진열장 없이 G.DisplayCompact / v21 (2026-12-14 D77·D78, 묶음 1214): 돈 단위 = 원 (가진 돈·저장 안 돈 값 × G.MoneyScale), 도구 d.tools (이전 저장 = 둘 다 가짐), 인트로·새 안내 안 봄 / v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
 
 -- 새 플레이어 기본 데이터 (빠진 칸은 불러올 때 여기서 채움)
 G.DefaultData = {
@@ -105,6 +105,9 @@ G.DefaultData = {
 	tutorialDone = false, -- 첫 60초 안내를 끝냈거나 건너뜀 (21번). 새 플레이어만 false
 	lastSeen = 0, -- 마지막으로 접속해 있던 시각 (os.time, 저장할 때마다 갱신). 0 = 아직 없음 → 정산 안 함 (D29)
 	offline = { settledAt = 0, from = 0, seconds = 0 }, -- 마지막 오프라인 정산 기록
+	-- 리어카 출장 (D80, 묶음 1244, G.Cart·G.Trips): owned = 리어카 가짐, tier = 리어카 단계(0 없음, 1 리어카),
+	-- stars[장소 id][난이도] = 받은 최고 별 0~3, load = 실은 달고나 (보관함 d.stock과 같은 모양, sl 없음)
+	cart = { owned = false, tier = 0, stars = { school = { 0, 0, 0 } }, load = {} },
 }
 
 ---------------------------------------------------------------- 재료 (ECONOMY_BALANCE 2장)
@@ -1493,5 +1496,79 @@ G.Delivery = {
 	road = { z = 100, width = 16, halfLength = 140, y = 0.25 }, -- 줄마다 하나 (x = ±halfLength, 부지 x 기준 -66~66 + 여유)
 	shipSeconds = 10, -- 출고 연출 길이 (화면, 건너뛰기 가능)
 }
+
+---------------------------------------------------------------- 리어카 출장 (GDD 26장 D80, 묶음 1244)
+-- ⚠ 숫자는 임시값. 기획 세션 표(노트 cart-trip-1244-numbers.md)가 나오면 바꿈. UI는 CartState로 받아 씀 (숫자를 박지 않음)
+G.Cart = {
+	-- 리어카 단계: 1단계만 (큰 짐칸·휴대 화로 2개·파라솔 리어카는 다음 묶음)
+	tiers = {
+		{ name = "리어카", level = 6, price = 50000, cap = 20 },
+	},
+	-- 가게 옆 리어카 자리: PlotLayout 틀 부품 CartSpot. 없으면 입구(Entry)에서 이만큼 (부지 로컬, 앞 = -Z)
+	homeOffset = Vector3.new(9, 0, -2),
+	promptDistance = 10,
+}
+
+G.Trips = {
+	order = { "school" }, -- 지도에 그리는 순서
+	-- 출장 공간 자리 (같은 서버 안 플레이어마다 따로): 부지 번호 i → origin + spacing × i
+	origin = Vector3.new(4000, 0, 0),
+	spacing = Vector3.new(0, 0, 400),
+	maxQueue = 4, -- 리어카 앞 줄 (넘으면 손님이 안 옴)
+	walkSpeed = 10, -- 손님 걷는 빠르기 (스터드/초)
+	places = {
+		school = {
+			name = "학교 앞",
+			icon = "✏️",
+			level = 6, -- 해금 Lv (리어카와 같음)
+			seconds = 180, -- 한 판 3분
+			priceMult = 1.2, -- 출장 웃돈: 진열값 × 1.2
+			grades = { "Common", "Uncommon" }, -- 원하는 도안 등급
+			minQ = "Normal", -- 이 품질 이상만 삼 (G.GradeRank)
+			anyChance = 0.3, -- "아무거나" 손님 비율
+			cartWantChance = 0.7, -- 원하는 도안을 리어카에 실린 것 중에서 고를 비율 (나머지는 열린 도안 중 아무거나 → 현장에서 만들어 팔 수 있음)
+			rush = { at = 90, seconds = 30, intervalMult = 0.4 }, -- 하교 종: 시작 90초 뒤 30초 동안 손님 간격 × 0.4
+			-- 난이도: patience = 손님 인내(초), interval = 손님 오는 간격(초), goals = 별 1·2·3개 판 수, firstReward = 처음 별 3개 보상
+			diffs = {
+				{ patience = 40, interval = 9, goals = { 10, 15, 20 }, firstReward = { coins = 10000, exp = 150 } },
+				{ patience = 32, interval = 8, goals = { 12, 18, 24 }, firstReward = { coins = 15000, exp = 250 } },
+				{ patience = 25, interval = 7, goals = { 14, 21, 28 }, firstReward = { coins = 20000, exp = 400 } },
+			},
+		},
+	},
+}
+
+-- 장소·난이도 열렸나: 레벨 + 앞 난이도 별 1개 이상
+function G.tripOpen(d, placeId, diff)
+	local pl = G.Trips.places[placeId]
+	if not pl or not pl.diffs[diff] then
+		return false
+	end
+	if (d.level or 1) < pl.level then
+		return false
+	end
+	if diff == 1 then
+		return true
+	end
+	local st = d.cart and d.cart.stars and d.cart.stars[placeId]
+	return type(st) == "table" and (tonumber(st[diff - 1]) or 0) >= 1
+end
+
+-- 판 수로 별 0~3
+function G.tripStars(goals, sold)
+	local n = 0
+	for i, g in ipairs(goals) do
+		if sold >= g then
+			n = i
+		end
+	end
+	return n
+end
+
+function G.cartCap(d)
+	local t = d.cart and d.cart.tier or 0
+	local tier = G.Cart.tiers[t]
+	return tier and tier.cap or 0
+end
 
 return G

@@ -675,6 +675,11 @@ local function syncDefaultStool(plot, open)
 		end
 	end
 	local cf = CFrame.new(pos) * rot
+	-- 리어카 출장 중(1244)에는 손 작업대가 출장 장소에 가 있음 → 이미 놓인 의자는 그대로 둠 (출장지로 따라가지 않게)
+	local tripWs = plot.model:FindFirstChild("Workstation")
+	if tripWs and tripWs:GetAttribute("OnTrip") == true and m:GetAttribute("FacePoint") ~= nil then
+		return
+	end
 	m:SetAttribute("FacePoint", nil)
 	-- 1225 사용자 사진 req-1225-1 "주문 손님 의자를 손 제작대 바로 앞으로, 앉은 손님이 제작대를 보게":
 	-- 손 작업대(Workstation)의 만드는 사람 반대쪽(작업대 -Z = 골목 쪽) 상판 앞면에서 G.Checkout.stoolFromWorkbench 떨어진 곳.
