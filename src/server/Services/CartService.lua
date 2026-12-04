@@ -114,6 +114,11 @@ local function buildState(player, d)
 					stars = tonumber(st[n]) or 0,
 					goals = df.goals,
 					patience = df.patience,
+					interval = df.interval,
+					accept = df.accept,
+					grades = df.grades,
+					minQ = df.minQ,
+					wantChance = df.wantChance,
 					firstReward = df.firstReward,
 					gotReward = (tonumber(st[n]) or 0) >= 3,
 				})
@@ -133,6 +138,8 @@ local function buildState(player, d)
 			sold = t.sold,
 			coins = t.coins,
 			goals = t.df.goals,
+			minQ = t.df.minQ,
+			accept = t.df.accept,
 			stars = G.tripStars(t.df.goals, t.sold),
 			missed = t.missed,
 			waiting = t.waitingCount or 0,
@@ -251,10 +258,12 @@ local function buildTempCart()
 	return m
 end
 
-local function cartTemplate(tier)
+-- stand = true: 가게 옆에 세워 둔 접은 모습 (Cart<n>Stand, 없으면 펼친 것)
+local function cartTemplate(tier, stand)
 	local a = assets()
 	local f = a and a:FindFirstChild("Carts")
-	local src = f and f:FindFirstChild("Cart" .. tostring(tier or 1))
+	local base = "Cart" .. tostring(tier or 1)
+	local src = f and ((stand and f:FindFirstChild(base .. "Stand")) or f:FindFirstChild(base))
 	if src and src:IsA("Model") then
 		local m = src:Clone()
 		m.Name = "Cart"
@@ -286,7 +295,7 @@ local function showLoad(cart, n)
 	f.Parent = cart
 end
 
--- 가게 옆 리어카 (가지고 있으면). 자리 = 부지 틀 CartSpot, 없으면 입구 옆
+-- 가게 옆 리어카 (가지고 있으면, 접은 Cart1Stand). 자리 = 부지 틀 CartStandSpot(예전 이름 CartSpot), 없으면 입구 옆
 local function placeHomeCart(player)
 	local d = Data.get(player)
 	local plot = Plots.get(player)
@@ -295,6 +304,16 @@ local function placeHomeCart(player)
 	end
 	local c = cartOf(d)
 	local cart = plot.model:FindFirstChild("Cart")
+	-- 자리 표시 부품은 게임에서 안 보이게 (리어카가 없어도)
+	for _, name in ipairs({ "CartStandSpot", "CartSpot" }) do
+		local sp = plot.model:FindFirstChild(name, true)
+		if sp and sp:IsA("BasePart") then
+			sp.Transparency = 1
+			sp.CanCollide = false
+			sp.CanQuery = false
+			sp.CanTouch = false
+		end
+	end
 	if not c.owned then
 		if cart then
 			cart:Destroy()
@@ -302,9 +321,9 @@ local function placeHomeCart(player)
 		return
 	end
 	if not cart then
-		cart = cartTemplate(c.tier)
+		cart = cartTemplate(c.tier, true)
 		anchorAll(cart, true)
-		local spot = plot.model:FindFirstChild("CartSpot", true)
+		local spot = plot.model:FindFirstChild("CartStandSpot", true) or plot.model:FindFirstChild("CartSpot", true)
 		local cf = spot and spotCF(spot)
 		if not cf then
 			local entry = plot.model:FindFirstChild("Entry")
@@ -314,10 +333,6 @@ local function placeHomeCart(player)
 			else
 				cf = plot.cframe * CFrame.new(G.Cart.homeOffset)
 			end
-		end
-		if spot and spot:IsA("BasePart") then
-			spot.Transparency = 1
-			spot.CanCollide = false
 		end
 		cart:PivotTo(cf)
 		cart:SetAttribute("OwnerUserId", player.UserId)
@@ -458,31 +473,38 @@ local function placeCustomer(c, pos, faceDir)
 	c.pos = pos
 end
 
--- 원하는 도안: "아무거나" / 리어카에 실린 도안 / 열린 도안 중 장소 등급
-local function rollWant(d, pl)
-	if math.random() < pl.anyChance then
-		return "any"
+-- 이 난이도 손님이 사는 달고나인가 (accept·등급·최소 품질). want = 도안 id | "any"
+local function matches(it, want, df)
+	if type(it) ~= "table" or not it.s or rank(it.g) < rank(df.minQ) then
+		return false
 	end
-	local c = cartOf(d)
-	local okGrade = {}
-	for _, g in ipairs(pl.grades) do
-		okGrade[g] = true
-	end
-	if math.random() < pl.cartWantChance then
-		local pool = {}
-		for _, it in ipairs(c.load) do
-			if it.s and not it.plain and not it.bread and rank(it.g) >= rank(pl.minQ) then -- 품질이 모자라 못 파는 것은 빼고
-				table.insert(pool, it.s)
+	local isShape = not it.plain and not it.bread
+	if df.accept ~= "any" then
+		if not isShape then
+			return false
+		end
+		if df.grades then
+			local e = ShapeCatalog.get(it.s)
+			if not (e and table.find(df.grades, e.grade)) then
+				return false
 			end
 		end
-		if #pool > 0 then
-			return pool[math.random(#pool)]
-		end
+	end
+	if want == "any" then
+		return true
+	end
+	return isShape and it.s == want
+end
+
+-- 원하는 것: 특정 도안(wantChance, 열어 둔 grades 도안 중에서) / 나머지는 "아무거나"(난이도가 받는 것 중)
+local function rollWant(d, df)
+	if (df.wantChance or 0) <= 0 or math.random() >= df.wantChance then
+		return "any"
 	end
 	local pool = {}
 	for _, id in ipairs(d.unlockedShapes or {}) do
 		local e = ShapeCatalog.get(id)
-		if e and okGrade[e.grade] then
+		if e and (not df.grades or table.find(df.grades, e.grade)) then
 			table.insert(pool, id)
 		end
 	end
@@ -490,16 +512,6 @@ local function rollWant(d, pl)
 		return "any"
 	end
 	return pool[math.random(#pool)]
-end
-
-local function matches(it, want, minQ)
-	if rank(it.g) < rank(minQ) then
-		return false
-	end
-	if want == "any" then
-		return true
-	end
-	return it.s == want and not it.plain and not it.bread
 end
 
 ---------------------------------------------------------------- 출장 진행
@@ -558,7 +570,7 @@ local function serve(player, custId)
 		local load = cartOf(d).load
 		local pick = nil
 		for i, it in ipairs(load) do
-			if matches(it, c.want, c.minQ) then
+			if matches(it, c.want, t.df) then
 				pick = i
 				break
 			end
@@ -567,7 +579,7 @@ local function serve(player, custId)
 			return false
 		end
 		local it = table.remove(load, pick)
-		price = math.floor(math.max(0, tonumber(it.p) or 0) * t.pl.priceMult + 0.5)
+		price = math.floor(math.max(0, tonumber(it.p) or 0) * t.pl.priceMult / 10 + 0.5) * 10 -- 10원 반올림
 		shape = it.s
 		d.coins += price
 		d.stats.sold = (d.stats.sold or 0) + 1
@@ -600,7 +612,7 @@ local function spawnCustomer(player, t)
 	local id = t.nextId
 	local m = customerModel()
 	anchorAll(m, false)
-	local c = { id = id, model = m, want = rollWant(d, t.pl), minQ = t.pl.minQ, max = t.df.patience, patience = t.df.patience, state = "walk" }
+	local c = { id = id, model = m, want = rollWant(d, t.df), minQ = t.df.minQ, max = t.df.patience, patience = t.df.patience, state = "walk" }
 	c.foot = footOffset(m)
 	m.Name = "Cust_" .. id
 	m:SetAttribute("CustId", id)
@@ -645,10 +657,8 @@ local function step(player, t, dt)
 		if (t.waitingCount or 0) < G.Trips.maxQueue then
 			spawnCustomer(player, t)
 		end
-		local iv = t.df.interval * (0.7 + math.random() * 0.6)
-		if t.rushUntil and tnow < t.rushUntil then
-			iv *= rush.intervalMult
-		end
+		local base = (t.rushUntil and tnow < t.rushUntil and t.df.rushInterval) or t.df.interval
+		local iv = base * (0.7 + math.random() * 0.6)
 		t.nextSpawn = os.clock() + iv
 	end
 	-- 걷기·인내
@@ -825,14 +835,26 @@ local function startTrip(player, arg)
 	trips[player] = t
 	showLoad(cart, #c.load)
 
-	-- 손 작업대 = 휴대 화로: 리어카 옆 StationSpot으로
+	-- 손 작업대 = 휴대 화로: 리어카 윗판(속성 ToolBoard·ToolBoardSize)에 가게 성장 단계 판과 같은 규칙으로
+	-- (테이블 숨기고 도구만 판 크기에 맞춰 줄임). 윗판이 없으면 StationSpot(BoardSize가 있으면 판) / StationSpotGround에 작업대째
+	local tripPlace
+	local board = cart:GetAttribute("ToolBoard")
 	local stationSpot = place:FindFirstChild("StationSpot", true)
-	local stationCF = spotCF(stationSpot) or (cartCF * CFrame.new(9, 0, 2))
+	if typeof(board) == "CFrame" then
+		local size = cart:GetAttribute("ToolBoardSize")
+		tripPlace = { cf = cartCF * board, size = typeof(size) == "Vector3" and size or nil, ground = cartCF.Y }
+	elseif stationSpot and stationSpot:IsA("BasePart") and typeof(stationSpot:GetAttribute("BoardSize")) == "Vector3" then
+		local top = CFrame.new(stationSpot.Position + stationSpot.CFrame.UpVector * (stationSpot.Size.Y / 2)) * stationSpot.CFrame.Rotation
+		tripPlace = { cf = top, size = stationSpot:GetAttribute("BoardSize"), ground = cartCF.Y }
+	else
+		local ground = place:FindFirstChild("StationSpotGround", true) or stationSpot
+		tripPlace = { cf = spotCF(ground) or (cartCF * CFrame.new(9, 0, 2)), floor = true }
+	end
 	local ws = Plots.workstation(player)
 	if ws then
 		ws:SetAttribute("OnTrip", true)
 	end
-	Plots.setTripPlace(player, { cf = stationCF, floor = true })
+	Plots.setTripPlace(player, tripPlace)
 
 	-- 순간이동
 	local spawn = place:FindFirstChild("PlayerSpawn", true)

@@ -1498,13 +1498,14 @@ G.Delivery = {
 }
 
 ---------------------------------------------------------------- 리어카 출장 (GDD 26장 D80, 묶음 1244)
--- ⚠ 숫자는 임시값. 기획 세션 표(노트 cart-trip-1244-numbers.md)가 나오면 바꿈. UI는 CartState로 받아 씀 (숫자를 박지 않음)
+-- 숫자 = 기획 표 GDD 26-5 (docs/cart-trip-1204 f17f0ba, 노트 cart-trip-1244-numbers.md, 2026-12-05). 시험 뒤 인내·간격·별 목표만 손봄.
+-- UI는 CartState로 받아 씀 (숫자를 박지 않음)
 G.Cart = {
-	-- 리어카 단계: 1단계만 (큰 짐칸·휴대 화로 2개·파라솔 리어카는 다음 묶음)
+	-- 리어카 단계: 1단계만 (큰 짐칸·휴대 화로 2개·파라솔 리어카는 다음 묶음). 출장비·쉬는 시간 없음
 	tiers = {
 		{ name = "리어카", level = 6, price = 50000, cap = 20 },
 	},
-	-- 가게 옆 리어카 자리: PlotLayout 틀 부품 CartSpot. 없으면 입구(Entry)에서 이만큼 (부지 로컬, 앞 = -Z)
+	-- 가게 옆 리어카(접은 Assets.Carts.Cart1Stand) 자리: PlotLayout 틀 부품 CartStandSpot. 없으면 입구(Entry)에서 이만큼 (부지 로컬, 앞 = -Z)
 	homeOffset = Vector3.new(9, 0, -2),
 	promptDistance = 10,
 }
@@ -1514,7 +1515,7 @@ G.Trips = {
 	-- 출장 공간 자리 (같은 서버 안 플레이어마다 따로): 부지 번호 i → origin + spacing × i
 	origin = Vector3.new(4000, 0, 0),
 	spacing = Vector3.new(0, 0, 400),
-	maxQueue = 4, -- 리어카 앞 줄 (넘으면 손님이 안 옴)
+	maxQueue = 8, -- 리어카 앞 줄 (School QueueSpot1~8, 넘으면 손님이 안 옴)
 	walkSpeed = 10, -- 손님 걷는 빠르기 (스터드/초)
 	places = {
 		school = {
@@ -1522,17 +1523,15 @@ G.Trips = {
 			icon = "✏️",
 			level = 6, -- 해금 Lv (리어카와 같음)
 			seconds = 180, -- 한 판 3분
-			priceMult = 1.2, -- 출장 웃돈: 진열값 × 1.2
-			grades = { "Common", "Uncommon" }, -- 원하는 도안 등급
-			minQ = "Normal", -- 이 품질 이상만 삼 (G.GradeRank)
-			anyChance = 0.3, -- "아무거나" 손님 비율
-			cartWantChance = 0.7, -- 원하는 도안을 리어카에 실린 것 중에서 고를 비율 (나머지는 열린 도안 중 아무거나 → 현장에서 만들어 팔 수 있음)
-			rush = { at = 90, seconds = 30, intervalMult = 0.4 }, -- 하교 종: 시작 90초 뒤 30초 동안 손님 간격 × 0.4
-			-- 난이도: patience = 손님 인내(초), interval = 손님 오는 간격(초), goals = 별 1·2·3개 판 수, firstReward = 처음 별 3개 보상
+			priceMult = 1.2, -- 출장 웃돈: 진열값 × 1.2 (10원 반올림). 출장 판매는 EXP 없음
+			rush = { at = 90, seconds = 20 }, -- 하교 종: 시작 90초 뒤(남은 1:30) 20초 동안 손님 간격 = 난이도 rushInterval
+			-- 난이도: patience = 손님 인내(초), interval = 손님 오는 간격(초), rushInterval = 하교 종 동안 간격,
+			--   accept = "any"(아무 달고나: 달고나빵·민짜 포함) | "shape"(모양 달고나, grades 등급만), minQ = 최소 품질(G.GradeRank),
+			--   wantChance = 특정 도안을 말하는 손님 비율 (열어 둔 grades 도안 중에서), goals = 별 1·2·3개 판 수, firstReward = 처음 별 3개 보상
 			diffs = {
-				{ patience = 40, interval = 9, goals = { 10, 15, 20 }, firstReward = { coins = 10000, exp = 150 } },
-				{ patience = 32, interval = 8, goals = { 12, 18, 24 }, firstReward = { coins = 15000, exp = 250 } },
-				{ patience = 25, interval = 7, goals = { 14, 21, 28 }, firstReward = { coins = 20000, exp = 400 } },
+				{ patience = 40, interval = 12, rushInterval = 6, accept = "any", minQ = "Poor", wantChance = 0, goals = { 6, 10, 14 }, firstReward = { coins = 5000, exp = 50 } },
+				{ patience = 30, interval = 9, rushInterval = 4.5, accept = "shape", grades = { "Common", "Uncommon" }, minQ = "Normal", wantChance = 0.2, goals = { 10, 15, 19 }, firstReward = { coins = 10000, exp = 100 } },
+				{ patience = 22, interval = 7, rushInterval = 3.5, accept = "shape", grades = { "Common", "Uncommon" }, minQ = "Good", wantChance = 0.4, goals = { 14, 19, 23 }, firstReward = { coins = 20000, exp = 150 } },
 			},
 		},
 	},
