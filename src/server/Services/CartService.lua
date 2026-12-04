@@ -20,6 +20,7 @@ local ShapeCatalog = require(Shared:WaitForChild("ShapeCatalog"))
 local CartService = {}
 
 local Data, Economy, Plots = nil, nil, nil
+local Collection = nil -- CollectionService (손님 도감, 처음 쓸 때 가져옴)
 local remotes = nil
 local trips = {} -- [player] = 진행 중인 출장
 local lastAction = {} -- [player] = os.clock()
@@ -463,6 +464,25 @@ local function customerModel()
 	return tempCustomer()
 end
 
+-- 손님 종류 id (손님 도감): 모델 속성 CustomerType, 없으면 이름 Customer_<id>
+local function customerTypeOf(m)
+	local id = m:GetAttribute("CustomerType")
+	if type(id) == "string" and id ~= "" then
+		return id
+	end
+	return m.Name:match("^Customer_(.+)$")
+end
+
+local function collection()
+	if not Collection then
+		local ok, mod = pcall(function()
+			return require(script.Parent:WaitForChild("CollectionService", 5))
+		end)
+		Collection = ok and mod or false
+	end
+	return Collection or nil
+end
+
 local function placeCustomer(c, pos, faceDir)
 	local flat = Vector3.new(faceDir.X, 0, faceDir.Z)
 	if flat.Magnitude < 1e-3 then
@@ -599,6 +619,14 @@ local function serve(player, custId)
 		showLoad(t.cart, d and #cartOf(d).load or 0)
 	end
 	event(player, { kind = "sold", custId = c.id, s = shape, coins = price, sold = t.sold })
+	-- 일일 목표(판매·번 돈)와 손님 도감 하트에도 셈 (사용자 답 2026-12-05)
+	if Economy.emit then
+		Economy.emit("sold", player, 1, price)
+	end
+	local col = c.ctype and collection()
+	if col and col.onCustomerSold then
+		task.spawn(col.onCustomerSold, player, c.ctype, 1)
+	end
 	CartService.push(player)
 	return { ok = true, coins = price, sold = t.sold }
 end
@@ -611,8 +639,9 @@ local function spawnCustomer(player, t)
 	t.nextId += 1
 	local id = t.nextId
 	local m = customerModel()
+	local ctype = customerTypeOf(m)
 	anchorAll(m, false)
-	local c = { id = id, model = m, want = rollWant(d, t.df), minQ = t.df.minQ, max = t.df.patience, patience = t.df.patience, state = "walk" }
+	local c = { id = id, model = m, ctype = ctype, want = rollWant(d, t.df), minQ = t.df.minQ, max = t.df.patience, patience = t.df.patience, state = "walk" }
 	c.foot = footOffset(m)
 	m.Name = "Cust_" .. id
 	m:SetAttribute("CustId", id)
@@ -639,6 +668,11 @@ local function spawnCustomer(player, t)
 	retarget(t)
 	placeCustomer(c, from, (c.target or t.cartCF.Position) - from)
 	m.Parent = t.custFolder
+	-- 손님 도감: 처음 만나면 (가게 손님과 같은 종류 id)
+	local col = ctype and collection()
+	if col and col.onCustomerMet then
+		task.spawn(col.onCustomerMet, player, ctype)
+	end
 end
 
 local function step(player, t, dt)
@@ -1016,6 +1050,32 @@ local function buyCart(player)
 	return { ok = true }
 end
 
+-- 싣기 기준: arg = { place?, diff? }. 없으면 학교 앞(G.Trips.order[1])의 열린 가장 높은 난이도
+local function loadRule(d, arg)
+	local placeId = type(arg) == "table" and type(arg.place) == "string" and arg.place or G.Trips.order[1]
+	local pl = G.Trips.places[placeId]
+	if not pl then
+		return placeId, nil, nil
+	end
+	local n = type(arg) == "table" and tonumber(arg.diff) or nil
+	if not (n and pl.diffs[n]) then
+		n = 1
+		for k = #pl.diffs, 1, -1 do
+			if G.tripOpen(d, placeId, k) then
+				n = k
+				break
+			end
+		end
+	end
+	return placeId, pl.diffs[n], n
+end
+
+local function ruleText(placeId, n, df)
+	local pl = G.Trips.places[placeId]
+	local what = (df.accept == "any" or not df.grades) and "달고나" or (table.concat(df.grades, "·") .. " 모양 달고나")
+	return string.format("%s 난이도 %d은 %s 품질 이상 %s만 팔려요", pl and pl.name or "출장지", n or 1, tostring(df.minQ), what)
+end
+
 local function load(player, arg, all)
 	if trips[player] then
 		return { ok = false, msg = "출장 중에는 싣지 못해요" }
@@ -1037,13 +1097,19 @@ local function load(player, arg, all)
 	if room <= 0 then
 		return { ok = false, msg = "리어카가 꽉 찼어요" }
 	end
-	local loaded = 0
+	-- 출장지 난이도가 받는 것만 실음 (최소 품질·accept·등급, PM 2026-12-05): arg.place·arg.diff, 없으면 학교 앞의 열린 가장 높은 난이도
+	local placeId, df, diffN = loadRule(d, arg)
+	local loaded, refused = 0, 0
 	Data.update(player, function(dd)
 		local cand = {}
 		local holding = Economy.carrying(player)
 		for _, it in ipairs(dd.stock) do
 			if type(it) == "table" and not it.sl and it.s and it.id ~= holding and not Economy.isHeld(it) and (all or keyOf(it) == key) then
-				table.insert(cand, it)
+				if not df or matches(it, "any", df) then
+					table.insert(cand, it)
+				else
+					refused += 1
+				end
 			end
 		end
 		table.sort(cand, function(a, b)
@@ -1065,11 +1131,17 @@ local function load(player, arg, all)
 		end
 	end)
 	if loaded == 0 then
+		if refused > 0 then
+			return { ok = false, msg = ruleText(placeId, diffN, df), refused = refused }
+		end
 		return { ok = false, msg = "실을 달고나가 보관함에 없어요" }
 	end
 	placeHomeCart(player)
 	CartService.push(player)
-	return { ok = true, loaded = loaded, loadCount = #cartOf(d).load }
+	if refused > 0 and all then
+		notify(player, string.format("%s · %d개는 안 실었어요", ruleText(placeId, diffN, df), refused))
+	end
+	return { ok = true, loaded = loaded, loadCount = #cartOf(d).load, refused = refused, diff = diffN }
 end
 
 local function unload(player, arg, all)
@@ -1121,8 +1193,8 @@ local ACTIONS = {
 	load = function(player, arg)
 		return load(player, arg, false)
 	end,
-	loadAll = function(player)
-		return load(player, nil, true)
+	loadAll = function(player, arg)
+		return load(player, arg, true)
 	end,
 	unload = function(player, arg)
 		return unload(player, arg, false)
