@@ -154,6 +154,16 @@ local function buildState(player, d)
 		buy = (not c.owned) and nextTier and { level = nextTier.level, price = nextTier.price, cap = nextTier.cap, name = nextTier.name } or nil,
 		load = groupList(c.load),
 		loadCount = #c.load,
+		-- loadAll이 거르는 기준 (loadRule 기본값 = 학교 앞 난이도 1). UI 싣기 창이 품질 기준으로 씀
+		loadMinQPlace = G.Trips.order[1],
+		loadMinQ = (function()
+			local pl = G.Trips.places[G.Trips.order[1]]
+			return pl and pl.diffs[1] and pl.diffs[1].minQ or nil
+		end)(),
+		loadAccept = (function()
+			local pl = G.Trips.places[G.Trips.order[1]]
+			return pl and pl.diffs[1] and pl.diffs[1].accept or nil
+		end)(),
 		places = places,
 		trip = tripState,
 	}
@@ -1050,7 +1060,8 @@ local function buyCart(player)
 	return { ok = true }
 end
 
--- 싣기 기준: arg = { place?, diff? }. 없으면 학교 앞(G.Trips.order[1])의 열린 가장 높은 난이도
+-- 싣기 기준: arg = { place?, diff? }. diff가 없으면 가장 낮은 기준(난이도 1) (PM 2026-12-05: 어느 난이도로 갈지 모름,
+-- 출발할 때 그 난이도에서 못 파는 것은 UI가 표시)
 local function loadRule(d, arg)
 	local placeId = type(arg) == "table" and type(arg.place) == "string" and arg.place or G.Trips.order[1]
 	local pl = G.Trips.places[placeId]
@@ -1060,12 +1071,6 @@ local function loadRule(d, arg)
 	local n = type(arg) == "table" and tonumber(arg.diff) or nil
 	if not (n and pl.diffs[n]) then
 		n = 1
-		for k = #pl.diffs, 1, -1 do
-			if G.tripOpen(d, placeId, k) then
-				n = k
-				break
-			end
-		end
 	end
 	return placeId, pl.diffs[n], n
 end
@@ -1097,8 +1102,12 @@ local function load(player, arg, all)
 	if room <= 0 then
 		return { ok = false, msg = "리어카가 꽉 찼어요" }
 	end
-	-- 출장지 난이도가 받는 것만 실음 (최소 품질·accept·등급, PM 2026-12-05): arg.place·arg.diff, 없으면 학교 앞의 열린 가장 높은 난이도
+	-- 출장지 난이도가 받는 것만 실음 (최소 품질·accept·등급, PM 2026-12-05): loadAll은 늘, 하나씩 고르는 load는 arg.diff를 줄 때만.
+	-- 기준 = arg.place·arg.diff, 없으면 학교 앞 난이도 1
 	local placeId, df, diffN = loadRule(d, arg)
+	if not all and not (type(arg) == "table" and tonumber(arg.diff)) then
+		df = nil
+	end
 	local loaded, refused = 0, 0
 	Data.update(player, function(dd)
 		local cand = {}
