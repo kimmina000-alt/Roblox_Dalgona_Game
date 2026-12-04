@@ -1073,7 +1073,7 @@ end
 local function ruleText(placeId, n, df)
 	local pl = G.Trips.places[placeId]
 	local what = (df.accept == "any" or not df.grades) and "달고나" or (table.concat(df.grades, "·") .. " 모양 달고나")
-	return string.format("%s 난이도 %d은 %s 품질 이상 %s만 팔려요", pl and pl.name or "출장지", n or 1, tostring(df.minQ), what)
+	return string.format("%s 난이도 %d에서는 %s 품질 이상 %s만 팔려요", pl and pl.name or "출장지", n or 1, tostring(df.minQ), what)
 end
 
 local function load(player, arg, all)
