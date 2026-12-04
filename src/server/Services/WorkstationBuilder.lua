@@ -829,9 +829,9 @@ Builder.burnerTemplate = burnerTemplate
 
 -- 부품 찾기: 이름이 names 중 하나와 같거나(대소문자 무시), 이름에 words 중 하나가 들어가거나, 속성 BurnerRole = role
 -- 1202 store.glb 버너 (3D 세션 분석, 2026-12-04): 몸체 Cylinder · 윗부분(그릇) Cylinder.005 · 부탄 캔 Cylinder.010 · 캔 뚜껑 Cylinder.012.
--- 돌리는 손잡이는 몸체 메시에 붙어 있어 따로 없음 → 주황 손잡이를 만들어 붙임
+-- 사진 71의 주황 손잡이 = Cylinder.012 (PM 2026-12-05, 원래 이름 그대로 GasBurner Model로 묶음). 손잡이가 없는 에셋이면 주황 손잡이를 만들어 붙임
 local BURNER_ROLES = {
-	knob = { names = {}, words = { "knob", "손잡이" } },
+	knob = { names = { "cylinder.012" }, words = { "knob", "손잡이" } },
 	bowl = { names = { "cylinder.005" }, words = { "bowl", "그릇" } },
 	body = { names = { "cylinder" }, words = { "body", "몸체" } },
 	can = { names = { "cylinder.010" }, words = { "can", "캔" } },
