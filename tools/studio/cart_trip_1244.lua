@@ -7,12 +7,15 @@
 --
 -- 공통: 기준점(WorldPivot) = 바닥 가운데, 앞 = -Z (손님 쪽), 모든 부품 Anchored.
 -- Carts.Cart1 (리어카 1단계 펼친 노점, 그림체 = 파스텔 골목·가게 성장 단계와 같은 나무·민트·분홍·크림)
---   - 투명 부품 ItemSpot1~20 = 실은 달고나 자리 (1~10 앞 진열 선반 윗면, 11~20 윗판 앞쪽, 바닥 가운데·앞 -Z)
+--   - 투명 부품 ItemSpot1~20 = 실은 달고나 자리 (1~10 앞 진열 선반 앞줄, 11~20 선반 계단 뒷줄, 바닥 가운데·앞 -Z)
+--   - 속성 ToolBoard·ToolBoardSize = 윗판 (휴대 화로·손 작업대 자리, 가게 성장 단계 판과 같은 규칙)
+-- 가게 옆 자리: Workspace.PlotLayout 부품 CartStandSpot (이 스크립트 밖, 편집 화면에서 넣음)
 --   - 부품 DisplayShelf (속성 DisplayCase, DisplayHeight) = 앞으로 펼친 진열 선반
 --   - 손님은 앞(-Z), 장사하는 사람은 뒤(+Z). 손잡이는 +X 끝, 바퀴는 가운데 앞뒤.
 -- TripPlaces.School (학교 앞, 플레이어마다 복제해 마을에서 먼 곳에 놓는 Model 하나, 130×120). 투명 표시 부품:
 --   - PlayerSpawn (도착, 리어카·작업대 뒤) · CartSpot (리어카 바닥 가운데, 앞 = 손님 쪽)
---   - StationSpot (손 작업대 바닥 가운데, 리어카 왼쪽 옆, 앞 = 손님 쪽)
+--   - StationSpot (= 리어카 윗판 윗면 가운데, 속성 BoardSize 12×5: 휴대 화로·손 작업대를 판에 맞춰 놓음)
+--     StationSpotGround (예비: 작업대를 땅에 그대로, 리어카 왼쪽 옆)
 --   - CustomerSpawn1 (교문 안) · 2 (인도 왼쪽 끝) · 3 (인도 오른쪽 끝) · QueueSpot1 (리어카 앞) ~ 8 · ExitSpot (인도 오른쪽 끝)
 --   - 부품 Bell = 하교 종 소리 자리 (학교 시계 옆), 둘레 투명 벽 Bound
 --   - 문방구 = 골목 Workspace.AlleyStationery 겉모습 복제 (스크립트·프롬프트 뺌)
@@ -184,13 +187,16 @@ local function buildCart(open)
 		for _, x in ipairs({ -5.6, -2.8, 2.8, 5.6 }) do -- 가운데는 앞바퀴 자리
 			part(m, "ShelfBrace", Vector3.new(0.18, 1.0, 0.18), CFrame.new(x, 2.55, -2.95) * CFrame.Angles(math.rad(40), 0, 0), C.woodDark, { collide = false })
 		end
-		-- 실은 달고나 자리 (서버 약속 ItemSpot1~20): 1~10 앞 선반 윗면, 11~20 윗판 앞쪽
+		-- 실은 달고나 자리 (서버 약속 ItemSpot1~20): 1~10 앞 선반 앞줄, 11~20 선반 위 계단 뒷줄 (윗판은 손 작업대 자리)
+		part(m, "ShelfStep", Vector3.new(12, 0.5, 0.7), CFrame.new(0, 3.3, -2.85), C.woodLight, { mat = Enum.Material.Wood, collide = false })
 		for i = 1, 20 do
 			local k = (i - 1) % 10
-			local cf = i <= 10 and CFrame.new(-5.4 + k * 1.2, 3.05, -3.3) or CFrame.new(-5.4 + k * 1.2, 3.4, -1.4)
+			local cf = i <= 10 and CFrame.new(-5.4 + k * 1.2, 3.05, -3.7) or CFrame.new(-5.4 + k * 1.2, 3.55, -2.85)
 			marker(m, "ItemSpot" .. i, Vector3.new(1, 0.1, 1), cf):SetAttribute("Index", i)
 		end
-		m:SetAttribute("Note", "리어카 1단계 (1244, 서버 약속 cart-trip-1244-api 5장): 출장지·가게 옆 공용. 기준점 바닥 가운데, 앞 -Z = 손님. ItemSpot1~10 = 앞 진열 선반 윗면, 11~20 = 윗판 앞쪽 (실은 달고나 자리, 바닥 가운데·앞 -Z). 장사하는 사람은 뒤 +Z, 손잡이 +X")
+		m:SetAttribute("ToolBoard", CFrame.new(0, 3.4, 0))
+		m:SetAttribute("ToolBoardSize", Vector3.new(12, 0, 5))
+		m:SetAttribute("Note", "리어카 1단계 (1244, 서버 약속 cart-trip-1244-api 5장): 출장지·가게 옆 공용. 기준점 바닥 가운데, 앞 -Z = 손님. ItemSpot1~10 = 앞 진열 선반 앞줄(y 3.05), 11~20 = 선반 계단 뒷줄(y 3.55). ToolBoard·ToolBoardSize = 윗판(12×5, 높이 3.4) = 휴대 화로·손 작업대 자리 (가게 성장 단계 판과 같은 규칙). 장사하는 사람은 뒤 +Z, 손잡이 +X")
 	end
 	m.WorldPivot = CFrame.new()
 	local _, size = m:GetBoundingBox()
@@ -371,7 +377,10 @@ local function buildSchool()
 	-- 자리 표시 (투명, 서버 약속 cart-trip-1244-api 5장)
 	marker(m, "PlayerSpawn", Vector3.new(4, 1, 4), CFrame.new(-27.5, 0.8, -10.5)):SetAttribute("Note", "도착 자리 (리어카·작업대 뒤, 앞 -Z)")
 	marker(m, "CartSpot", Vector3.new(12, 0.2, 5), CFrame.new(-22, 0.3, -16)):SetAttribute("Note", "리어카 바닥 가운데, 앞(LookVector) = -Z = 손님 쪽")
-	marker(m, "StationSpot", Vector3.new(8, 0.2, 5.5), CFrame.new(-33.5, 0.3, -16)):SetAttribute("Note", "손 작업대 바닥 가운데 (리어카 왼쪽 옆), 앞 -Z = 만드는 사람 반대쪽(손님 쪽)")
+	local station = marker(m, "StationSpot", Vector3.new(12, 0.1, 5), CFrame.new(-22, 0.3 + 3.4, -16))
+	station:SetAttribute("BoardSize", Vector3.new(12, 0, 5))
+	station:SetAttribute("Note", "손 작업대 자리 = 리어카 윗판 윗면 가운데 (CartSpot + (0, 3.4, 0)), 판 12×5 (속성 BoardSize). 앞 -Z = 손님 쪽. 가게 성장 단계 판처럼 테이블을 숨기고(HideTable) 판 크기에 맞춰 줄여 놓음. 땅에 놓으려면 StationSpotGround")
+	marker(m, "StationSpotGround", Vector3.new(8, 0.2, 5.5), CFrame.new(-33.5, 0.3, -16)):SetAttribute("Note", "예비: 손 작업대를 땅에 그대로 놓을 때 (리어카 왼쪽 옆, 바닥 가운데, 앞 -Z)")
 	local qpos = { Vector3.new(-22, 0.3, -21.6) }
 	for i = 2, 8 do
 		table.insert(qpos, Vector3.new(-22 - (i - 1) * 3.4, 0.3, -22.5))
