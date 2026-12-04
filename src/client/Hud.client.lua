@@ -550,13 +550,34 @@ local toast = UI.card({
 	ZIndex = 20,
 	Parent = root,
 })
--- 1222 사용자: 알림도 섬 마을 모양 (진한 갈색 테두리 → 옅은 선, 알약처럼 둥글게)
-toast:FindFirstChildOfClass("UIStroke").Color = C.softLine
-toast:FindFirstChildOfClass("UIStroke").Thickness = 2.5
-toast:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0.5, 0)
-new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18), Parent = toast })
-fit(toast, 600, 44) -- 알림 글씨는 창 배율 (읽혀야 함)
-local toastText = label({ Text = "", TextSize = 19, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21, Parent = toast })
+-- 1240 사용자 "ui 참고해서 첨부한 파일로 교체": 알림 = 확성기 든 알바생 + 크림 구름 띠 그림 (판 색·테두리 없이 그림만)
+-- 그림 900×241 (가장자리 잡티 지움). 9칸 자르기: 왼쪽 330px(알바생·확성기)·오른쪽 100px은 그대로, 가운데 구름 띠만 글 길이만큼 늘어남
+toast.BackgroundTransparency = 1
+toast:FindFirstChildOfClass("UIStroke"):Destroy()
+local TOAST_IMG_H = 241
+local toastImg = new("ImageLabel", {
+	Name = "Banner",
+	Image = "rbxassetid://78005713318321",
+	BackgroundTransparency = 1,
+	ScaleType = Enum.ScaleType.Slice,
+	SliceCenter = Rect.new(330, 100, 800, 140),
+	Size = UDim2.fromScale(1, 1),
+	ZIndex = 20,
+	Parent = toast,
+})
+local toastPad = new("UIPadding", { Parent = toast })
+local function toastLook(h) -- h = 알림 높이: 그림 비율에 맞춰 글 자리(크림 띠 안)와 자르기 배율을 정함
+	local k = h / TOAST_IMG_H
+	toast.Size = UDim2.fromOffset(0, h)
+	toastImg.SliceScale = k
+	toastPad.PaddingLeft = UDim.new(0, math.floor(275 * k)) -- 확성기 끝 오른쪽부터 글
+	toastPad.PaddingRight = UDim.new(0, math.floor(70 * k))
+	toastPad.PaddingTop = UDim.new(0, math.floor(80 * k)) -- 크림 띠 = 그림 y 70~215
+	toastPad.PaddingBottom = UDim.new(0, math.floor(36 * k))
+end
+fit(toast, 600, 64) -- 알림 글씨는 창 배율 (읽혀야 함)
+local toastText = label({ Text = "", TextSize = 19, TextColor3 = C.ink, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21, Parent = toast })
+toastLook(64)
 local toastSeq = 0
 local function showToast(text)
 	toastSeq += 1
@@ -659,7 +680,7 @@ local function watchMaking(screen)
 		toast.AnchorPoint = screen.Enabled and Vector2.new(0.5, 1) or Vector2.new(0.5, 0)
 		toast.Position = screen.Enabled and UDim2.new(0.5, 0, 0.52, -8) or UDim2.new(0.5, 0, 0, 74)
 		toastText.TextSize = screen.Enabled and 15 or 19
-		toast.Size = UDim2.fromOffset(0, screen.Enabled and 34 or 44)
+		toastLook(screen.Enabled and 48 or 64) -- 1240: 알림 그림 (만드는 중엔 작게)
 		if screen.Enabled then
 			shop.Visible = false
 		end

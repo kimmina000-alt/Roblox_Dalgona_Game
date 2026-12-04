@@ -118,7 +118,94 @@ local function buildSimple(prompt)
 	end
 end
 
+-- 1240 사용자 "ui 참고해서 첨부한 파일로 교체" + 화면 예시 사진: [달고나 만들기]·[계산하기]는 물건 위 판 대신 화면 아래 큰 그림 버튼
+--   달고나 만들기 = 노란 판 + 달고나 냄비 (640×429, 글씨는 아래 노란 칸) → 화면 아래 가운데 왼쪽
+--   계산하기 = 초록 띠 + 금전등록기 (640×354, 글씨는 오른쪽 초록 칸) → 화면 아래 가운데 오른쪽
+--   txt = 글 자리 (그림 비율 x0, y0, x1, y1), 버튼 높이 = 화면 높이의 26% (70~140)
+local IMAGE_PROMPT = {
+	MakePrompt = { image = "rbxassetid://99173947296365", w = 640, h = 429, side = -1, text = "달고나 만들기", txt = { 0.1, 0.56, 0.9, 0.9 } },
+	CheckoutPrompt = { image = "rbxassetid://106874868710457", w = 640, h = 354, side = 1, text = "계산하기", txt = { 0.47, 0.3, 0.93, 0.84 } },
+}
+local TEXT_BROWN = Color3.fromRGB(92, 44, 22)
+local screenGui = new("ScreenGui", {
+	Name = "PromptButtons",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	DisplayOrder = 4,
+	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+	Parent = playerGui,
+})
+local function buildImage(prompt, inputType, spec)
+	if screenGui.Parent == nil then
+		screenGui.Parent = playerGui
+	end
+	local plate = new("ImageButton", {
+		Name = prompt.Name,
+		Image = spec.image,
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(spec.side < 0 and 1 or 0, 1),
+		Position = UDim2.new(0.5, spec.side * 10, 1, -10),
+		Size = UDim2.fromScale(1, 0.26),
+		Parent = screenGui,
+	}, {
+		new("UIAspectRatioConstraint", { AspectRatio = spec.w / spec.h, DominantAxis = Enum.DominantAxis.Height }),
+		new("UISizeConstraint", { MinSize = Vector2.new(70 * spec.w / spec.h, 70), MaxSize = Vector2.new(140 * spec.w / spec.h, 140) }),
+	})
+	local t = spec.txt
+	local label = UI.text({
+		Text = spec.text or (prompt.ActionText ~= "" and prompt.ActionText or "누르기"),
+		TextColor3 = TEXT_BROWN,
+		Outline = C.cream,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextScaled = true,
+		Position = UDim2.fromScale(t[1], t[2]),
+		Size = UDim2.fromScale(t[3] - t[1], t[4] - t[2]),
+		ZIndex = 2,
+		Parent = plate,
+	})
+	new("UITextSizeConstraint", { MaxTextSize = 40, MinTextSize = 10, Parent = label })
+	-- E 키·패드 버튼은 그림 왼쪽 위에 작은 노란 동그라미로 (폰은 그림을 누르면 되니 안 보임)
+	if inputType ~= Enum.ProximityPromptInputType.Touch then
+		local key = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.07, 0.22), Size = UDim2.fromScale(0.13, 0.13 * spec.w / spec.h), BackgroundColor3 = C.yellow, ZIndex = 3, Parent = plate }, { UI.corner("round") })
+		UI.text({ Text = keyText(prompt, inputType), FontFace = UI.F.round, TextScaled = true, TextColor3 = C.white, Outline = UI.darker(C.yellow, 0.45), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = key })
+	end
+	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
+	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	local conns = {}
+	table.insert(conns, plate.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			prompt:InputHoldBegin()
+			scale.Scale = 0.94
+		end
+	end))
+	table.insert(conns, plate.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			prompt:InputHoldEnd()
+			scale.Scale = 1
+		end
+	end))
+	table.insert(conns, prompt.Triggered:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 0.9 }):Play()
+		task.delay(0.08, function()
+			if scale.Parent then
+				TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+			end
+		end)
+	end))
+	return function()
+		for _, c in ipairs(conns) do
+			c:Disconnect()
+		end
+		plate:Destroy()
+	end
+end
+
 local function build(prompt, inputType)
+	if IMAGE_PROMPT[prompt.Name] then
+		return buildImage(prompt, inputType, IMAGE_PROMPT[prompt.Name])
+	end
 	if SIMPLE[prompt.Name] then
 		return buildSimple(prompt)
 	end
