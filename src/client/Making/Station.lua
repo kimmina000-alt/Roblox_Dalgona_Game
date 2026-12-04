@@ -294,8 +294,17 @@ function Station:coverBrazierHole()
 end
 
 -- ── 가스 버너 (묶음 1243) ──
--- 손잡이가 도는 축 = 버너 가운데(그릇 불빛 판, 없으면 전체 가운데)에서 손잡이 쪽 (수평). 부탄 캔이 뒤에 있어 전체 가운데는 치우침
+-- 손잡이가 도는 축: 손잡이가 납작한 원기둥이면 그 축(가장 얇은 쪽, 에셋 Knob = 1202 glb Cylinder.012 · 만든 주황 손잡이 모두),
+-- 아니면 버너 가운데(그릇 불빛 판)에서 손잡이 쪽 수평 방향
 function Station:knobAxis()
+	local cf, sz = self.knobRest, self.Knob.Size
+	local dims = { { sz.X, cf.RightVector }, { sz.Y, cf.UpVector }, { sz.Z, cf.LookVector } }
+	table.sort(dims, function(a, b)
+		return a[1] < b[1]
+	end)
+	if dims[1][1] < dims[2][1] * 0.8 then
+		return dims[1][2]
+	end
 	local c = self.Glow and self.Glow.Position or (self.Burner:GetBoundingBox()).Position
 	local v = self.knobRest.Position - c
 	v = Vector3.new(v.X, 0, v.Z)
