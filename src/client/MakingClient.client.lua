@@ -383,6 +383,7 @@ local function runSession()
 	end
 	station:setCutter(shape.id)
 	ctx.state.shape = shape
+	ui:setCutterCard(hasCutters and shape or nil) -- 1250: 만드는 동안 고른 틀을 오른쪽 위 작은 카드로 (틀 없으면 숨김)
 
 	-- 재료가 모자라면 나무젓가락을 꺼내기 전에 상점으로 안내 (2026-11-20 젓가락, 2026-11-21 모든 재료:
 	-- "젓가락 쪼갰는데 다른 재료 없어서 못 만들면 젓가락 소진 안 되게" → 쪼개기 전에 확인)
@@ -513,6 +514,7 @@ local function runSession()
 			if ask.choice == 2 then
 				shape = CutterPicker.breadEntry()
 				ctx.state.shape = shape
+				ui:setCutterCard(nil)
 			else
 				ctx.state.plainOnly = true
 			end
