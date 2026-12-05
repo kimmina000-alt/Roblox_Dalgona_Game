@@ -62,6 +62,9 @@ G.DefaultData = {
 	tools = { presser = false, cutters = false },
 	introDone = false, -- 인트로 컷신(6장면)을 봤거나 건너뜀 (D77). 이전 저장은 true. false면 서버가 플레이어 속성 Intro = true
 	stock = {}, -- 만든 달고나 { id, s = 도안 id, g = 등급, q = 완성도, p = 판매가, b = 도안 가격, m = 품질 배율, pk = 포장 여부, sl = 진열대 칸(없으면 보관함) }
+	-- 1250 주문 손님 몫 (사용자 "주문 후 결제 버튼 눌러야 완료"): 주문에 맞는 달고나를 보관함·진열에서 빼서 여기 둠 → [계산하기]로 건넴.
+	-- 주문은 저장 안 되므로 주문이 끝나거나(떠남) 다시 접속하면 OrderService가 보관함(stock, sl 없음)으로 되돌림. 모양은 stock과 같음
+	orderHold = {},
 	nextItemId = 1, -- 달고나 번호 (들고 다니기·진열 칸을 찾는 데 씀)
 	unlockedShapes = { "Circle", "Square", "Triangle", "Bone" }, -- Common (레벨이 오르면 GrowthService가 더함)
 	upgrades = { stove = 0, presser = 0, table = 0 }, -- 화로·누르개·작업대 장비 Lv (Phase 4)
@@ -445,8 +448,8 @@ G.OrderCustomer = {
 	exp = 20, -- 주문 한 번
 	hearts = 3, -- 그 손님 하트 판매 수 + (D38)
 	-- D59 (2026-11-26 사용자 확정): 계산 알바가 없으면 주문은 내가 [팔기]를 눌러야 팔림 (알바가 있으면 지금처럼 자동)
-	readyGrace = 60, -- 알바 없을 때 맞는 달고나가 생기는 순간 남은 시간이 이보다 적으면 이만큼으로 늘림 (한 번)
-	sellRange = 12, -- [팔기]는 주문 손님 이 거리(스터드) 안에서만
+	readyGrace = 60, -- (1250부터 알바 있어도) 맞는 달고나가 생기는 순간 남은 시간이 이보다 적으면 이만큼으로 늘림 (한 번)
+	sellRange = 12, -- [계산하기](예전 [팔기])는 주문 손님 이 거리(스터드) 안에서만
 	leaveWarn = 30, -- 남은 시간이 이만큼이면 "주문 손님이 곧 떠나요" 알림 (한 번)
 	makingSlow = 0.5, -- 내가 만드는 중이면 기다림이 이 빠르기로 줄어듦 (D56 계산과 같음)
 	vipLevel = 15, -- 부엉이 주문은 Lv15부터

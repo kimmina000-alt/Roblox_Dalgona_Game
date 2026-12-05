@@ -8,14 +8,18 @@
 --     알바 없을 때 맞는 게 생기면 남은 시간을 readyGrace초 이상으로 한 번 늘림, 남은 leaveWarn초에 "곧 떠나요" 알림,
 --     내가 만드는 중(플레이어 속성 Making)에는 기다림이 절반 속도로 줄어듦. 부지 속성 OrderReady = 지금 팔 수 있는 개수
 --   실패: 시간이 지나면 떠남, 벌 없음
+--   1250 (사용자 "주문 제작 제작하면 바로 가지고 사라지는데 주문 후 결제 버튼 눌러야 완료되도록"):
+--     계산 알바 자동 건네기를 없앰. 맞는 달고나(보관함·진열대, 새로 만든 것 먼저)가 생기면 손님 몫 d.orderHold로 옮겨 둠
+--     (보관함 칸·진열·다른 손님·전화 주문·리어카에 안 잡힘). 손님 앞에서 [계산하기](OrderClient의 OrderCheckoutPrompt) → 건네고 돈.
+--     부지 속성 OrderReady = 손님 몫 개수. 주문이 안 채워지고 끝나면(떠남·가게 닫힘) 손님 몫은 보관함으로 되돌림,
+--     주문은 저장 안 되니 다시 접속했을 때 남아 있던 손님 몫도 보관함으로 (step). 출장 중(OnTrip)엔 옮기지도 않음
 --
 -- 화면 쪽 약속 (UI 세션):
 --   가게 부지 모델 ShopPlots.Plot<i> 속성 (모두가 봄): OrderGuest(손님 id, 없으면 nil), OrderShape(도안 id), OrderMinQ(품질 이름),
 --     OrderPack(bool), OrderNeed(개수), OrderDone(건넨 수), OrderUntil(서버 시각 workspace:GetServerTimeNow() 기준 떠나는 때)
 --   주문 손님 모델: Plot<i>.OrderGuest (Model, 속성 OrderGuest = true, CustomerId). 말풍선은 화면이 위 속성으로 그림
---   Remotes.OrderAction:InvokeServer("give", ids | nil) → { ok, reason, coins, given, done }
---     ids = 건넬 달고나 id 목록(보관함 stock의 id). nil이면 서버가 맞는 것을 골라 남은 개수만큼 (새로 만든 것 먼저)
---   Remotes.OrderAction:InvokeServer("match") → { ids = 지금 건넬 수 있는 달고나 id 목록 (좋은 값 먼저) } (고르기 창에 씀)
+--   Remotes.OrderAction:InvokeServer("give") → { ok, reason, coins, given, done } (1250: 손님 몫 d.orderHold를 건넴, 손님 가까이에서만)
+--   Remotes.OrderAction:InvokeServer("match") → { ids = 손님 몫(건넬 수 있는) 달고나 id 목록 } (계산 창에 씀)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -75,10 +79,13 @@ local function matches(o, it)
 end
 
 -- 지금 건넬 수 있는 것: 새로 만든 것(주문 뒤) 먼저, 그 안에서 값 높은 것 먼저
+-- 1250 시험: 방금 만든 달고나가 결과를 낸 순간 손님 몫으로 빠져 [포장하기]가 "pack no item"으로 실패했음 →
+-- 제작 화면이 잡아 둔 것(Economy.isHeld: 뽑기·포장이 끝나거나 제작 화면을 나갈 때 풀림)은 아직 안 옮김.
+-- 포장했으면 포장된 값(pk, 판매가 ×1.1)으로 손님 몫이 되고, 계산할 때 그 값으로 받음
 local function matchList(d, o)
 	local list = {}
 	for _, it in ipairs(d.stock) do
-		if matches(o, it) then
+		if matches(o, it) and not (Economy and Economy.isHeld and Economy.isHeld(it)) then
 			table.insert(list, it)
 		end
 	end
@@ -173,6 +180,52 @@ local function newOrder(player, d)
 	}
 end
 
+-- 손님 몫 (1250): 맞는 것을 보관함·진열에서 빼서 dd.orderHold로, 남은 개수(n - done)만큼. 옮긴 수 반환
+local function reserve(player, o)
+	local moved = 0
+	Data.update(player, function(dd)
+		dd.orderHold = dd.orderHold or {}
+		local want = o.n - o.done - #dd.orderHold
+		if want <= 0 then
+			return false
+		end
+		for _, it in ipairs(matchList(dd, o)) do
+			if moved >= want then
+				break
+			end
+			local i = table.find(dd.stock, it)
+			if i then
+				table.remove(dd.stock, i)
+				it.sl = nil -- 진열 칸에서 빠짐
+				table.insert(dd.orderHold, it)
+				moved += 1
+			end
+		end
+		if moved == 0 then
+			return false
+		end
+	end)
+	return moved
+end
+
+-- 손님 몫을 보관함으로 되돌림 (주문이 안 채워지고 끝났을 때·다시 접속했을 때)
+local function unreserve(player)
+	local back = 0
+	Data.update(player, function(dd)
+		local hold = dd.orderHold
+		if type(hold) ~= "table" or #hold == 0 then
+			return false
+		end
+		for _, it in ipairs(hold) do
+			it.sl = nil
+			table.insert(dd.stock, it)
+			back += 1
+		end
+		dd.orderHold = {}
+	end)
+	return back
+end
+
 local function removeGuest(plot)
 	local g = plot and plot.model:FindFirstChild("OrderGuest")
 	if g then
@@ -219,6 +272,10 @@ local function finish(player, why)
 		st.order = nil
 		st.nextAt = os.clock() + jitter(O.every)
 	end
+	-- 1250: 못 건넨 손님 몫은 보관함으로
+	if Data.get(player) and unreserve(player) > 0 then
+		Economy.push(player)
+	end
 	removeGuest(plot)
 	setAttrs(plot, nil)
 	if why then
@@ -239,38 +296,32 @@ local function nearGuest(player, plot)
 	return d <= (O.sellRange or 12)
 end
 
--- 팔기(건네기). ids = 건넬 달고나 id 목록(없으면 서버가 고름), auto = 계산 알바가 자동으로 (거리 안 봄). 반환 결과 표
-local function give(player, ids, auto)
+-- [계산하기] (1250, 예전 [팔기]): 손님 몫(dd.orderHold)을 건네고 돈을 받음. 손님 가까이(sellRange)에서만.
+-- 계산 알바 자동 건네기는 없음 (1250). 반환 결과 표
+local function give(player)
 	local st = state[player]
 	local o = st and st.order
 	if not o then
 		return { ok = false, reason = "주문 손님이 없어요" }
 	end
-	if not auto and not nearGuest(player, plotOf(player)) then
-		return { ok = false, reason = "주문 손님 가까이 가서 팔아요" }
+	if player:GetAttribute("OnTrip") ~= nil then
+		return { ok = false, reason = "출장 중이에요" }
 	end
+	if not nearGuest(player, plotOf(player)) then
+		return { ok = false, reason = "주문 손님 앞에서 계산해요" }
+	end
+	reserve(player, o) -- 방금 만든 것도 바로 손님 몫으로
 	local tip = O.tip[o.kind] or 0
 	local given, coins = 0, 0
 	Data.update(player, function(dd)
 		local want = o.n - o.done
+		local hold = dd.orderHold or {}
 		local pick = {}
-		if type(ids) == "table" then
-			for _, id in ipairs(ids) do
-				if #pick >= want then
-					break
-				end
-				for _, it in ipairs(dd.stock) do
-					if it.id == id and matches(o, it) and not table.find(pick, it) then
-						table.insert(pick, it)
-						break
-					end
-				end
+		for _, it in ipairs(hold) do
+			if #pick >= want then
+				break
 			end
-		else
-			for _, it in ipairs(matchList(dd, o)) do
-				if #pick >= want then
-					break
-				end
+			if matches(o, it) then
 				table.insert(pick, it)
 			end
 		end
@@ -278,9 +329,9 @@ local function give(player, ids, auto)
 			return false
 		end
 		for _, it in ipairs(pick) do
-			local i = table.find(dd.stock, it)
+			local i = table.find(hold, it)
 			if i then
-				table.remove(dd.stock, i)
+				table.remove(hold, i)
 				local isNew = (it.id or 0) >= o.firstId
 				local perfect = it.g == "Perfect"
 				local mult = isNew and (perfect and O.perfectNew or O.newMult) or (perfect and O.perfectPre or O.preMult)
@@ -299,6 +350,7 @@ local function give(player, ids, auto)
 	end
 	o.done += given
 	o.coins += coins
+	o.ready = #((Data.get(player) or {}).orderHold or {})
 	local plot = plotOf(player)
 	setAttrs(plot, o)
 	local done = o.done >= o.n
@@ -329,6 +381,11 @@ local function step(player)
 	end
 	local plot, i = plotOf(player)
 	local o = st.order
+	-- 1250: 주문 없이 손님 몫이 남아 있으면(다시 접속·서버가 멈췄던 때) 보관함으로
+	if not o and type(d.orderHold) == "table" and #d.orderHold > 0 then
+		unreserve(player)
+		Economy.push(player)
+	end
 	-- 리어카 출장 중(1244, 플레이어 속성 OnTrip): 주문 손님을 멈춤 (사용자 답 2026-12-05).
 	-- 새 손님은 안 오고, 와 있던 손님은 기다림이 안 줄고 자동 건네기도 안 함. 돌아오면 이어서
 	if player:GetAttribute("OnTrip") ~= nil then
@@ -354,25 +411,19 @@ local function step(player)
 			finish(player, (t and t.name or "손님") .. ": 아쉽다… (주문 손님이 떠났어요)")
 			return
 		end
-		local ready = #matchList(d, o)
-		local cashier = G.helperAt(d, "cashier")
-		-- Studio 시험 전용: 플레이어 속성 TestNoCashier면 계산 알바가 없는 것처럼 ([팔기] 길 시험, 저장 데이터는 안 바뀜)
-		if cashier and game:GetService("RunService"):IsStudio() and player:GetAttribute("TestNoCashier") then
-			cashier = nil
+		-- 1250: 맞는 게 생기면 손님 몫으로 옮겨 둠 (계산 알바가 있어도 자동으로 안 건넴 → 내가 [계산하기])
+		if reserve(player, o) > 0 then
+			Economy.push(player)
 		end
-		-- 계산 알바(D43)가 있으면 맞는 게 생기는 순간 자동으로 건넴 (D59 Q1 ②: 지금 그대로)
-		if cashier and ready > 0 then
-			give(player, nil, true)
-			return
-		end
-		-- 알바 없음: 내가 [팔기]를 눌러야 팔림. 맞는 게 처음 생기면 남은 시간을 readyGrace 이상으로 (한 번)
+		local ready = #(d.orderHold or {})
+		-- 맞는 게 처음 생기면 남은 시간을 readyGrace 이상으로 (한 번)
 		if ready > 0 and not o.graced then
 			o.graced = true
 			if o.untilT and o.untilT - now < (O.readyGrace or 60) then
 				o.untilT = now + (O.readyGrace or 60)
 			end
 			local t = G.customerType(o.cust)
-			Economy.notify(player, string.format("%s 주문 달고나 준비됐어요! 손님에게 가서 [팔기]", t and t.name or "손님"))
+			Economy.notify(player, string.format("%s 주문 달고나 준비됐어요! 손님 앞에서 [계산하기]", t and t.name or "손님"))
 		end
 		if o.untilT and o.untilT - now <= (O.leaveWarn or 30) and not o.warned then
 			o.warned = true
@@ -420,13 +471,14 @@ function OrderService.init(dataService, economyService, plotService)
 		end
 		last[player] = os.clock()
 		if what == "give" then
-			return give(player, type(a) == "table" and a or nil)
+			return give(player) -- 1250: 손님 몫만 건넴 (a는 안 씀, 예전 클라이언트 호환)
 		elseif what == "match" then
 			local st = state[player]
 			local d = Data.get(player)
 			local ids = {}
 			if st and st.order and d then
-				for _, it in ipairs(matchList(d, st.order)) do
+				reserve(player, st.order)
+				for _, it in ipairs(d.orderHold or {}) do
 					table.insert(ids, it.id)
 				end
 			end
