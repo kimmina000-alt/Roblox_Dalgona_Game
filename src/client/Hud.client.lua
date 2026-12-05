@@ -600,6 +600,25 @@ local toastText = label({ Text = "", TextSize = 19, TextColor3 = C.ink, Size = U
 local toastTextMax = new("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 9, Parent = toastText })
 -- 너비 = 글 너비(TextService로 잼, 배율 없는 단위) + 좌우 패딩(알바생 몫 + 둥근 끝). 화면 폭을 넘으면 화면 안으로 줄이고 글씨는 그 안에 맞춰 작아짐
 local TextService = game:GetService("TextService")
+-- 1247 사용자 "막아 줘": 만드는 중 긴 알림이 가운데 고르기 창([포장하기])을 덮음 → 만드는 중에만 최대 너비 =
+-- 화면 오른쪽 끝(−10)부터 고르기 창 오른쪽 끝(+8 여유)까지, 그리고 화면 오른쪽 절반 안. 화면 픽셀로 돌려줌, 평소엔 nil
+local function toastMakingCap()
+	local ms = playerGui:FindFirstChild("MakingScreen")
+	if not (ms and ms:IsA("ScreenGui") and ms.Enabled) then
+		return nil
+	end
+	local sw = root.AbsoluteSize.X
+	local mroot = ms:FindFirstChild("Root")
+	local ask = mroot and mroot:FindFirstChild("Ask")
+	local edge
+	if ask and ask:IsA("GuiObject") and ask.AbsoluteSize.X > 0 then
+		edge = ask.AbsolutePosition.X + ask.AbsoluteSize.X -- 고르기 창이 한 번이라도 만들어졌으면 실제 자리
+	else
+		local sc = mroot and mroot:FindFirstChildOfClass("UIScale")
+		edge = sw / 2 + 240 * (sc and sc.Scale or 1) -- 아직 없으면 Making/Ui 고르기 창 (PC 480 · 폰 400) 반 폭으로 어림
+	end
+	return math.max(math.min(sw - 10 - (edge + 8), sw / 2 - 10), 0)
+end
 local toastFitSeq = 0
 local function toastFit()
 	toastFitSeq += 1
@@ -624,7 +643,14 @@ local function toastFit()
 	local pad = toastPad.PaddingLeft.Offset + toastPad.PaddingRight.Offset
 	local k = math.max(toastScale.Scale, 0.1)
 	local maxW = math.max(root.AbsoluteSize.X / k - 24, pad + 40) -- 화면 안 (양쪽 여유)
-	toast.Size = UDim2.fromOffset(math.floor(math.min(tw + 6 + pad, maxW)), toast.Size.Y.Offset)
+	local capPx = toastMakingCap()
+	if capPx then
+		maxW = math.max(math.min(maxW, capPx / k), pad + 60)
+	end
+	local want = tw + 6 + pad
+	-- 1247: 한 줄에 안 들어가면 두 줄로 (글씨는 TextScaled로 띠 안에 맞춰 작아짐, 그림 비율은 그대로)
+	toastText.TextWrapped = capPx ~= nil and want > maxW
+	toast.Size = UDim2.fromOffset(math.floor(math.min(want, maxW)), toast.Size.Y.Offset)
 end
 toastText:SetAttribute("BaseSize", 19)
 toastLook(64)
