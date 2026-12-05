@@ -152,7 +152,9 @@ function GrowthCase.init(PlotService)
 					floorY = mx.Y
 					h = shelfH
 				end
-				for i, look in ipairs(looks) do
+				-- 빈 칸은 그 자리를 비워 둠 (진열 칸 번호 = 자리). ipairs면 81번이 빌 때 전부 안 보였음 (1248 시험)
+				for i = 1, n do
+					local look = looks[i]
 					if look then
 						local c = look:Clone()
 						strip(c)

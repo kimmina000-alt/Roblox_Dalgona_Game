@@ -130,7 +130,19 @@ local function setGlow(on)
 		end
 	end
 	for p in pairs(want) do
-		if not glows[p] then
+		if not glows[p] and (p.Transparency > 0.95 or p:GetAttribute("DisplayCase") == true) then
+			-- 성장 단계 진열 자리(DisplayCase): 투명한 2·3단계 DisplaySpot에는 Highlight가 안 그려짐(1248 시험) → 4·5단계까지 모두 상자 테두리(SelectionBox)
+			local h = Instance.new("SelectionBox")
+			h.Name = "ShelfGlow"
+			h.Adornee = p
+			h.LineThickness = 0.06
+			h.Color3 = Color3.fromRGB(255, 206, 60)
+			h.SurfaceColor3 = Color3.fromRGB(255, 226, 120)
+			h.SurfaceTransparency = 0.88
+			h.Transparency = 0.15
+			h.Parent = workspace.CurrentCamera -- 내 화면에만
+			glows[p] = h
+		elseif not glows[p] then
 			local h = Instance.new("Highlight")
 			h.Name = "ShelfGlow"
 			h.Adornee = p
@@ -159,7 +171,8 @@ local function tryPlace(screenPos)
 		return
 	end
 	local cam = workspace.CurrentCamera
-	local ray = cam:ViewportPointToRay(screenPos.X, screenPos.Y)
+	-- 입력 좌표(마우스 InputEnded·TouchTapInWorld)는 위 메뉴 줄을 뺀 GUI 좌표 → ScreenPointToRay (1248 시험: Viewport면 58px 위로 빗나감)
+	local ray = cam:ScreenPointToRay(screenPos.X, screenPos.Y)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = furniture(plot)
