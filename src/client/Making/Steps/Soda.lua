@@ -216,7 +216,11 @@ local function drawPuff(S, pf, dt, speed)
 	local Hf = 2 * R * Fx.HEIGHT.FoamPuff
 	-- 덩어리 → 둥근 돔: 높이(Y)는 많이, 지름(X/Z)은 조금. 마지막엔 국자 테두리를 살짝 넘음. 튀거나 꺼지지 않음
 	local height = Hf * (0.42 + 0.58 * h) * (1 + (pf.size - 1) * h)
-	local diam = 2 * R * (0.84 + 0.2 * h) * (1 + (pf.wide - 1) * h)
+	-- 1250 #9 (사용자 영상 12-01 "예전에 멀쩡하던"): 36%엔 국자만 하고, 88~100%엔 테두리를 덮고 살짝 넘침.
+	-- 12-02(1229)에 국자 메시를 반죽 자리에 맞춘 뒤로는 같은 크기가 테두리 안에 들어가 보여서, 다 부풀 때 지름을 더 키움 (0.2 → 0.52, 100%면 국자보다 15%쯤 넓음)
+	local diam = 2 * R * (0.84 + 0.52 * h) * (1 + (pf.wide - 1) * h)
+	-- 높이도 같은 비율로 (지름만 키우면 납작해져 국자 테두리가 돔 겉면을 뚫고 점선 고리로 보임)
+	height *= (0.84 + 0.52 * h) / (0.84 + 0.2 * h)
 	if pf.done and pf.collapse > 0 then
 		-- 너무 많이 넣음: 크게 부풀었다가 꺼짐
 		local c = math.min(pf.hold / HOLD_TIME, 1)
@@ -246,18 +250,12 @@ local function drawPuff(S, pf, dt, speed)
 	-- 광택 → 무광: 빠르게 부풀기 시작하면 고운 결이 있는 재질로
 	-- 끝까지 매끈한 둥근 덩이 (사용자 요청 2026-11-19: 중간에 모래 재질로 바뀌면 모래알 같음)
 	foam.Material = Enum.Material.SmoothPlastic
-	-- 1241 (사용자 사진 64 "반죽 위치 수정"): 공은 가운데(가장 넓은 둘레)가 base = 반죽 윗면 높이라 국자 벽 안쪽인데,
-	-- 지름이 최대 1.6(소다 많으면 2 넘게)이라 안쪽 지름(약 1.48)보다 커서 벽을 뚫고 바깥으로 삐져나와 보였음
-	-- (붓기에서 국자를 철판 옆으로 들고 오면 카메라 쪽 벽 밖으로 더 잘 보임). 그 높이의 국자 안쪽 지름 안으로 줄임.
-	-- 넘치는 모양은 따로 FoamMesh(테두리 위로 넘쳐 흘러내림)가 맡음
-	local hEq = S.Bowl.CFrame:PointToObjectSpace(base).X
-	local ballD = math.min(diam, 2 * (S:innerRadius(hEq) - 0.02))
 	if foam:IsA("MeshPart") then
 		local mh = height * (1.15 - 0.1 * h)
-		foam.Size = Vector3.new(ballD * (0.95 + 0.03 * h), math.max(mh, 0.01), ballD * (0.85 + 0.1 * h)) -- 커질수록 둥글게
+		foam.Size = Vector3.new(diam * (0.95 + 0.03 * h), math.max(mh, 0.01), diam * (0.85 + 0.1 * h)) -- 커질수록 둥글게
 		foam.CFrame = CFrame.new(base + Vector3.new(0, foam.Size.Y / 2, 0)) * CFrame.Angles(0, pf.yaw, 0)
 	else
-		foam.Size = Vector3.new(ballD, height * 2, ballD)
+		foam.Size = Vector3.new(diam, height * 2, diam)
 		foam.CFrame = CFrame.new(base)
 	end
 	-- 넘침 3D: 거품이 테두리 높이에 닿을 즈음부터 공 대신 메시로 바뀌어 테두리를 넘어 흘러내림
