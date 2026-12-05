@@ -650,6 +650,7 @@ local function toastFit()
 	local want = tw + 6 + pad
 	-- 1247: 한 줄에 안 들어가면 두 줄로 (글씨는 TextScaled로 띠 안에 맞춰 작아짐, 그림 비율은 그대로)
 	toastText.TextWrapped = capPx ~= nil and want > maxW
+	toastText.TextScaled = true -- 1247 시험: TextWrapped를 넣으면 엔진이 TextScaled를 끔 → 다시 켬 (안 켜면 폰에서 3~4줄로 띠 밖에 넘침)
 	toast.Size = UDim2.fromOffset(math.floor(math.min(want, maxW)), toast.Size.Y.Offset)
 end
 toastText:SetAttribute("BaseSize", 19)
