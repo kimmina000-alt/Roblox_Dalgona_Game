@@ -123,7 +123,8 @@ end
 --   계산하기 = 초록 띠 + 금전등록기 (640×354, 글씨는 오른쪽 초록 칸) → 화면 아래 가운데 오른쪽
 --   txt = 글 자리 (그림 비율 x0, y0, x1, y1), 버튼 높이 = 화면 높이의 26% (70~140)
 local IMAGE_PROMPT = {
-	MakePrompt = { image = "rbxassetid://99173947296365", w = 640, h = 429, side = -1, text = "달고나 만들기", txt = { 0.1, 0.56, 0.9, 0.9 } },
+	-- 1251 사용자 "달고나 만들기 버튼 가운데 정렬": side 0 = 화면 가운데 (다른 그림 버튼과 같이 뜨면 왼쪽으로 비킴, restack)
+	MakePrompt = { image = "rbxassetid://99173947296365", w = 640, h = 429, side = 0, text = "달고나 만들기", txt = { 0.1, 0.56, 0.9, 0.9 } },
 	CheckoutPrompt = { image = "rbxassetid://106874868710457", w = 640, h = 354, side = 1, text = "계산하기", txt = { 0.47, 0.3, 0.93, 0.84 } },
 	-- 1250 주문 손님 [계산하기] (OrderClient가 손님 몫이 있을 때 주문 손님에 붙임). 같은 그림, 줄 선 손님 [계산하기]와 같이 뜨면 위로 쌓임 (restack)
 	OrderCheckoutPrompt = { image = "rbxassetid://106874868710457", w = 640, h = 354, side = 1, text = "주문 계산하기", txt = { 0.47, 0.3, 0.93, 0.84 } },
@@ -166,6 +167,22 @@ local function restack()
 		end
 	end
 	local h = math.clamp(screenGui.AbsoluteSize.Y * 0.26, 70, 140) -- buildImage 크기와 같은 셈 (UIScale 전 높이)
+	-- 1251: 가운데(side 0) 버튼은 혼자 뜨면 화면 가운데, 다른 쪽 버튼(계산하기·리어카)과 같이 뜨면 예전처럼 왼쪽(-1)으로 비킴
+	local center = bySide[0]
+	if center then
+		bySide[0] = nil
+		local alone = next(bySide) == nil
+		for _, c in ipairs(center) do
+			c.AnchorPoint = Vector2.new(alone and 0.5 or 1, 1)
+			if not alone then
+				bySide[-1] = bySide[-1] or {}
+				table.insert(bySide[-1], c)
+			end
+		end
+		if alone then
+			bySide[0] = center
+		end
+	end
 	for side, list in pairs(bySide) do
 		table.sort(list, function(a, b)
 			return (a:GetAttribute("Seq") or 0) < (b:GetAttribute("Seq") or 0)
@@ -191,7 +208,7 @@ local function buildImage(prompt, inputType, spec)
 		BackgroundColor3 = C.cream,
 		BackgroundTransparency = image and 1 or 0, -- 그림이 없으면 크림 판 (불투명, 테두리 없음)
 		ScaleType = Enum.ScaleType.Fit,
-		AnchorPoint = Vector2.new(spec.side < 0 and 1 or 0, 1),
+		AnchorPoint = Vector2.new(spec.side < 0 and 1 or (spec.side > 0 and 0 or 0.5), 1),
 		Position = UDim2.new(0.5, spec.side * 10, 1, -10),
 		Size = UDim2.fromScale(1, 0.26),
 		Parent = screenGui,
