@@ -336,14 +336,56 @@ function Station:turnKnob(a)
 	if not (vs == nil or vs == 1) then
 		return
 	end
-	local axis = self:knobAxis() -- knobRest도 지금 몸체 기준으로 새로 잼
+	local axis = self:knobFrontAxis() -- knobRest도 지금 몸체 기준으로 새로 잼
 	local p = self.knobRest.Position
-	-- 축을 카메라 쪽으로 향하게 → 각도 a(+)는 화면에서 보면 시계 방향 (1248: 손가락을 시계 방향으로 끌면 손잡이도 그쪽으로 돎)
+	self.Knob.CFrame = CFrame.new(p) * CFrame.fromAxisAngle(axis, -a) * (self.knobRest - p)
+end
+
+-- 손잡이 축을 손잡이 앞면(바깥쪽)으로 향하게 → 각도 a(+)는 앞면에서 보면 시계 방향
+-- (1248 사진 72: 화살표는 손잡이 앞면에서 볼 때 시계 방향). 앞면 = 줄기(KnobStem)에서 손잡이 쪽,
+-- 줄기가 없으면 버너 가운데에서 손잡이 쪽. 축이 그 방향과 거의 수직이면(앞면을 못 정함) 카메라 쪽으로
+function Station:knobFrontAxis()
+	local axis = self:knobAxis()
+	local p = self.knobRest.Position
+	local stem = self.Burner and self.Burner:FindFirstChild("KnobStem", true)
+	local out
+	if stem and stem:IsA("BasePart") and (p - stem.Position).Magnitude > 1e-3 then
+		out = (p - stem.Position).Unit
+	else
+		local c = self.Glow and self.Glow.Position or (self.Burner:GetBoundingBox()).Position
+		local v = Vector3.new(p.X - c.X, 0, p.Z - c.Z)
+		out = v.Magnitude > 1e-3 and v.Unit or nil
+	end
+	if out and math.abs(axis:Dot(out)) >= 0.5 then
+		return axis:Dot(out) < 0 and -axis or axis
+	end
 	local cam = workspace.CurrentCamera
 	if cam and axis:Dot(cam.CFrame.Position - p) < 0 then
 		axis = -axis
 	end
-	self.Knob.CFrame = CFrame.new(p) * CFrame.fromAxisAngle(axis, -a) * (self.knobRest - p)
+	return axis
+end
+
+-- 켜는 쪽으로 돌릴 때 화면에서 손잡이 윗면(카메라 쪽 가장자리)이 움직이는 방향 (화면 단위 벡터).
+-- 손잡이 앞면이 카메라를 보고 있으면 nil (그때는 손잡이 둘레로 원을 그려 돌림)
+function Station:knobDragDir()
+	local cam = workspace.CurrentCamera
+	if not (cam and self.Knob and self.knobRest) then
+		return nil
+	end
+	local axis = self:knobFrontAxis()
+	local p = self.knobRest.Position
+	local toCam = cam.CFrame.Position - p
+	if toCam.Magnitude < 1e-3 or math.abs(axis:Dot(toCam.Unit)) > 0.7 then
+		return nil
+	end
+	local r = toCam - axis * axis:Dot(toCam)
+	r = r.Unit * math.max(self.Knob.Size.X, self.Knob.Size.Y, self.Knob.Size.Z) * 0.5
+	local v = (-axis):Cross(r) -- 각도 a가 커질 때(축 둘레로 -a) 윗면이 움직이는 쪽
+	local s0 = cam:WorldToScreenPoint(p + r)
+	local s1 = cam:WorldToScreenPoint(p + r + v * 0.1)
+	local d = Vector2.new(s1.X - s0.X, s1.Y - s0.Y)
+	return d.Magnitude > 1e-4 and d.Unit or nil
 end
 
 -- 그릇 안 불빛 (0 = 꺼짐, 1 = 가장 셈): 어두운 빨강 → 밝은 주홍
