@@ -544,8 +544,7 @@ local toast = UI.card({
 	Name = "Toast",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 74),
-	Size = UDim2.fromOffset(0, 44),
-	AutomaticSize = Enum.AutomaticSize.X,
+	Size = UDim2.fromOffset(300, 44), -- 1246 시험: 자동 크기(AutomaticSize)는 늘어난 그림 조각과 서로 밀어내 너비가 고장 → toastFit이 직접 정함
 	Visible = false,
 	ZIndex = 20,
 	Parent = root,
@@ -581,7 +580,7 @@ local toastPad = new("UIPadding", { Parent = toast })
 local function toastLook(h) -- h = 알림 높이: 그림 비율에 맞춰 조각 너비·글 자리(크림 띠 안)를 정함
 	local k = h / TOAST_IMG_H
 	local lw, rw = math.floor(TOAST_L * k + 0.5), math.floor(TOAST_R * k + 0.5)
-	toast.Size = UDim2.fromOffset(0, h)
+	toast.Size = UDim2.fromOffset(toast.Size.X.Offset, h)
 	toastLeft.Size = UDim2.new(0, lw, 1, 0)
 	toastMid.Position = UDim2.fromOffset(lw, 0)
 	toastMid.Size = UDim2.new(1, -lw - rw, 1, 0)
@@ -596,14 +595,45 @@ local function toastLook(h) -- h = 알림 높이: 그림 비율에 맞춰 조각
 	toastImg.Position = UDim2.fromOffset(-L, -T)
 	toastImg.Size = UDim2.new(1, L + R, 1, T + B)
 end
-fit(toast, 600, 64) -- 알림 글씨는 창 배율 (읽혀야 함)
-local toastText = label({ Text = "", TextSize = 19, TextColor3 = C.ink, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21, Parent = toast })
+local toastScale = fit(toast, 600, 64) -- 알림 글씨는 창 배율 (읽혀야 함)
+local toastText = label({ Text = "", TextSize = 19, TextColor3 = C.ink, Size = UDim2.fromScale(1, 1), TextScaled = true, ZIndex = 21, Parent = toast })
+local toastTextMax = new("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 9, Parent = toastText })
+-- 너비 = 글 너비(TextService로 잼, 배율 없는 단위) + 좌우 패딩(알바생 몫 + 둥근 끝). 화면 폭을 넘으면 화면 안으로 줄이고 글씨는 그 안에 맞춰 작아짐
+local TextService = game:GetService("TextService")
+local toastFitSeq = 0
+local function toastFit()
+	toastFitSeq += 1
+	local my = toastFitSeq
+	local size = toastText:GetAttribute("BaseSize") or 19
+	toastTextMax.MaxTextSize = size
+	local tw = size * utf8.len(toastText.Text or "") -- 잼이 실패할 때 어림
+	local ok, v = pcall(function()
+		local params = Instance.new("GetTextBoundsParams")
+		params.Text = toastText.Text
+		params.Font = toastText.FontFace
+		params.Size = size
+		params.Width = 100000
+		return TextService:GetTextBoundsAsync(params)
+	end)
+	if my ~= toastFitSeq then
+		return -- 그사이 새 알림
+	end
+	if ok and typeof(v) == "Vector2" then
+		tw = v.X
+	end
+	local pad = toastPad.PaddingLeft.Offset + toastPad.PaddingRight.Offset
+	local k = math.max(toastScale.Scale, 0.1)
+	local maxW = math.max(root.AbsoluteSize.X / k - 24, pad + 40) -- 화면 안 (양쪽 여유)
+	toast.Size = UDim2.fromOffset(math.floor(math.min(tw + 6 + pad, maxW)), toast.Size.Y.Offset)
+end
+toastText:SetAttribute("BaseSize", 19)
 toastLook(64)
 local toastSeq = 0
 local function showToast(text)
 	toastSeq += 1
 	local my = toastSeq
 	toastText.Text = text
+	task.spawn(toastFit)
 	toast.Visible = true
 	task.delay(3, function()
 		if toastSeq == my then
@@ -702,7 +732,9 @@ local function watchMaking(screen)
 		toast.AnchorPoint = screen.Enabled and Vector2.new(1, 1) or Vector2.new(0.5, 0)
 		toast.Position = screen.Enabled and UDim2.new(1, -10, 1, -12) or UDim2.new(0.5, 0, 0, 74)
 		toastText.TextSize = screen.Enabled and 15 or 19
+		toastText:SetAttribute("BaseSize", toastText.TextSize)
 		toastLook(screen.Enabled and 50 or 64) -- 1240: 알림 그림 (만드는 중엔 조금 작게)
+		task.spawn(toastFit)
 		if screen.Enabled then
 			shop.Visible = false
 		end
