@@ -938,12 +938,15 @@ local function makeBurner(tpl, ws, x, bottomY, z)
 	local can = findRole(m, "can")
 	-- 캔 꼭대기에 얹힌 부품은 이름이 Knob이어도 캔 꼭지(뚜껑)로 봄 (Studio GasBurner 2026-12-05: 캔 위 Cylinder.012가 Knob으로 이름 바뀜,
 	-- 진짜 돌리는 손잡이는 몸체 옆 Cylinder2) → 손잡이 후보에서 빼고 캔과 같이 옮김
+	-- 1248 새 GasBurner(1206 store.glb, 사용자 "버너에 가스 착용된 모습"): 캔이 몸체 옆에 끼워져 있고 꼭지 부품이 없음
+	-- → 캔 위에 "얹힌" 부품(바닥이 캔 윗면 근처 이상)만 꼭지로 봄. 몸체 옆 손잡이가 캔 근처여도 손잡이 후보에서 안 빠짐
 	local onCan = {}
 	if can then
+		local canTop = can.Position.Y + can.Size.Y / 2
 		for _, d in ipairs(m:GetDescendants()) do
 			if d:IsA("BasePart") and d ~= can then
 				local dx = Vector3.new(d.Position.X - can.Position.X, 0, d.Position.Z - can.Position.Z).Magnitude
-				if dx < flat(can) / 2 and d.Position.Y > can.Position.Y then
+				if dx < flat(can) / 2 and d.Position.Y - d.Size.Y / 2 >= canTop - 0.05 then
 					onCan[d] = true
 				end
 			end
@@ -976,8 +979,14 @@ local function makeBurner(tpl, ws, x, bottomY, z)
 		local back = wr:VectorToWorldSpace(Vector3.new(0, 0, -1))
 		turn(can.Position - center(), back)
 	end
-	-- 부탄 캔(+꼭지)은 에셋에서 몸체와 멀리 떨어져 있어(크기 맞춘 뒤 약 3.5) 탁자 밖으로 나감 → 몸체 뒤 왼쪽에 붙여 세움
+	-- 부탄 캔(+꼭지)은 예전 에셋에서 몸체와 멀리 떨어져 있어(크기 맞춘 뒤 약 3.5) 탁자 밖으로 나감 → 몸체 뒤 왼쪽에 붙여 세움.
+	-- 1248 새 에셋은 캔이 몸체에 끼워져 있음(틈 0.5 미만) → 그대로 둠
+	local canGap = math.huge
 	if can and body and can ~= body then
+		local d = Vector3.new(can.Position.X - body.Position.X, 0, can.Position.Z - body.Position.Z).Magnitude
+		canGap = d - flat(body) / 2 - flat(can) / 2
+	end
+	if can and body and can ~= body and canGap > 0.5 then
 		local cap = findRole(m, "cap")
 		if cap then
 			onCan[cap] = true
