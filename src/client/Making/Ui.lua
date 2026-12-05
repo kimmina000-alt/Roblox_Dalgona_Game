@@ -35,6 +35,7 @@ local GOLD = UI.C.gold
 local GREY = UI.C.grey
 local SOFT = UI.C.soft -- 보조 글씨
 local SUB_INK = UI.C.ink -- 아래 설명 글씨
+local SUB_TEXT = 13 -- 1250: 아래 설명 글씨 = 막대 이름(meterTitle·속도) 크기
 
 local function new(class, props, children)
 	local o = Instance.new(class)
@@ -345,7 +346,8 @@ function Ui:_buildBottom()
 	self.sub = label({
 		Name = "Sub",
 		Text = "",
-		TextSize = self.hintSize,
+		-- 1250 사용자 "폰트 크기 옆에 거품 폰트 크기로": 보조 설명·빨간 실수 힌트는 옆 막대 이름(거품·속도, 13)과 같은 크기
+		TextSize = SUB_TEXT,
 		TextColor3 = SUB_INK,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -70),
@@ -356,7 +358,7 @@ function Ui:_buildBottom()
 		Parent = self.root,
 	})
 	-- 크림색 글자 테두리: 분홍 바닥·철판 어디서나 읽히게 (예전 흰 TextStroke 대신)
-	outline(UI.C.cream, 2.4).Parent = self.sub
+	outline(UI.C.cream, 1.6).Parent = self.sub
 end
 
 function Ui:_buildCorners()
@@ -1094,6 +1096,26 @@ function Ui:_buildResult()
 	self.resRows = new("Frame", { BackgroundTransparency = 1, Position = UDim2.new(0, 20, 0, 186), Size = UDim2.new(1, -40, 0, 126), ZIndex = 11, Parent = pop }, {
 		new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	-- 1250 사용자 "완성 점수 상세 내역은 더보기 만들고 누르면 보이도록": 온도·소다… 줄과 단계별 표는 처음엔 접어 둠
+	self.resMore = new("TextButton", {
+		Name = "More",
+		Text = "",
+		TextSize = 15,
+		FontFace = UI.F.heavy,
+		TextColor3 = TEAL_D,
+		AutoButtonColor = true,
+		BackgroundColor3 = Color3.fromRGB(238, 228, 206),
+		BackgroundTransparency = 0,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 164),
+		Size = UDim2.fromOffset(150, 28),
+		ZIndex = 12,
+		Parent = pop,
+	}, { corner(14) })
+	self.resMore.Activated:Connect(function()
+		Sfx.play("pop", 0.5, 1.2)
+		self:_setResOpen(not self.resOpen)
+	end)
 	local row = new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(self.touch and 400 or 520, self.popBtn + 8), ZIndex = 11, Parent = pop }, {
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
@@ -1114,6 +1136,7 @@ function Ui:_buildResult()
 		end
 		return b
 	end
+	self._resBase = 224 + 132 + self.popBtn -- 펼쳤을 때 예전 높이 (+ 더보기 줄은 _setResOpen이 더함)
 	self.btnRetry = btn("다시 하기", true, 1, "Retry")
 	self.btnOther = btn("다른 도안", false, 2, "Other")
 	self.btnLeave = btn("나가기", false, 3, "Leave")
@@ -1135,6 +1158,104 @@ function Ui:_buildResult()
 	})
 	corner(18).Parent = self.toastLabel
 	new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18), Parent = self.toastLabel })
+end
+
+-- 결과 창 점수 내역 펼치기·접기 (1250). 접으면 별 아래 바로 [더보기], 펼치면 표 아래 [접기]. 별·완성도·버튼 자리는 그대로
+function Ui:_setResOpen(open)
+	self.resOpen = open
+	self.resBreak.Visible = open
+	self.resRows.Visible = open
+	self.resMore.Text = open and "접기 ▲" or "점수 더보기 ▼"
+	local w = self.result.Size.X.Offset
+	if open then
+		self.resMore.Position = UDim2.new(0.5, 0, 0, 316)
+		self.result.Size = UDim2.fromOffset(w, self._resBase + 32)
+	else
+		self.resMore.Position = UDim2.new(0.5, 0, 0, 164)
+		self.result.Size = UDim2.fromOffset(w, self._resBase - 132 + 4)
+	end
+	-- 1250 시험(폰 844×390: 기준 높이 약 460): 펼친 창 452 + 위 배지·아래 여백이 화면을 넘어 위가 잘림 →
+	-- 창(+위로 걸친 등급 배지 약 20, 아래 여백 24)이 화면 높이를 넘으면 그만큼 창만 줄임
+	local fitScale = self.result:FindFirstChild("FitScale") or new("UIScale", { Name = "FitScale", Parent = self.result })
+	local rootH = self.root.AbsoluteSize.Y / math.max(self.scale.Scale, 0.01)
+	local need = self.result.Size.Y.Offset + 20 + 24
+	fitScale.Scale = math.clamp((rootH - 8) / need, 0.6, 1)
+end
+
+-- 만드는 동안 고른 도안 틀 카드 (1250 사용자 "앞에 선택한 모형틀 표시해 주기. 만들다 보면 무슨 모형틀이었는지 까먹음")
+-- 오른쪽 위 구석 (속도 막대 오른쪽, 틀·뽑기 판(오른쪽 가운데)보다 위). 판·결과 창이 보이는 동안엔 숨김. shape = nil 또는 빵이면 숨김
+function Ui:setCutterCard(shape)
+	self.cutterShape = (shape and not shape.bread and shape.id) and shape or nil
+	if not self.cutterCard then
+		local w, h = self.touch and 86 or 96, self.touch and 100 or 112
+		local card = new("Frame", {
+			Name = "CutterCard",
+			AnchorPoint = Vector2.new(1, 0),
+			Size = UDim2.fromOffset(w, h),
+			BackgroundColor3 = PAPER,
+			BackgroundTransparency = 0,
+			Visible = false,
+			ZIndex = 6,
+			Parent = self.root,
+		}, { corner(16) })
+		label({ Text = "고른 틀", TextSize = 12, TextColor3 = SOFT, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 14), ZIndex = 7, Parent = card })
+		self.cutterVpf = new("ViewportFrame", {
+			BackgroundColor3 = Color3.fromRGB(226, 172, 96), -- 달고나 색 (도감 그림과 같은 방식)
+			BackgroundTransparency = 0,
+			Ambient = Color3.fromRGB(190, 190, 195),
+			LightColor = Color3.new(1, 1, 1),
+			LightDirection = Vector3.new(-0.4, -1, -0.6),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 20),
+			Size = UDim2.fromOffset(w - 22, w - 22),
+			ZIndex = 7,
+			Parent = card,
+		}, { corner(12) })
+		local cam = new("Camera", { FieldOfView = 22, Parent = self.cutterVpf })
+		cam.CFrame = CFrame.lookAt(Vector3.new(0, 4.6, 0), Vector3.zero, Vector3.new(0, 0, -1))
+		self.cutterVpf.CurrentCamera = cam
+		self.cutterName = label({ Text = "", TextSize = 14, TextScaled = true, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -8, 0, 18), ZIndex = 7, Parent = card })
+		new("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 9, Parent = self.cutterName })
+		self.cutterCard = card
+	end
+	local sh = self.cutterShape
+	if sh and self.cutterCardId ~= sh.id then
+		self.cutterCardId = sh.id
+		for _, c in ipairs(self.cutterVpf:GetChildren()) do
+			if c:IsA("BasePart") then
+				c:Destroy()
+			end
+		end
+		local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+		local folder = assets and assets:FindFirstChild("Cutters")
+		local tpl = folder and folder:FindFirstChild("Cutter_" .. sh.id)
+		if tpl and tpl:IsA("BasePart") then
+			local mesh = tpl:Clone()
+			for _, c in ipairs(mesh:GetChildren()) do
+				c:Destroy()
+			end
+			mesh.Material = Enum.Material.SmoothPlastic
+			mesh.Color = Color3.fromRGB(70, 60, 52)
+			local c = (sh.data and sh.data.center) or Vector2.zero
+			mesh.CFrame = CFrame.new(c.X, 0, -c.Y) * CFrame.Angles(0, math.pi, 0)
+			mesh.Parent = self.cutterVpf
+		end
+		self.cutterName.Text = sh.name or sh.id
+	end
+	self:_syncCutterCard()
+end
+
+function Ui:_syncCutterCard()
+	local card = self.cutterCard
+	if not card then
+		return
+	end
+	local function shown(f)
+		return f ~= nil and f.Visible
+	end
+	card.Visible = self.cutterShape ~= nil and not self.result.Visible and not shown(self.pad) and not shown(self.moldPad) and not shown(self.ppPad)
+	-- 단계 줄(+X) 아래, 속도 막대와 같은 높이에서 시작
+	card.Position = UDim2.new(1, -14, 0, self.vgauge.Position.Y.Offset)
 end
 
 function Ui:show(on)
@@ -1178,6 +1299,10 @@ function Ui:clearSteps()
 	self.trendUntil = nil
 	self.hintUntil = 0
 	self.sub.TextColor3 = SUB_INK
+	if self.cutterCard then
+		self.cutterShape = nil
+		self.cutterCard.Visible = false
+	end
 end
 
 function Ui:setStep(i)
@@ -1267,6 +1392,7 @@ function Ui:hint(text)
 end
 
 function Ui:tick()
+	self:_syncCutterCard() -- 1250: 판·결과 창이 뜨면 틀 카드 숨김
 	if self.hintUntil > 0 and os.clock() >= self.hintUntil then
 		self.hintUntil = 0
 		self.sub.TextColor3 = SUB_INK
@@ -1600,7 +1726,9 @@ function Ui:showResult(res, shape, handlers)
 		s.TextColor3 = Color3.fromRGB(215, 210, 200)
 		s.TextSize = 48
 	end
+	self:_setResOpen(false) -- 1250: 처음엔 접어 둠
 	self.result.Visible = true
+	self:_syncCutterCard()
 	-- 별이 0.2초 간격으로 채워짐
 	task.spawn(function()
 		task.wait(0.3)
