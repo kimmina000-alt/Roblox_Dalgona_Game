@@ -847,11 +847,27 @@ local function workbenchCF(shop)
 	local z = c.Z - half.Z - G.WorkbenchDisplay.gap - wbSize.Z / 2
 	local x = c.X
 	if not inside then
-		-- 노점: 작업대 오른쪽 옆 (손님이 길에서 보면 오른쪽 = 부지 -X, 가게 입구 쪽). 앞 가장자리를 작업대 앞과 맞춰
-		-- 손님은 길에서 닿고, 뒤로는 작업대보다 안 나와 만드는 사람 자리(작업대와 셔터 사이)를 안 막음
-		-- (2026-11-30 묶음 1213 사용자: 예전엔 작업대 앞 + 입구 비켜서 왼쪽 앞 모서리에 붙어 있었음)
-		x = c.X - half.X - G.WorkbenchDisplay.gap - wbSize.X / 2
-		z = c.Z - half.Z + wbSize.Z / 2
+		-- 노점: 만드는 사람이 보기에 작업대 왼쪽 옆 (작업대 자기 축 -X). 진열판 긴 쪽을 작업대 깊이 방향으로 두고
+		-- 앞(달고나 넓은 면)은 바깥(왼쪽)을 봄. 진열판 앞 끝을 작업대 앞(손님 쪽, 작업대 LookVector) 가장자리와 맞춤.
+		-- 작업대는 성장 1단계 판(growthPivot) 위에서 부지와 다르게 돌아가 있을 수 있어 부지 축이 아니라 작업대 축으로 잼
+		-- (2026-12-06 묶음 1250 사용자 사진: 부지 축으로 재서 작업대 뒤 왼쪽, 만드는 사람 자리 쪽에 놓여 있었음.
+		--  예전 2026-11-30 묶음 1213: 부지 -X 옆, 앞 가장자리 맞춤)
+		local wcen, whalf = bcf.Position, bsize / 2
+		local fy = bcf.Position.Y - bsize.Y / 2
+		if typeof(origin) == "Vector3" then
+			local scale = (G.Build.fixedScale and G.Build.fixedScale.Workstation) or 0.5
+			wcen = origin + (wcen - origin) * scale
+			whalf = whalf * scale
+			fy = origin.Y
+		end
+		local look = bcf.LookVector
+		look = Vector3.new(look.X, 0, look.Z)
+		look = look.Magnitude > 1e-3 and look.Unit or Vector3.new(0, 0, -1)
+		local right = Vector3.new(-look.Z, 0, look.X)
+		local side = whalf.X + G.WorkbenchDisplay.gap + wbSize.Z / 2
+		local ahead = math.max(0, whalf.Z - wbSize.X / 2)
+		local p = wcen - right * side + look * ahead
+		return CFrame.lookAt(Vector3.new(p.X, fy, p.Z), Vector3.new(p.X, fy, p.Z) - right)
 	end
 	-- 가게 입구 자리(G.Build.entry, 몸 2 × 2칸 = 4 × 4)를 막으면 옆(X)으로 비켜 놓음 (2026-12-02 시험: 가게 안 작업대 바로 앞이 입구라
 	-- 진열장이 입구를 1스터드 막아 손님 길 검사가 늘 실패하고 사람도 못 지나감)
