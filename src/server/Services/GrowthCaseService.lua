@@ -140,6 +140,12 @@ function GrowthCase.init(PlotService)
 				holder = Instance.new("Model")
 				holder.Name = "CaseLooks"
 				local frame = CFrame.new(m:GetPivot().Position) * m:GetPivot().Rotation
+				-- 진열 방향 돌리기 (도, 진열 자리 부품 속성 DisplayYaw): 줄째 돌려 달고나 넓은 면이 그쪽을 봄.
+				-- 2단계 DisplaySpot = -90 → 테이블 왼쪽 끝(모델 +X)을 봄 (2026-12-06 묶음 1250 사용자). 없으면 0 (다른 단계 그대로)
+				local yaw = cases[1]:GetAttribute("DisplayYaw")
+				if type(yaw) == "number" and yaw ~= 0 then
+					frame = frame * CFrame.Angles(0, math.rad(yaw), 0)
+				end
 				local mn, mx = boxIn(frame, cases)
 				local n = #slots
 				local w = (mx.X - mn.X) / n

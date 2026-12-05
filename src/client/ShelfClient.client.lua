@@ -112,6 +112,7 @@ end
 
 -- 놓을 수 있을 때 가구 테두리
 local glows = {}
+local hovered = nil -- 마우스가 올라간 진열 자리 (아래 setHover)
 local function setGlow(on)
 	local plot = on and myPlot() or nil
 	local want = {}
@@ -127,6 +128,9 @@ local function setGlow(on)
 		if not want[p] then
 			h:Destroy()
 			glows[p] = nil
+			if hovered == p then
+				hovered = nil
+			end
 		end
 	end
 	for p in pairs(want) do
@@ -140,6 +144,8 @@ local function setGlow(on)
 			h.SurfaceColor3 = Color3.fromRGB(255, 226, 120)
 			h.SurfaceTransparency = 0.88
 			h.Transparency = 0.15
+			-- 1250 사용자 "진열대 노란 박스 안 보이게": 평소엔 숨기고, 마우스를 그 자리에 올렸을 때만 보임 (누르기는 그대로)
+			h.Visible = false
 			h.Parent = workspace.CurrentCamera -- 내 화면에만
 			glows[p] = h
 		elseif not glows[p] then
@@ -160,6 +166,42 @@ end
 local function refresh()
 	setGlow(canPlace() and not making())
 end
+
+-- 마우스가 올라간 진열 자리의 상자 테두리만 보이기 (터치 화면은 늘 숨김)
+local function setHover(p)
+	if hovered == p then
+		return
+	end
+	local old = hovered and glows[hovered]
+	if old and old:IsA("SelectionBox") then
+		old.Visible = false
+	end
+	hovered = p
+	local h = p and glows[p]
+	if h and h:IsA("SelectionBox") then
+		h.Visible = true
+	end
+end
+UserInputService.InputChanged:Connect(function(input)
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement then
+		return
+	end
+	if not next(glows) then
+		setHover(nil)
+		return
+	end
+	local cam = workspace.CurrentCamera
+	local ray = cam:ScreenPointToRay(input.Position.X, input.Position.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	local list = {}
+	for p in pairs(glows) do
+		table.insert(list, p)
+	end
+	params.FilterDescendantsInstances = list
+	local hit = workspace:Raycast(ray.Origin, ray.Direction * 300, params)
+	setHover(hit and hit.Instance or nil)
+end)
 
 local busy = false
 local function tryPlace(screenPos)
