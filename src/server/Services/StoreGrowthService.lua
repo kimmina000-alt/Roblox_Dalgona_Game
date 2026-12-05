@@ -278,7 +278,7 @@ local function setSign(m, ownerName)
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") and d:GetAttribute("SignBoard") then
 			local gui = d:FindFirstChild("OwnerSign")
-			if not ownerName or ownerName == "" or d ~= best then
+			if d ~= best then
 				if gui then
 					gui:Destroy()
 				end
@@ -314,7 +314,8 @@ local function setSign(m, ownerName)
 					st.Thickness = 3
 					st.Parent = t
 				end
-				gui.Text.Text = ownerName .. "의 가게"
+				-- 이름이 비면(성장 버튼 없이 단계가 바뀜·주인 없음) 빈 판 대신 기본 글 (1251: 멀리서 빈 판으로 보였던 원인)
+				gui.Text.Text = (ownerName and ownerName ~= "") and (ownerName .. "의 가게") or "달고나 가게"
 			end
 		end
 	end
@@ -499,6 +500,11 @@ function StoreGrowth.start()
 		end
 		owner = p
 		folder:SetAttribute("OwnerUserId", p and p.UserId or nil)
+		-- 간판 이름 = 지금 주인 (예전엔 성장 버튼을 누를 때만 넣어서, 단계를 SetStage로 바꾸거나 주인이 바뀌면 간판 글이 없었음, 1251)
+		ownerName = p and p.DisplayName or ""
+		if current then
+			setSign(current, ownerName)
+		end
 		if current and stage <= 1 then
 			showLook(current, true)
 		end
