@@ -232,10 +232,40 @@ end
 -- true = 원래 크기 (제작 중), false = 다시 줄임
 -- 작업대 앞 고정 진열 (D70, 부지 안 WorkbenchDisplay + 그 위 달고나 DisplayShelf.Look81~86)은 1/2 크기 작업대 앞에 놓여서,
 -- 원래 크기로 만드는 동안에는 작업대와 겹침 → 내 화면에서만 숨김 (가게 안 자리일 때만)
+local wbHidden = setmetatable({}, { __mode = "k" }) -- [plot] = 지금 숨김 여부
+local wbWatch = setmetatable({}, { __mode = "k" }) -- [DisplayShelf] = ChildAdded 연결
+local function hideWbItem(root, hide)
+	if root:IsA("BasePart") then -- Rim8x·Slot8x는 부품 하나
+		localHide(root, hide)
+	end
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("BasePart") then
+			localHide(d, hide)
+		end
+	end
+end
+local function isWbItem(c)
+	local i = tonumber(c.Name:match("^%a+(%d+)$"))
+	return i and i >= 81 and i <= 86
+end
 function hideWorkbenchDisplay(ws, hide)
 	local plot = ws.Parent
 	if not plot then
 		return
+	end
+	wbHidden[plot] = hide and true or nil
+	-- 1248 시험: 진열하면 SalesService가 새 Look8x를 만듦 → 숨긴 뒤에 생긴 달고나가 나무판 뒤 공중에 떠 보였음. 새로 생기는 것도 같은 상태로
+	local sh = plot:FindFirstChild("DisplayShelf")
+	if sh and not wbWatch[sh] then
+		wbWatch[sh] = sh.ChildAdded:Connect(function(c)
+			if isWbItem(c) and wbHidden[plot] then
+				task.defer(function()
+					if c.Parent and wbHidden[plot] then
+						hideWbItem(c, true)
+					end
+				end)
+			end
+		end)
 	end
 	local list = {}
 	local wm = plot:FindFirstChild("WorkbenchDisplay")
@@ -246,21 +276,13 @@ function hideWorkbenchDisplay(ws, hide)
 	if shelf then
 		for _, c in ipairs(shelf:GetChildren()) do
 			-- 진열 81~86: 달고나 Look8x, 유리 받침 Acrylic8x·Rim8x·자리 Slot8x (1235 2차 시험: Acrylic이 판 옆에 떠 보였음)
-			local i = tonumber(c.Name:match("^%a+(%d+)$"))
-			if i and i >= 81 and i <= 86 then
+			if isWbItem(c) then
 				table.insert(list, c)
 			end
 		end
 	end
 	for _, root in ipairs(list) do
-		if root:IsA("BasePart") then -- Rim8x·Slot8x는 부품 하나
-			localHide(root, hide)
-		end
-		for _, d in ipairs(root:GetDescendants()) do
-			if d:IsA("BasePart") then
-				localHide(d, hide)
-			end
-		end
+		hideWbItem(root, hide)
 	end
 end
 
