@@ -268,7 +268,13 @@ end
 -- 연탄 아래쪽이므로 연탄 불은 그대로 보임
 function Station:coverBrazierHole()
 	if self.Burner then
-		return -- 버너는 테이블 위에 서 있어 구멍이 없음
+		-- 버너는 테이블 위에 서 있어 구멍이 없음. 연탄일 때 깐 바닥이 남아 있으면 지움
+		-- (1250: 버너 작업대는 홈을 판으로 메워서, 남은 바닥이 테이블 아래 땅바닥에 회색 원판으로 보였음)
+		local old = self.Brazier and self.Brazier:FindFirstChild("HoleFloor")
+		if old then
+			old:Destroy()
+		end
+		return
 	end
 	local br = self.Brazier
 	local coal = br and br:FindFirstChild("Briquette")

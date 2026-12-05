@@ -189,16 +189,11 @@ local function newPuff(S, amount, baseThick, burn)
 	pf.drips = {}
 	-- 넘칠 만큼 넣었으면 3D 거품 메시 (돔 → 테두리 넘어 → 바깥 면 따라 흘러내림). 안 되면 아래 방울 부품
 	if pf.over > 0 then
-		-- 1242 (1241 시험 사진: 소다 6번이면 넘친 거품이 국자 전체를 덮는 큰 덩어리): 넘친 거품은 가운데가 뚫린 띠
-		-- (국자 안쪽 벽 → 테두리 → 바깥 면으로 흘러내림). 국자 속은 공(FxFoam, 안쪽 지름 안)과 반죽이 그대로 보임
-		local seed = math.random(1, 1e6)
-		pf.mesh = FoamMesh.new(S.Ladle, pf.syrup, seed, true)
+		pf.mesh = FoamMesh.new(S.Ladle, pf.syrup, math.random(1, 1e6))
 		-- 너무 많이 넣음 (2026-11-20 "펑 터져서 흘러내리는 순서"): 크게 부풀었다가 → 펑 터지고 → 꺼지며 흘러내림
 		pf.willBurst = pf.mesh ~= nil and pf.over >= BURST_OVER
 		if pf.willBurst then
 			pf.collapse = 0 -- 꺼지는 건 터질 때 따로
-			-- 터지기 전 국자 위로 부풀어 오르는 모습만 닫힌 돔 (펑 하면 지움)
-			pf.swell = FoamMesh.new(S.Ladle, pf.syrup, seed, false)
 		end
 	end
 	if pf.over > 0 and not pf.mesh then
@@ -221,7 +216,11 @@ local function drawPuff(S, pf, dt, speed)
 	local Hf = 2 * R * Fx.HEIGHT.FoamPuff
 	-- 덩어리 → 둥근 돔: 높이(Y)는 많이, 지름(X/Z)은 조금. 마지막엔 국자 테두리를 살짝 넘음. 튀거나 꺼지지 않음
 	local height = Hf * (0.42 + 0.58 * h) * (1 + (pf.size - 1) * h)
-	local diam = 2 * R * (0.84 + 0.2 * h) * (1 + (pf.wide - 1) * h)
+	-- 1250 #9 (사용자 영상 12-01 "예전에 멀쩡하던"): 36%엔 국자만 하고, 88~100%엔 테두리를 덮고 살짝 넘침.
+	-- 12-02(1229)에 국자 메시를 반죽 자리에 맞춘 뒤로는 같은 크기가 테두리 안에 들어가 보여서, 다 부풀 때 지름을 더 키움 (0.2 → 0.52, 100%면 국자보다 15%쯤 넓음)
+	local diam = 2 * R * (0.84 + 0.52 * h) * (1 + (pf.wide - 1) * h)
+	-- 높이도 같은 비율로 (지름만 키우면 납작해져 국자 테두리가 돔 겉면을 뚫고 점선 고리로 보임)
+	height *= (0.84 + 0.52 * h) / (0.84 + 0.2 * h)
 	if pf.done and pf.collapse > 0 then
 		-- 너무 많이 넣음: 크게 부풀었다가 꺼짐
 		local c = math.min(pf.hold / HOLD_TIME, 1)
@@ -251,26 +250,12 @@ local function drawPuff(S, pf, dt, speed)
 	-- 광택 → 무광: 빠르게 부풀기 시작하면 고운 결이 있는 재질로
 	-- 끝까지 매끈한 둥근 덩이 (사용자 요청 2026-11-19: 중간에 모래 재질로 바뀌면 모래알 같음)
 	foam.Material = Enum.Material.SmoothPlastic
-	-- 1241 (사용자 사진 64 "반죽 위치 수정"): 공은 가운데(가장 넓은 둘레)가 base = 반죽 윗면 높이라 국자 벽 안쪽인데,
-	-- 지름이 최대 1.6(소다 많으면 2 넘게)이라 안쪽 지름(약 1.48)보다 커서 벽을 뚫고 바깥으로 삐져나와 보였음
-	-- (붓기에서 국자를 철판 옆으로 들고 오면 카메라 쪽 벽 밖으로 더 잘 보임). 그 높이의 국자 안쪽 지름 안으로 줄임.
-	-- 넘치는 모양은 따로 FoamMesh(테두리 위로 넘쳐 흘러내림)가 맡음
-	local hEq = S.Bowl.CFrame:PointToObjectSpace(base).X
-	local ballD = math.min(diam, 2 * (S:innerRadius(hEq) - 0.02))
-	-- 터지기 전 돔 높이는 원래 공 높이로 잼 (아래에서 공만 낮춤)
-	local rawSizeY = foam:IsA("MeshPart") and math.max(height * (1.15 - 0.1 * h), 0.01) or height * 2
-	-- 1242: 공은 국자 안쪽 지름 안이라 높이도 그만큼만 (소다가 많아도 국자 위로 길쭉한 알처럼 솟지 않게).
-	-- 펑 터진 뒤에는 푹 꺼짐
-	height = math.min(height, ballD * 0.3)
-	if pf.burstT then
-		height *= 1 - 0.55 * smooth01(pf.burstT, 0, 0.25)
-	end
 	if foam:IsA("MeshPart") then
 		local mh = height * (1.15 - 0.1 * h)
-		foam.Size = Vector3.new(ballD * (0.95 + 0.03 * h), math.max(mh, 0.01), ballD * (0.85 + 0.1 * h)) -- 커질수록 둥글게
+		foam.Size = Vector3.new(diam * (0.95 + 0.03 * h), math.max(mh, 0.01), diam * (0.85 + 0.1 * h)) -- 커질수록 둥글게
 		foam.CFrame = CFrame.new(base + Vector3.new(0, foam.Size.Y / 2, 0)) * CFrame.Angles(0, pf.yaw, 0)
 	else
-		foam.Size = Vector3.new(ballD, height * 2, ballD)
+		foam.Size = Vector3.new(diam, height * 2, diam)
 		foam.CFrame = CFrame.new(base)
 	end
 	-- 넘침 3D: 거품이 테두리 높이에 닿을 즈음부터 공 대신 메시로 바뀌어 테두리를 넘어 흘러내림
@@ -280,7 +265,7 @@ local function drawPuff(S, pf, dt, speed)
 		local rimY = S.Bowl.Position.Y + S.bowlHalf
 		local Rb = S.bowlRadius
 		local ov = math.min(pf.over, 1.3)
-		local rawApex = math.max(base.Y + rawSizeY - rimY, 0.04)
+		local rawApex = math.max(base.Y + foam.Size.Y - rimY, 0.04)
 		-- 넘치는 거품은 위로 솟기보다 옆으로 퍼져 흘러내림: 돔 높이에 상한
 		local low = Rb * (0.7 + 0.3 * math.min(ov, 1))
 		local apex = math.clamp(rawApex, 0.04, low)
@@ -310,26 +295,11 @@ local function drawPuff(S, pf, dt, speed)
 				run = ov * smooth01(pf.burstT, 0.12, 1.5)
 			end
 		end
-		local rim = Vector3.new(S.Bowl.Position.X, rimY, S.Bowl.Position.Z)
-		local swelling = pf.swell ~= nil and not pf.burstT
-		if pf.swell and pf.burstT then
-			pf.swell.part:Destroy() -- 펑: 닫힌 돔은 끝, 이제 띠가 흘러내림
-			pf.swell = nil
-		end
-		if swelling then
-			-- ① 터지기 전: 닫힌 돔이 국자 위로 부풀어 오름 (공은 숨김)
-			pf.swell:update(rim, Rb, S.bowlHalf * 2, apex, domeR, sheet, run)
-			pf.swell.part.Color = col
-			pf.swell.part.Transparency = show > 0.02 and foam.Transparency or 1
-			pf.mesh.part.Transparency = 1
-			if show > 0.02 then
-				foam.Transparency = 1
-			end
-		else
-			-- 띠: 테두리 바로 바깥까지만 (가운데는 비어 있어 공·반죽이 보임)
-			pf.mesh:update(rim, Rb, S.bowlHalf * 2, apex, math.clamp(domeR, Rb * 0.95, Rb * 1.05), sheet, run)
-			pf.mesh.part.Color = col
-			pf.mesh.part.Transparency = show > 0.02 and foam.Transparency or 1
+		pf.mesh:update(Vector3.new(S.Bowl.Position.X, rimY, S.Bowl.Position.Z), Rb, S.bowlHalf * 2, apex, domeR, sheet, run)
+		pf.mesh.part.Color = col
+		pf.mesh.part.Transparency = show > 0.02 and foam.Transparency or 1
+		if show > 0.02 then
+			foam.Transparency = 1
 		end
 	end
 	-- 넘침: 거품이 국자보다 커지면(빠른 상승 뒤쪽부터) 테두리 밖으로 반죽이 흘러내림

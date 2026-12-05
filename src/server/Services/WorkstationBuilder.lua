@@ -811,6 +811,9 @@ local BURNER_ASSETS = { "GasBurner", "BurnerMesh", "Burner" }
 local BURNER_WIDTH = 2.3 -- 버너 그릇(윗부분) 지름: 국자 그릇(지름 1.7)보다 조금 넓게
 local BURNER_KNOB_DIR = Vector3.new(0.45, 0, 1).Unit -- 작업대 기준 손잡이 방향: 앞(+Z), 국자 손잡이(왼쪽 앞)와 안 겹치게 조금 오른쪽
 local BURNER_CAN_DIR = Vector3.new(-0.6, 0, -0.8).Unit -- 부탄 캔: 작업대 기준 뒤 왼쪽 (손잡이 반대편)
+-- 1250 (사용자 사진 72ad16b0 "2단계 화로 회전"): 캔이 몸체에 끼워진 에셋은 캔이 작업대 왼쪽(국자 손잡이 쪽)으로 뻗게.
+-- 예전(1248)엔 손잡이를 앞으로 돌려 캔이 앞(화면 아래)으로 뻗었음 → 위에서 볼 때 시계 방향 90°
+local BURNER_CAN_SIDE = Vector3.new(-1, 0, 0)
 local BURNER_HIDE = { Body = true, WornBody = true, Briquette = true, BriquetteBurnt = true, Ember = true, Grill = true, Band = true, Band2 = true, HoleFloor = true }
 
 local function burnerTemplate()
@@ -973,7 +976,15 @@ local function makeBurner(tpl, ws, x, bottomY, z)
 		local o = center()
 		m:PivotTo(CFrame.new(o) * CFrame.Angles(0, -a, 0) * CFrame.new(o):Inverse() * m:GetPivot())
 	end
-	if knob then
+	-- 캔이 몸체에 끼워진 에셋(틈 0.5 미만)인지 먼저 봄
+	local canFit = false
+	if can and body and can ~= body then
+		local d = Vector3.new(can.Position.X - body.Position.X, 0, can.Position.Z - body.Position.Z).Magnitude
+		canFit = d - flat(body) / 2 - flat(can) / 2 <= 0.5
+	end
+	if canFit then
+		turn(can.Position - center(), wr:VectorToWorldSpace(BURNER_CAN_SIDE))
+	elseif knob then
 		turn(knob.Position - center(), want)
 	elseif can then
 		local back = wr:VectorToWorldSpace(Vector3.new(0, 0, -1))
@@ -1084,6 +1095,109 @@ local function moveLadles(ws, dy)
 	end
 end
 
+-- 버너 작업대는 ㅁ자 테이블 (1250 사용자 사진 67e062be: "2단계 화로(가스 버너) 쓸 때는 공중에 떠 있는 모습이라 ㄷ자 테이블 → 일반 ㅁ 테이블").
+-- 왼쪽·오른쪽 판 사이 화로 홈을 같은 두께 나무 판(TableTopMid, 보이는 판)으로 메움. 홈 바닥에 있던 젓가락 통은 판 위로 올림(속성 BurnerCupMove에 옮긴 양).
+-- 연탄 화로로 되돌리면 판을 지우고 젓가락 통을 내림
+local function fillNotch(ws, on)
+	local mid = ws:FindFirstChild("TableTopMid")
+	local cup = ws:FindFirstChild("ChopstickCup")
+	local move = cup and cup:GetAttribute("BurnerCupMove")
+	-- 홈 바닥 꾸미기(Stage1Decor 은박지 Foil)는 판 아래 땅바닥에 남아 테이블 다리 사이로 보이므로 판을 깔면 숨김 (속성 NotchT에 원래 값)
+	local decor = ws:FindFirstChild("Stage1Decor")
+	if not on then
+		if mid then
+			mid:Destroy()
+		end
+		for _, p in ipairs(decor and decor:GetDescendants() or {}) do
+			if p:IsA("BasePart") and p:GetAttribute("NotchT") ~= nil then
+				p.Transparency = p:GetAttribute("NotchT")
+				p:SetAttribute("NotchT", nil)
+			end
+		end
+		if cup and typeof(move) == "Vector3" then
+			cup:PivotTo(cup:GetPivot() - move)
+			cup:SetAttribute("BurnerCupMove", nil)
+		end
+		return
+	end
+	local L, R = ws:FindFirstChild("TableTopLeft"), ws:FindFirstChild("TableTopRight")
+	if not (L and R and L:IsA("BasePart") and R:IsA("BasePart")) then
+		return -- ㄷ자 카운터가 아님 (예전 배치는 홈이 없음)
+	end
+	-- 왼쪽 판 기준: 오른쪽 판이 떨어진 축(X 또는 Z)으로 두 판 사이를 메움
+	local rp = L.CFrame:PointToObjectSpace(R.Position)
+	local size, at
+	if math.abs(rp.X) >= math.abs(rp.Z) then
+		local gap = math.abs(rp.X) - L.Size.X / 2 - R.Size.X / 2
+		if gap <= 0.05 then
+			return
+		end
+		local s = rp.X > 0 and 1 or -1
+		size = Vector3.new(gap, L.Size.Y, L.Size.Z)
+		at = L.CFrame * CFrame.new(s * (L.Size.X / 2 + gap / 2), 0, 0)
+	else
+		local gap = math.abs(rp.Z) - L.Size.Z / 2 - R.Size.Z / 2
+		if gap <= 0.05 then
+			return
+		end
+		local s = rp.Z > 0 and 1 or -1
+		size = Vector3.new(L.Size.X, L.Size.Y, gap)
+		at = L.CFrame * CFrame.new(0, 0, s * (L.Size.Z / 2 + gap / 2))
+	end
+	if not mid then
+		mid = L:Clone()
+		mid:ClearAllChildren()
+		mid.Name = "TableTopMid"
+		mid:SetAttribute("OrigColor", L:GetAttribute("OrigColor"))
+		mid.Parent = ws
+	end
+	mid.Size = size
+	mid.CFrame = at
+	-- 보이는 테이블은 ㄷ자 메시 HandTable이고 TableTop* 판은 투명(자리·충돌용, 2026-11-23)이라 메운 판만 보이게.
+	-- 윗면은 HandTable 윗면보다 0.02 위라 겹치는 가장자리도 깜빡이지 않음. 나무판 자리(HideTable)에서는 ViewScale이 같이 숨김
+	mid.Transparency = 0
+	mid:SetAttribute("OrigT", 0)
+	local top = at.Position.Y + size.Y / 2
+	for _, p in ipairs(decor and decor:GetDescendants() or {}) do
+		if p:IsA("BasePart") and p.Name == "Foil" and p:GetAttribute("NotchT") == nil then
+			local q = at:PointToObjectSpace(p.Position)
+			if math.abs(q.X) <= size.X / 2 and math.abs(q.Z) <= size.Z / 2 and p.Position.Y < top - 0.05 then
+				p:SetAttribute("NotchT", p.Transparency)
+				p.Transparency = 1
+			end
+		end
+	end
+	-- 젓가락 통이 홈 안(판 윗면 아래)에 있으면 바닥을 판 윗면에 맞춰 올리고, 판 가장자리에 걸치면 판 안쪽으로 들임
+	-- (속성 BurnerCupMove에 옮긴 양, 화로로 되돌리면 그만큼 되돌림)
+	if cup and cup:IsA("Model") and typeof(move) ~= "Vector3" then
+		-- 바닥은 부품마다 세계 높이로 잼 (모델 경계 상자는 통이 누운 방향 기준이라 높이 축이 세계 위가 아님)
+		local bottom = math.huge
+		for _, p in ipairs(cup:GetDescendants()) do
+			if p:IsA("BasePart") then
+				local r, h = p.CFrame, p.Size / 2
+				local ey = math.abs(r.RightVector.Y) * h.X + math.abs(r.UpVector.Y) * h.Y + math.abs(r.LookVector.Y) * h.Z
+				bottom = math.min(bottom, p.Position.Y - ey)
+			end
+		end
+		-- 들임 기준 = 통 몸통(Cup, 원기둥) 가운데·반지름. 비스듬한 젓가락까지 넣으면 버너 손잡이 쪽으로 너무 들어감
+		local body = cup:FindFirstChild("Cup")
+		local ccf = body and body:IsA("BasePart") and body.CFrame or cup:GetPivot()
+		local c = at:PointToObjectSpace(ccf.Position)
+		if bottom < math.huge and math.abs(c.X) <= size.X / 2 and math.abs(c.Z) <= size.Z / 2 and bottom < top - 0.05 then
+			local r = (body and body:IsA("BasePart") and math.min(body.Size.X, body.Size.Y, body.Size.Z) or 1) / 2 + 0.05
+			local function inside(v, half)
+				local lim = math.max(half - r, 0)
+				return math.clamp(v, -lim, lim) - v
+			end
+			local d = at:VectorToWorldSpace(Vector3.new(inside(c.X, size.X / 2), 0, inside(c.Z, size.Z / 2)))
+			d = Vector3.new(d.X, top - bottom, d.Z)
+			cup:PivotTo(cup:GetPivot() + d)
+			cup:SetAttribute("BurnerCupMove", d)
+		end
+	end
+end
+Builder.fillNotch = fillNotch
+
 -- on = true: 에셋이 있으면 버너로 (true 돌려줌), 없으면 화로 그대로 (false). on = false: 화로로 되돌림
 function Builder.setBurner(ws, on)
 	local b = ws:FindFirstChild("Brazier")
@@ -1092,6 +1206,7 @@ function Builder.setBurner(ws, on)
 	end
 	local have = b:FindFirstChild("Burner")
 	if on and have then
+		fillNotch(ws, true)
 		return true
 	end
 	if not on and not have then
@@ -1119,12 +1234,14 @@ function Builder.setBurner(ws, on)
 		ws:SetAttribute("BurnerDrop", cur - (surface - bodyBottom))
 		ws:SetAttribute("BrazierDrop", cur)
 		Builder.lowerBrazier(ws, base)
+		fillNotch(ws, true)
 		return true
 	end
 	-- 되돌리기
 	local delta = b:GetAttribute("GrillDeltaNoBurner")
 	have:Destroy()
 	hideBrazierLook(b, false)
+	fillNotch(ws, false)
 	ws:SetAttribute("Burner", nil)
 	if type(delta) == "number" and type(grill) == "number" then
 		b:SetAttribute("GrillTopY", grill + delta)
@@ -1531,7 +1648,7 @@ local WORN_PLATE = Color3.fromRGB(70, 66, 62) -- 그을린 철
 local WORN_WOOD = Color3.fromRGB(150, 140, 128) -- 바랜 나무 쪽으로
 local WORN_WOOD_MIX = 0.45
 local WORN_LADLE = Color3.fromRGB(150, 96, 64) -- 국자 CopperShine (214, 132, 72) → 어둡게 (3D 세션 노트)
-local WOOD_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableLeg = true, HandTable = true }
+local WOOD_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableTopMid = true, TableLeg = true, HandTable = true }
 
 local function setColor(p, worn, wornColor)
 	if p:GetAttribute("OrigColor") == nil then

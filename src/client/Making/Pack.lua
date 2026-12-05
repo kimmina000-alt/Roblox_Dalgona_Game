@@ -238,7 +238,7 @@ local function screenOf(p)
 end
 
 -- 포장하기. 돌려줌: 같이 띄울 부품 목록 (취소되면 nil). 포장 공간이 없으면 빈 목록
-function Pack.run(ctx, dal, st)
+local function run(ctx, dal, st)
 	local S, P, ui = ctx.station, ctx.pointer, ctx.ui
 	local ws = S.model -- 지금 쓰는 작업대 (17b: 내 가게 작업대)
 	local area = ws and ws:FindFirstChild("PackArea")
@@ -679,6 +679,34 @@ function Pack.run(ctx, dal, st)
 		table.insert(out, e)
 	end
 	return out
+end
+
+-- 1250: 가스 버너는 캔이 작업대 왼쪽(국자 손잡이 쪽)으로 뻗어서 포장 매트(작업대 왼쪽) 오른쪽 끝에 걸침 →
+-- 포장하는 동안만 내 화면에서 캔을 숨김 (끝나면 그대로 되돌림)
+function Pack.run(ctx, dal, st)
+	local S = ctx.station
+	local hidden = {}
+	local can = S and S.Burner and S.Burner:FindFirstChild("Can", true)
+	if can and can:IsA("BasePart") then
+		for _, p in ipairs(can:GetDescendants()) do
+			if p:IsA("Decal") then -- Texture도 Decal
+				hidden[p] = p.LocalTransparencyModifier
+				p.LocalTransparencyModifier = 1
+			end
+		end
+		hidden[can] = can.LocalTransparencyModifier
+		can.LocalTransparencyModifier = 1
+	end
+	local ok, res = pcall(run, ctx, dal, st)
+	for p, v in pairs(hidden) do
+		if p.Parent then
+			p.LocalTransparencyModifier = v
+		end
+	end
+	if not ok then
+		error(res, 0)
+	end
+	return res
 end
 
 return Pack

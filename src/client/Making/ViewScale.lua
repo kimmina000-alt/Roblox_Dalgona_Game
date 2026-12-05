@@ -14,7 +14,7 @@
 
 local SCALE = 0.5
 -- 서버 PlotService.TABLE_PARTS와 같은 이름 (작업대 바로 아래 부품)
-local TABLE_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableLeg = true, HandTable = true }
+local TABLE_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableTopMid = true, TableLeg = true, HandTable = true }
 
 local ViewScale = {}
 ViewScale.SCALE = SCALE
