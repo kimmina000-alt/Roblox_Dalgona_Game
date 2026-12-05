@@ -1174,6 +1174,12 @@ function Ui:_setResOpen(open)
 		self.resMore.Position = UDim2.new(0.5, 0, 0, 164)
 		self.result.Size = UDim2.fromOffset(w, self._resBase - 132 + 4)
 	end
+	-- 1250 시험(폰 844×390: 기준 높이 약 460): 펼친 창 452 + 위 배지·아래 여백이 화면을 넘어 위가 잘림 →
+	-- 창(+위로 걸친 등급 배지 약 20, 아래 여백 24)이 화면 높이를 넘으면 그만큼 창만 줄임
+	local fitScale = self.result:FindFirstChild("FitScale") or new("UIScale", { Name = "FitScale", Parent = self.result })
+	local rootH = self.root.AbsoluteSize.Y / math.max(self.scale.Scale, 0.01)
+	local need = self.result.Size.Y.Offset + 20 + 24
+	fitScale.Scale = math.clamp((rootH - 8) / need, 0.6, 1)
 end
 
 -- 만드는 동안 고른 도안 틀 카드 (1250 사용자 "앞에 선택한 모형틀 표시해 주기. 만들다 보면 무슨 모형틀이었는지 까먹음")
