@@ -79,10 +79,13 @@ local function matches(o, it)
 end
 
 -- 지금 건넬 수 있는 것: 새로 만든 것(주문 뒤) 먼저, 그 안에서 값 높은 것 먼저
+-- 1250 시험: 방금 만든 달고나가 결과를 낸 순간 손님 몫으로 빠져 [포장하기]가 "pack no item"으로 실패했음 →
+-- 제작 화면이 잡아 둔 것(Economy.isHeld: 뽑기·포장이 끝나거나 제작 화면을 나갈 때 풀림)은 아직 안 옮김.
+-- 포장했으면 포장된 값(pk, 판매가 ×1.1)으로 손님 몫이 되고, 계산할 때 그 값으로 받음
 local function matchList(d, o)
 	local list = {}
 	for _, it in ipairs(d.stock) do
-		if matches(o, it) then
+		if matches(o, it) and not (Economy and Economy.isHeld and Economy.isHeld(it)) then
 			table.insert(list, it)
 		end
 	end
