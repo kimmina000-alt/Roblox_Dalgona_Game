@@ -554,22 +554,38 @@ local toast = UI.card({
 -- 1241 사용자 "알림 ui 변경": 확성기 알바생 + 갈색 테두리 크림 알약 띠, 그림 1000×254 (가장자리 잡티 지움). 9칸 자르기: 왼쪽 300px(알바생·확성기)·오른쪽 110px(둥근 끝)은 그대로, 가운데 띠만 글 길이만큼 늘어남
 toast.BackgroundTransparency = 1
 toast:FindFirstChildOfClass("UIStroke"):Destroy()
-local TOAST_IMG_H = 254
-local toastImg = new("ImageLabel", {
-	Name = "Banner",
-	Image = "rbxassetid://124067328374103",
-	BackgroundTransparency = 1,
-	ScaleType = Enum.ScaleType.Slice,
-	SliceCenter = Rect.new(300, 120, 890, 200),
-	Size = UDim2.fromScale(1, 1),
-	ZIndex = 20,
-	Parent = toast,
-})
+-- 1246 사용자 "수정"(폰 사진): 9칸 자르기(SliceScale)는 폰에서 창 배율(UIScale)과 어긋나 위아래 칸이 띠 높이보다 커져서
+-- 알바생 모자·얼굴이 잘리고 찌그러졌음 → 자르기 대신 같은 그림(1000×254)을 세 조각으로 잘라 붙임:
+--   왼쪽 0~330px(알바생·확성기)·오른쪽 890~1000px(둥근 끝)은 높이에 맞춘 원래 비율, 가운데 330~890px(무늬 없는 띠)만 가로로 늘어남
+local TOAST_IMG = "rbxassetid://124067328374103"
+local TOAST_IMG_H, TOAST_L, TOAST_R = 254, 330, 110
+local toastImg = new("Frame", { Name = "Banner", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20, Parent = toast })
+local function toastPiece(name, x, w)
+	return new("ImageLabel", {
+		Name = name,
+		Image = TOAST_IMG,
+		ImageRectOffset = Vector2.new(x, 0),
+		ImageRectSize = Vector2.new(w, TOAST_IMG_H),
+		ScaleType = Enum.ScaleType.Stretch,
+		BackgroundTransparency = 1,
+		ZIndex = 20,
+		Parent = toastImg,
+	})
+end
+local toastLeft = toastPiece("Left", 0, TOAST_L)
+local toastMid = toastPiece("Mid", TOAST_L, 1000 - TOAST_L - TOAST_R)
+local toastRight = toastPiece("Right", 1000 - TOAST_R, TOAST_R)
+toastRight.AnchorPoint = Vector2.new(1, 0)
+toastRight.Position = UDim2.fromScale(1, 0)
 local toastPad = new("UIPadding", { Parent = toast })
-local function toastLook(h) -- h = 알림 높이: 그림 비율에 맞춰 글 자리(크림 띠 안)와 자르기 배율을 정함
+local function toastLook(h) -- h = 알림 높이: 그림 비율에 맞춰 조각 너비·글 자리(크림 띠 안)를 정함
 	local k = h / TOAST_IMG_H
+	local lw, rw = math.floor(TOAST_L * k + 0.5), math.floor(TOAST_R * k + 0.5)
 	toast.Size = UDim2.fromOffset(0, h)
-	toastImg.SliceScale = k
+	toastLeft.Size = UDim2.new(0, lw, 1, 0)
+	toastMid.Position = UDim2.fromOffset(lw, 0)
+	toastMid.Size = UDim2.new(1, -lw - rw, 1, 0)
+	toastRight.Size = UDim2.new(0, rw, 1, 0)
 	toastPad.PaddingLeft = UDim.new(0, math.floor(285 * k)) -- 확성기 끝(그림 x 약 275) 오른쪽부터 글
 	toastPad.PaddingRight = UDim.new(0, math.floor(95 * k))
 	toastPad.PaddingTop = UDim.new(0, math.floor(92 * k)) -- 크림 띠 안쪽 = 그림 y 약 88~238
@@ -681,11 +697,12 @@ local function watchMaking(screen)
 	local function sync()
 		panel.Visible = not screen.Enabled
 		menu.Visible = not screen.Enabled
-		-- 1237 사용자 "작업대 앞 진열 칸에 놓았어요 → Excellent 창 위로, 글씨 작게": 만드는 동안엔 화면 가운데쯤(완성 창 위)
-		toast.AnchorPoint = screen.Enabled and Vector2.new(0.5, 1) or Vector2.new(0.5, 0)
-		toast.Position = screen.Enabled and UDim2.new(0.5, 0, 0.52, -8) or UDim2.new(0.5, 0, 0, 74)
+		-- 1246 사용자 "수정"(폰 사진): 완성 창 위(1237 자리)는 보상 알림("우산 · 처음 만듦")과 완성 창 사이에 끼어 겹침 →
+		-- 만드는 동안엔 화면 오른쪽 아래 구석 (완성 창·보상 알림·단계 줄·버튼은 가운데라 안 가림, 제작 중엔 점프 버튼도 숨김)
+		toast.AnchorPoint = screen.Enabled and Vector2.new(1, 1) or Vector2.new(0.5, 0)
+		toast.Position = screen.Enabled and UDim2.new(1, -10, 1, -12) or UDim2.new(0.5, 0, 0, 74)
 		toastText.TextSize = screen.Enabled and 15 or 19
-		toastLook(screen.Enabled and 48 or 64) -- 1240: 알림 그림 (만드는 중엔 작게)
+		toastLook(screen.Enabled and 50 or 64) -- 1240: 알림 그림 (만드는 중엔 조금 작게)
 		if screen.Enabled then
 			shop.Visible = false
 		end
