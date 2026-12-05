@@ -338,6 +338,11 @@ function Station:turnKnob(a)
 	end
 	local axis = self:knobAxis() -- knobRest도 지금 몸체 기준으로 새로 잼
 	local p = self.knobRest.Position
+	-- 축을 카메라 쪽으로 향하게 → 각도 a(+)는 화면에서 보면 시계 방향 (1248: 손가락을 시계 방향으로 끌면 손잡이도 그쪽으로 돎)
+	local cam = workspace.CurrentCamera
+	if cam and axis:Dot(cam.CFrame.Position - p) < 0 then
+		axis = -axis
+	end
 	self.Knob.CFrame = CFrame.new(p) * CFrame.fromAxisAngle(axis, -a) * (self.knobRest - p)
 end
 
