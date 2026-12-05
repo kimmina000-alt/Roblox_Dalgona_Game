@@ -5,9 +5,11 @@
 --   부지 모델 Plot<i> 속성: OrderGuest(손님 id, 없으면 nil), OrderShape, OrderMinQ("Normal"/"Good"/"Excellent"), OrderPack(bool),
 --     OrderNeed(개수), OrderDone(건넨 수), OrderUntil(떠나는 시각, workspace:GetServerTimeNow() 기준)
 --   손님 모델 = Plot<i>.OrderGuest (Model, 속성 CustomerId). 말풍선은 이 모델 머리 위.
---   Remotes.OrderAction:InvokeServer("match") → { ids = 지금 건넬 수 있는 달고나 id 목록 }
---   Remotes.OrderAction:InvokeServer("give", ids | nil) → { ok, reason, coins, given, done } (nil = 서버가 고름)
---   계산 알바가 있으면 서버가 자동으로 건넴. 알림은 Notify.
+--   Remotes.OrderAction:InvokeServer("match") → { ids = 손님 몫(건넬 수 있는) 달고나 id 목록 }
+--   Remotes.OrderAction:InvokeServer("give") → { ok, reason, coins, given, done }
+-- 1250 (사용자 "주문 제작 제작하면 바로 가지고 사라지는데 주문 후 결제 버튼 눌러야 완료되도록"): 계산 알바 자동 건네기 없음.
+--   서버가 맞는 달고나를 손님 몫으로 따로 두면(부지 속성 OrderReady > 0) 주문 손님에 [주문 계산하기] 버튼(ProximityPrompt
+--   OrderCheckoutPrompt, PromptStyle 그림 버튼 = 1240 CheckoutPrompt 그림)을 붙임 → 누르면 건네고 돈. 말풍선 탭 창도 같은 일
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +18,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ShapeCatalog = require(Shared:WaitForChild("ShapeCatalog"))
 local UI = require(Shared:WaitForChild("UiStyle"))
+local G = require(Shared:WaitForChild("GrowthConfig"))
 local C = UI.C
 local new = UI.new
 
@@ -55,13 +58,13 @@ end
 local gui = UI.screen("OrderUi", 7, playerGui)
 local root = UI.root(gui)
 local fit = UI.fitter(root)
-local win, body = UI.window({ Name = "Window", Title = "주문 팔기", Position = UDim2.new(0.5, 0, 0.5, 8), Size = UDim2.fromOffset(560, 300), ZIndex = 10, Parent = root })
+local win, body = UI.window({ Name = "Window", Title = "주문 계산", Position = UDim2.new(0.5, 0, 0.5, 8), Size = UDim2.fromOffset(560, 300), ZIndex = 10, Parent = root })
 fit(win, 560, 320)
 body.Size = UDim2.new(1, -28, 1, -34 - 14 - 26)
 local orderL = UI.text({ Text = "", Position = UDim2.fromOffset(16, 14), Size = UDim2.new(1, -32, 0, 30), TextSize = 22, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body })
 local leftL = UI.text({ Text = "", Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 24), TextSize = 17, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body })
 local matchL = UI.text({ Text = "", Position = UDim2.fromOffset(16, 84), Size = UDim2.new(1, -32, 0, 28), TextSize = 20, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, ZIndex = 12, Parent = body })
-local giveBtn = UI.button({ Text = "팔기", Color = C.green, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(240, 60), TextSize = 22, ZIndex = 12, Parent = body })
+local giveBtn = UI.button({ Text = "계산하기", Color = C.green, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(240, 60), TextSize = 22, ZIndex = 12, Parent = body })
 local msg = UI.text({ Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 20, 1, -8), Size = UDim2.new(1, -40, 0, 22), TextSize = 16, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = win })
 
 local function setMsg(text, good)
@@ -97,29 +100,43 @@ local function openPicker()
 	end
 	matched = type(res.ids) == "table" and #res.ids or 0
 	if matched > 0 then
-		matchL.Text = string.format("진열대·보관함에 맞는 달고나 %d개", matched)
-		UI.setButton(giveBtn, { Enabled = true, Text = "팔기" })
+		matchL.Text = string.format("손님 몫 달고나 %d개 준비됐어요", matched)
+		UI.setButton(giveBtn, { Enabled = true, Text = "계산하기" })
 	else
 		matchL.Text = "맞는 달고나가 없어요 · 주문대로 만들어 오세요"
-		UI.setButton(giveBtn, { Enabled = false, Text = "팔기" })
+		UI.setButton(giveBtn, { Enabled = false, Text = "계산하기" })
 	end
 end
 
 local busy = false
-giveBtn.Activated:Connect(function()
-	if busy or not giveBtn:GetAttribute("Enabled") then
-		return
+-- 계산 (창 버튼·[주문 계산하기] 버튼 공용). 반환 = 결과 표
+local function checkout()
+	if busy then
+		return nil
 	end
 	busy = true
-	local r = orderAction("give", nil) -- 서버가 좋은 것부터 고름
+	local r = orderAction("give") -- 서버가 손님 몫을 건넴
 	busy = false
 	if type(r) == "table" and r.ok then
 		UI.coinSound()
 		local hud = script.Parent:FindFirstChild("Hud")
 		local toast = hud and hud:FindFirstChild("Toast")
 		if toast then
-			toast:Fire(string.format("주문 %d개 팔았어요%s", r.given or 1, r.coins and string.format(" (+%s)", UI.won(r.coins)) or ""))
+			toast:Fire(string.format("주문 %d개 계산했어요%s", r.given or 1, r.coins and string.format(" (+%s)", UI.won(r.coins)) or ""))
 		end
+	end
+	return r
+end
+
+giveBtn.Activated:Connect(function()
+	if not giveBtn:GetAttribute("Enabled") then
+		return
+	end
+	local r = checkout()
+	if r == nil then
+		return
+	end
+	if type(r) == "table" and r.ok then
 		if r.done then
 			win.Visible = false
 		else
@@ -129,6 +146,50 @@ giveBtn.Activated:Connect(function()
 		setMsg(type(r) == "table" and (r.reason or "건넬 수 없어요") or "건넬 수 없어요", false)
 	end
 end)
+
+---------------------------------------------------------------- [주문 계산하기] 버튼 (1250, 내 가게 주문 손님, 손님 몫이 있을 때)
+local orderPrompt = nil
+local function syncPrompt()
+	local plot = myPlot()
+	local guest = plot and plot:FindFirstChild("OrderGuest")
+	local ready = plot and plot:GetAttribute("OrderReady") or 0
+	local part = guest and (guest.PrimaryPart or guest:FindFirstChildWhichIsA("BasePart", true))
+	if not (part and ready > 0 and plot:GetAttribute("OrderGuest")) then
+		if orderPrompt then
+			orderPrompt:Destroy()
+			orderPrompt = nil
+		end
+		return
+	end
+	if orderPrompt and orderPrompt.Parent == part then
+		return
+	end
+	if orderPrompt then
+		orderPrompt:Destroy() -- 손님이 다시 앉으면(followSeat) 새 모델 → 새 버튼 (옮기면 범위를 나갔다 와야 떴음, CheckoutClient 1222와 같음)
+	end
+	local p = new("ProximityPrompt", {
+		Name = "OrderCheckoutPrompt",
+		ActionText = "주문 계산하기",
+		ObjectText = "주문 손님",
+		HoldDuration = 0,
+		MaxActivationDistance = (G.OrderCustomer and G.OrderCustomer.sellRange) or 12, -- 서버 [계산하기] 거리와 같음
+		RequiresLineOfSight = false,
+		Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow, -- 작업대 [달고나 만들기]·줄 손님 [계산하기]와 같이 보이게
+		KeyboardKeyCode = Enum.KeyCode.F, -- 줄 손님 [계산하기]가 E라 겹치지 않게
+		Parent = part,
+	})
+	p.Triggered:Connect(function()
+		local r = checkout()
+		if type(r) == "table" and not r.ok then
+			local hud = script.Parent:FindFirstChild("Hud")
+			local toast = hud and hud:FindFirstChild("Toast")
+			if toast then
+				toast:Fire(r.reason or "건넬 수 없어요")
+			end
+		end
+	end)
+	orderPrompt = p
+end
 win.Close.Activated:Connect(function()
 	win.Visible = false
 end)
@@ -204,7 +265,7 @@ local function buildBubble(plot)
 	UI.text({ Text = string.rep("★", STARS[q] or 1) .. string.rep("☆", 3 - math.min(3, STARS[q] or 1)) .. (plot:GetAttribute("OrderPack") and "  🎁" or ""), Position = UDim2.fromOffset(6, 24), Size = UDim2.new(1, -12, 0, 20), TextSize = 17, TextColor3 = C.gold, Outline = Color3.fromRGB(150, 100, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
 	local barBack, fill, label = UI.bar({ Position = UDim2.fromOffset(10, 46), Size = UDim2.new(1, -20, 0, 14), Color = C.green, TextSize = 11, Parent = btn })
 	-- 1217 사용자 "별이랑 주문 손님 사이 공간 줄이기": 막대가 없으면 글씨를 별 바로 아래로 (layout)
-	local tagL = UI.text({ Text = mine and "탭해서 팔기" or "주문 손님", Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 14), TextSize = 11, FontFace = UI.F.bold, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
+	local tagL = UI.text({ Text = mine and "탭해서 계산" or "주문 손님", Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 14), TextSize = 11, FontFace = UI.F.bold, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
 	if mine then
 		btn.Activated:Connect(openPicker)
 	end
@@ -227,6 +288,9 @@ local function watchPlot(plot)
 	local function rebuild()
 		buildBubble(plot)
 		syncCount(plot)
+		if plot == myPlot() then
+			syncPrompt()
+		end
 		if plot == myPlot() and win.Visible then
 			refreshWindow()
 		end
@@ -243,6 +307,11 @@ local function watchPlot(plot)
 	plot:GetAttributeChangedSignal("OrderNeed"):Connect(function()
 		syncCount(plot)
 	end)
+	plot:GetAttributeChangedSignal("OrderReady"):Connect(function()
+		if plot == myPlot() then
+			syncPrompt()
+		end
+	end)
 	-- 손님 모델이 속성보다 늦게(또는 스트리밍으로) 들어오면
 	plot.ChildAdded:Connect(function(c)
 		if c.Name == "OrderGuest" then
@@ -253,6 +322,9 @@ local function watchPlot(plot)
 	plot.ChildRemoved:Connect(function(c)
 		if c.Name == "OrderGuest" then
 			removeBubble(plot)
+			if plot == myPlot() then
+				syncPrompt()
+			end
 		end
 	end)
 	rebuild()

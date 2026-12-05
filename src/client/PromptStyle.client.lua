@@ -125,6 +125,8 @@ end
 local IMAGE_PROMPT = {
 	MakePrompt = { image = "rbxassetid://99173947296365", w = 640, h = 429, side = -1, text = "달고나 만들기", txt = { 0.1, 0.56, 0.9, 0.9 } },
 	CheckoutPrompt = { image = "rbxassetid://106874868710457", w = 640, h = 354, side = 1, text = "계산하기", txt = { 0.47, 0.3, 0.93, 0.84 } },
+	-- 1250 주문 손님 [계산하기] (OrderClient가 손님 몫이 있을 때 주문 손님에 붙임). 같은 그림, 줄 선 손님 [계산하기]와 같이 뜨면 위로 쌓임 (restack)
+	OrderCheckoutPrompt = { image = "rbxassetid://106874868710457", w = 640, h = 354, side = 1, text = "주문 계산하기", txt = { 0.47, 0.3, 0.93, 0.84 } },
 	-- 1245 리어카 (가게 옆, 서버 CartService: 사기 전 ActionText "리어카 사기", 산 뒤 "리어카"). 3D 반투명 "팝니다" 리어카에 가려 흐리게 보여서
 	-- 화면 아래 그림 버튼으로. 사용자 그림이 오면 imageBuy·imageOwned(사기 전·산 뒤)와 w·h·txt만 채우면 됨.
 	-- 그림이 없는 동안은 같은 틀의 임시 모양: 크림 둥근 판 + 청록 동그라미 🛒 + 글씨 (sub = ObjectText 작은 글씨)
@@ -152,6 +154,28 @@ local screenGui = new("ScreenGui", {
 	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 	Parent = playerGui,
 })
+-- 1250: 같은 쪽(side)에 그림 버튼이 여럿이면(줄 손님 [계산하기] + 주문 [계산하기] + 리어카) 겹치지 않게 먼저 뜬 것부터 아래에서 위로 쌓음
+local plateSeq = 0
+local function restack()
+	local bySide = {}
+	for _, c in ipairs(screenGui:GetChildren()) do
+		local side = c:GetAttribute("Side")
+		if side and c.Visible then
+			bySide[side] = bySide[side] or {}
+			table.insert(bySide[side], c)
+		end
+	end
+	local h = math.clamp(screenGui.AbsoluteSize.Y * 0.26, 70, 140) -- buildImage 크기와 같은 셈 (UIScale 전 높이)
+	for side, list in pairs(bySide) do
+		table.sort(list, function(a, b)
+			return (a:GetAttribute("Seq") or 0) < (b:GetAttribute("Seq") or 0)
+		end)
+		for k, c in ipairs(list) do
+			c.Position = UDim2.new(0.5, side * 10, 1, -10 - (k - 1) * (h + 8))
+		end
+	end
+end
+
 local function buildImage(prompt, inputType, spec)
 	if screenGui.Parent == nil then
 		screenGui.Parent = playerGui
@@ -175,6 +199,10 @@ local function buildImage(prompt, inputType, spec)
 		new("UIAspectRatioConstraint", { AspectRatio = spec.w / spec.h, DominantAxis = Enum.DominantAxis.Height }),
 		new("UISizeConstraint", { MinSize = Vector2.new(70 * spec.w / spec.h, 70), MaxSize = Vector2.new(140 * spec.w / spec.h, 140) }),
 	})
+	plateSeq += 1
+	plate:SetAttribute("Side", spec.side)
+	plate:SetAttribute("Seq", plateSeq)
+	restack()
 	local t = spec.txt
 	local label = UI.text({
 		Text = spec.text or (prompt.ActionText ~= "" and prompt.ActionText or "누르기"),
@@ -210,6 +238,7 @@ local function buildImage(prompt, inputType, spec)
 		local me = Players.LocalPlayer
 		local function syncHide()
 			plate.Visible = me:GetAttribute(spec.hideAttr) ~= true
+			restack()
 		end
 		syncHide()
 		table.insert(conns, me:GetAttributeChangedSignal(spec.hideAttr):Connect(syncHide))
@@ -239,6 +268,7 @@ local function buildImage(prompt, inputType, spec)
 			c:Disconnect()
 		end
 		plate:Destroy()
+		restack()
 	end
 end
 
