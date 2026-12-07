@@ -1152,8 +1152,15 @@ local function syncHelpers(player, d)
 			end
 			w = { folder = f, stage = f:GetAttribute("Stage") }
 			w.conn = f:GetAttributeChangedSignal("Stage"):Connect(function()
-				-- StoreGrowthService.place는 속성 Stage를 먼저 바꾸고 단계 모델을 넣음 → 모델(자리 부품)이 들어온 뒤에
-				task.delay(0.5, function()
+				-- StoreGrowthService.place는 속성 Stage를 먼저 바꾸고 단계 모델을 넣음(연출이면 NEW_DELAY 뒤) → 모델(자리 부품)이 들어온 뒤에
+				task.spawn(function()
+					for _ = 1, 50 do
+						local n = f:GetAttribute("Stage")
+						if n and f:FindFirstChild("Stage" .. n) then
+							break
+						end
+						task.wait(0.2)
+					end
 					local now = player.Parent and Data.get(player)
 					if now and helperState[player] == states then
 						syncHelpers(player, now)
@@ -1195,6 +1202,20 @@ local function syncHelpers(player, d)
 			local post = h.post
 			st.post = post
 			task.spawn(function()
+				-- 1258 마을: 단계가 바뀌는 중(모델이 아직 안 들어옴)이면 들어올 때까지 (아니면 골목 자리로 감)
+				local vf = nil
+				if plot.model:GetAttribute("Village") then
+					local sg = workspace:FindFirstChild("StoreGrowthSites")
+					vf = sg and sg:FindFirstChild("StoreGrowth" .. (plot.index or 0))
+					for _ = 1, 50 do
+						local n = vf and vf:GetAttribute("Stage")
+						if not vf or (n and vf:FindFirstChild("Stage" .. n)) then
+							break
+						end
+						task.wait(0.2)
+					end
+				end
+				local footStage = vf and vf:GetAttribute("Stage")
 				local okFoot, foot = pcall(helperFoot, plot, post, i)
 				if not okFoot then
 					warn("[Helper] stand spot failed", post, foot)
@@ -1202,7 +1223,9 @@ local function syncHelpers(player, d)
 				end
 				local m = Minime.build(player, plot.model, foot, i, h.skill or 0)
 				local now = Data.get(player) or d
-				if not player.Parent or helperState[player] ~= states or (now.partTimers[i] or {}).post ~= post then
+				-- 만드는 동안 마을 단계가 바뀌었으면(들어올 때 저장 단계로) 새 자리로 다시
+				local moved = vf ~= nil and vf:GetAttribute("Stage") ~= footStage
+				if not player.Parent or helperState[player] ~= states or (now.partTimers[i] or {}).post ~= post or moved then
 					if m then
 						m:Destroy()
 					end
