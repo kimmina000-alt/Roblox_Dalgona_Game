@@ -1152,10 +1152,13 @@ local function syncHelpers(player, d)
 			end
 			w = { folder = f, stage = f:GetAttribute("Stage") }
 			w.conn = f:GetAttributeChangedSignal("Stage"):Connect(function()
-				local now = player.Parent and Data.get(player)
-				if now and helperState[player] == states then
-					syncHelpers(player, now)
-				end
+				-- StoreGrowthService.place는 속성 Stage를 먼저 바꾸고 단계 모델을 넣음 → 모델(자리 부품)이 들어온 뒤에
+				task.delay(0.5, function()
+					local now = player.Parent and Data.get(player)
+					if now and helperState[player] == states then
+						syncHelpers(player, now)
+					end
+				end)
 			end)
 			villageWatch[player] = w
 		end
