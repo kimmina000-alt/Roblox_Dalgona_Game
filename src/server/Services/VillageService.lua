@@ -123,6 +123,8 @@ local function newVillageMarket(mSpot)
 		if d:IsA("Script") or d:IsA("LocalScript") then
 			d:Destroy()
 		elseif d:IsA("BasePart") then
+			-- 1259 시험: 가져온 모델에 안 고정된 부품(100개)이 있어 Play 때 벽이 쓰러짐 → 건물은 모두 고정
+			d.Anchored = true
 			-- 뚜껑 미는 거리: 모델 기준 → 놓인 방향의 월드 거리 (ShelfShopService는 월드 LidSlide를 씀)
 			local ls = d:GetAttribute("LidSlideLocal")
 			if typeof(ls) == "Vector3" then
