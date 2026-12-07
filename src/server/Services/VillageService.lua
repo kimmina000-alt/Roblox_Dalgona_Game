@@ -1,0 +1,291 @@
+-- 달고나 마을 (2026-12-07 묶음 1253, 사용자 "첨부 사진 참고하여 마을 맵 구현. 현재 있는 부지 건드리지 말고 옆에 따로 건축.
+-- 달고나 가게는 성장 테스트 중인 건물로, 손제작대부터 5단계 가게에 리어카까지 배치할 수 있도록 개인 부지").
+--   마을 모양 = 편집 화면 Workspace.DalgonaVillage (tools/studio/village_1253.lua가 만듦, 사용자가 옮기고 고칠 수 있음):
+--     Sites.Site1~6   개인 부지 6칸의 가게 자리 (바닥 가운데, 앞 -Z = 광장 쪽). 가게 1~5단계는 StoreGrowthService가 놓음.
+--     Spots.Cart1~6   그 부지 리어카 자리 (바닥 가운데, 앞 -Z)
+--     Spots.Sign1~6   부지 번호 간판 (SurfaceGui 글 OwnerLabel에 주인 이름)
+--     Spots.MarketSpot / StationerySpot   공용 슈퍼·문방구 자리 (바닥 가운데, 앞 -Z = 광장 쪽)
+--     Spots.VillageSpawn   마을 입구 (순간이동 도착), Spots.GatePortal = 마을 입구 [골목으로]·[내 가게로] 버튼
+--     Spots.AlleyPortal    골목 쪽 [달고나 마을] 버튼 (스폰 옆)
+--     속성 EditPreview = true인 것은 편집 화면 미리보기 (게임 시작 때 지움)
+--   사용자 결정 (1253): 마을 부지 = 성장·제작만 (손님·진열·판매는 지금 골목 부지 그대로), 성장은 시험용(조건 없음·저장 안 함),
+--     공용 슈퍼·문방구 = 골목 것 복제 + 기능(장보기·선반·모양틀), 학교·업그레이드 구역·확장 구역은 겉모습만.
+--   슈퍼·문방구 복제 = Workspace.VillageShops (속성 ShelfRoot → ShelfShopService 선반, 계산대 속성 MarketCounter → MarketService·MarketClient).
+--     AlleyBuilder.build() 뒤, ShelfShopService.init() 앞에 불러야 함 (ServerMain).
+--   리어카: 그 부지 주인이 리어카를 샀으면(플레이어 속성 CartOwned) 접은 리어카(Assets.Carts.Cart1Stand), 아니면 "팝니다" 반투명.
+--     버튼 CartPrompt = 골목 가게 옆 리어카와 같은 출장 창 (CartTripUi).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local G = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
+
+local Village = {}
+
+local function bottomCF(p)
+	return p.CFrame - p.CFrame.UpVector * (p.Size.Y / 2)
+end
+
+local function hideMarker(p)
+	if p:IsA("BasePart") then
+		p.Transparency = 1
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		for _, d in ipairs(p:GetDescendants()) do
+			if d:IsA("Decal") or d:IsA("SurfaceGui") then
+				d:Destroy()
+			end
+		end
+	end
+end
+
+-- 골목 가게를 복제해 자리(바닥 가운데, 앞 -Z)에 맞춤: 문(앞) 방향을 자리 앞으로 돌리고 상자 바닥 가운데를 자리에
+local function placeCopy(src, spotCF, frontPartNames)
+	local m = src:Clone()
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("Script") or d:IsA("LocalScript") then
+			d:Destroy()
+		end
+	end
+	local cf, size = m:GetBoundingBox()
+	local front
+	for _, n in ipairs(frontPartNames) do
+		local p = m:FindFirstChild(n, true)
+		if p and p:IsA("BasePart") then
+			front = p.Position - cf.Position
+			break
+		end
+	end
+	if not front then
+		front = m:GetPivot().LookVector -- 문을 못 찾으면 모델 기준점 앞(-Z)
+	end
+	front = Vector3.new(front.X, 0, front.Z)
+	if front.Magnitude < 1e-3 then
+		front = Vector3.new(0, 0, -1)
+	end
+	local want = Vector3.new(spotCF.LookVector.X, 0, spotCF.LookVector.Z).Unit
+	local a1 = math.atan2(front.X, front.Z)
+	local a2 = math.atan2(want.X, want.Z)
+	local rot = CFrame.Angles(0, a2 - a1, 0)
+	-- 상자 가운데 기준으로 돌림
+	local center = CFrame.new(cf.Position)
+	m:PivotTo(center * rot * center:Inverse() * m:GetPivot())
+	local cf2, size2 = m:GetBoundingBox()
+	local bottom = Vector3.new(cf2.X, cf2.Y - size2.Y / 2, cf2.Z)
+	m:PivotTo(m:GetPivot() + (spotCF.Position - bottom))
+	return m, size
+end
+
+local function setShelfRoot(m)
+	m:SetAttribute("ShelfRoot", true)
+	m:SetAttribute("Village", true)
+end
+
+local function teleportTo(player, cf)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root then
+		char:PivotTo(cf + Vector3.new(0, 3.5, 0))
+	end
+end
+
+local function prompt(parent, name, action, object, key)
+	local pr = Instance.new("ProximityPrompt")
+	pr.Name = name
+	pr.ActionText = action
+	pr.ObjectText = object or ""
+	pr.HoldDuration = 0
+	pr.MaxActivationDistance = 12
+	pr.RequiresLineOfSight = false
+	if key then
+		pr.KeyboardKeyCode = key
+	end
+	pr.Parent = parent
+	return pr
+end
+
+function Village.init(PlotService)
+	local village = workspace:FindFirstChild("DalgonaVillage")
+	if not village then
+		return
+	end
+	local spots = village:FindFirstChild("Spots")
+	-- 편집 화면 미리보기 지움
+	for _, d in ipairs(village:GetDescendants()) do
+		if d:GetAttribute("EditPreview") == true then
+			d:Destroy()
+		end
+	end
+
+	---------------------------------------------------------------- 공용 슈퍼·문방구 (골목 것 복제, 기능 그대로)
+	local shops = Instance.new("Folder")
+	shops.Name = "VillageShops"
+	local alley = workspace:FindFirstChild("Alley")
+	local mSpot = spots and spots:FindFirstChild("MarketSpot")
+	local sSpot = spots and spots:FindFirstChild("StationerySpot")
+	local market = alley and alley:FindFirstChild("AlleyMarket")
+	local stat = alley and alley:FindFirstChild("AlleyStationery")
+	if market and mSpot then
+		local m = placeCopy(market, bottomCF(mSpot), { "MarketDoor", "MarketSpot", "MarketCounter" })
+		m.Name = "VillageMarket"
+		setShelfRoot(m)
+		local counter = m:FindFirstChild("MarketCounter", true)
+		if counter and counter:IsA("BasePart") then
+			counter:SetAttribute("MarketCounter", true)
+		end
+		local keeper = m:FindFirstChild("Shopkeeper", true)
+		if keeper then
+			keeper:SetAttribute("VillageCopy", true) -- 골목 사장님 동작 스크립트는 골목 것만 움직임 (여기선 서 있기만)
+		end
+		m.Parent = shops
+	elseif mSpot then
+		warn("[Village] 골목 슈퍼(Workspace.Alley.AlleyMarket)가 없어 마을 슈퍼를 못 놓음")
+	end
+	if stat and sSpot then
+		local m = placeCopy(stat, bottomCF(sSpot), { "StationeryDoor", "StationerySpot", "St_Door", "St_Counter" })
+		m.Name = "VillageStationery"
+		setShelfRoot(m)
+		m.Parent = shops
+	end
+	if mSpot then
+		hideMarker(mSpot)
+	end
+	if sSpot then
+		hideMarker(sSpot)
+	end
+	shops.Parent = workspace
+
+	---------------------------------------------------------------- 순간이동 (마을 입구 ↔ 골목)
+	local spawnPart = spots and spots:FindFirstChild("VillageSpawn")
+	local spawnCF = spawnPart and bottomCF(spawnPart) or village:GetPivot()
+	if spawnPart then
+		hideMarker(spawnPart)
+	end
+	local gate = spots and spots:FindFirstChild("GatePortal")
+	if gate then
+		local home = prompt(gate, "VillageHome", "골목으로", "내 골목 가게", Enum.KeyCode.E)
+		home.Triggered:Connect(function(p)
+			PlotService.teleportHome(p)
+		end)
+		local mine = prompt(gate, "VillageMine", "내 가게로", "마을 부지", Enum.KeyCode.R)
+		mine.UIOffset = Vector2.new(0, 70)
+		mine.Triggered:Connect(function(p)
+			local _, i = PlotService.get(p)
+			local site = i and village:FindFirstChild("Sites") and village.Sites:FindFirstChild("Site" .. i)
+			if site then
+				teleportTo(p, bottomCF(site) * CFrame.new(0, 0, -(site.Size.Z / 2) - 10) * CFrame.Angles(0, math.pi, 0))
+			end
+		end)
+	end
+	local alleyPortal = spots and spots:FindFirstChild("AlleyPortal")
+	if alleyPortal then
+		local go = prompt(alleyPortal, "ToVillage", "달고나 마을", "마을로 가기", Enum.KeyCode.E)
+		go.Triggered:Connect(function(p)
+			teleportTo(p, spawnCF)
+		end)
+	end
+
+	---------------------------------------------------------------- 부지 간판 이름 · 리어카
+	local carts = Instance.new("Folder")
+	carts.Name = "VillageCarts"
+	carts.Parent = workspace
+	local assets = ServerStorage:FindFirstChild("Assets")
+	local cartFolder = assets and assets:FindFirstChild("Carts")
+	local stand = cartFolder and (cartFolder:FindFirstChild("Cart1Stand") or cartFolder:FindFirstChild("Cart1"))
+	local tier1 = G.Cart and G.Cart.tiers and G.Cart.tiers[1]
+
+	local cartSpots = {}
+	for i = 1, 6 do
+		local sp = spots and spots:FindFirstChild("Cart" .. i)
+		if sp and sp:IsA("BasePart") then
+			cartSpots[i] = bottomCF(sp)
+			hideMarker(sp)
+		end
+	end
+
+	local shown = {} -- [i] = { key, model }
+	local function ownerOf(i)
+		local sg = workspace:FindFirstChild("StoreGrowthSites")
+		local f = sg and sg:FindFirstChild("StoreGrowth" .. i)
+		local id = f and f:GetAttribute("OwnerUserId")
+		if type(id) ~= "number" then
+			-- 성장 자리가 아직 없으면 가게 부지 주인
+			local plot = PlotService.plotAt(i)
+			local o = plot and plot.owner
+			return typeof(o) == "Instance" and o or nil
+		end
+		return Players:GetPlayerByUserId(id)
+	end
+
+	local function syncCart(i)
+		local cf = cartSpots[i]
+		if not (cf and stand) then
+			return
+		end
+		local owner = ownerOf(i)
+		local owned = owner and owner:GetAttribute("CartOwned") == true
+		local key = owner and (tostring(owner.UserId) .. (owned and "o" or "s")) or nil
+		local cur = shown[i]
+		if cur and cur.key == key then
+			return
+		end
+		if cur and cur.model then
+			cur.model:Destroy()
+		end
+		shown[i] = { key = key }
+		if not owner then
+			return
+		end
+		local m = stand:Clone()
+		m.Name = "VillageCart" .. i
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				if not owned and d.Transparency < 1 then
+					d.Transparency = math.max(d.Transparency, 0.45)
+				end
+			end
+		end
+		m:PivotTo(cf)
+		m:SetAttribute("OwnerUserId", owner.UserId)
+		m:SetAttribute("ForSale", not owned or nil)
+		local holder = m.PrimaryPart or m:FindFirstChild("Bed") or m:FindFirstChildWhichIsA("BasePart", true)
+		if holder then
+			local pr = prompt(holder, "CartPrompt", owned and "리어카" or "리어카 사기", owned and "출장" or (tier1 and G.won and G.won(tier1.price) or ""))
+			pr.MaxActivationDistance = (G.Cart and G.Cart.promptDistance) or 10
+		end
+		m.Parent = carts
+		shown[i].model = m
+	end
+
+	local signs = {}
+	for i = 1, 6 do
+		local s = spots and spots:FindFirstChild("Sign" .. i)
+		local label = s and s:FindFirstChild("OwnerLabel", true)
+		if label and label:IsA("TextLabel") then
+			signs[i] = label
+		end
+	end
+	local function syncSign(i)
+		local label = signs[i]
+		if label then
+			local owner = ownerOf(i)
+			label.Text = owner and (owner.DisplayName .. "의 가게") or "빈 부지"
+		end
+	end
+
+	task.spawn(function()
+		while true do
+			for i = 1, 6 do
+				pcall(syncCart, i)
+				pcall(syncSign, i)
+			end
+			task.wait(1)
+		end
+	end)
+	print(string.format("[Village] 달고나 마을 준비 (슈퍼 %s, 문방구 %s)", tostring(market ~= nil and mSpot ~= nil), tostring(stat ~= nil and sSpot ~= nil)))
+end
+
+return Village

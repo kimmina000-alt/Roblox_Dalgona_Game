@@ -171,6 +171,23 @@ local function findCounter()
 	local c = m and m:FindFirstChild("MarketCounter", true)
 	return c and c:IsA("BasePart") and c or nil
 end
+-- 1253 마을: 계산대가 여러 곳 (골목 슈퍼 + Workspace.VillageShops 안 복제 슈퍼)
+local function findCounters()
+	local list = {}
+	local c = findCounter()
+	if c then
+		table.insert(list, c)
+	end
+	local vs = workspace:FindFirstChild("VillageShops")
+	if vs then
+		for _, d in ipairs(vs:GetDescendants()) do
+			if d:IsA("BasePart") and (d:GetAttribute("MarketCounter") == true or d.Name == "MarketCounter") and d ~= c then
+				table.insert(list, d)
+			end
+		end
+	end
+	return list
+end
 local function isMarketPrompt(prompt)
 	if prompt:GetAttribute("Market") == true then
 		return true
@@ -213,17 +230,18 @@ end)
 -- 계산대에 [장보기] 프롬프트가 없으면 내 화면에만 붙임 (스트리밍으로 늦게 들어와도)
 task.spawn(function()
 	while true do
-		local counter = findCounter()
-		if counter and not counter:FindFirstChildWhichIsA("ProximityPrompt") then
+		for _, counter in ipairs(findCounters()) do
+		if not counter:FindFirstChildWhichIsA("ProximityPrompt") then
 			local pp = Instance.new("ProximityPrompt")
 			pp.Name = "ShopPrompt"
 			pp.ActionText = "장보기"
-			pp.ObjectText = "골목 슈퍼"
+			pp.ObjectText = (workspace:FindFirstChild("VillageShops") and counter:IsDescendantOf(workspace.VillageShops)) and "마을 슈퍼" or "골목 슈퍼"
 			pp.HoldDuration = 0
 			pp.MaxActivationDistance = 12 -- 서버 장보기 범위(G.Market.radius 14) 안
 			pp.RequiresLineOfSight = false
 			pp:SetAttribute("Market", true)
 			pp.Parent = counter
+		end
 		end
 		task.wait(3)
 	end

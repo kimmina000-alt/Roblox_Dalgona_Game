@@ -193,4 +193,66 @@ function R.carry(oldInfo, newInfo, list)
 	return list
 end
 
+-- 가게 성장 자리 폴더 (1253 마을): 예전 시험 자리 Workspace.StoreGrowth + 마을 부지 자리 Workspace.StoreGrowthSites.StoreGrowth<i>
+function R.folders()
+	local list = {}
+	local f = workspace:FindFirstChild("StoreGrowth")
+	if f and f:IsA("Folder") then
+		table.insert(list, f)
+	end
+	local s = workspace:FindFirstChild("StoreGrowthSites")
+	if s then
+		for _, c in ipairs(s:GetChildren()) do
+			if c:IsA("Folder") then
+				table.insert(list, c)
+			end
+		end
+	end
+	return list
+end
+
+-- 그 사람(UserId)의 성장 자리 폴더. 마을 자리 중 주인이 그 사람인 것, 없으면 예전 한 곳(Workspace.StoreGrowth, 누구나), 없으면 nil
+function R.folderFor(userId)
+	local legacy
+	for _, f in ipairs(R.folders()) do
+		if f:GetAttribute("OwnerUserId") == userId then
+			return f
+		end
+		if f.Name == "StoreGrowth" and f.Parent == workspace then
+			legacy = f
+		end
+	end
+	return legacy
+end
+
+-- 성장 자리 폴더가 생기면 부름 (지금 있는 것도). fn(folder)
+function R.onFolder(fn)
+	for _, f in ipairs(R.folders()) do
+		task.spawn(fn, f)
+	end
+	local function watch(parent)
+		parent.ChildAdded:Connect(function(c)
+			if c:IsA("Folder") and (c.Name == "StoreGrowth" or parent ~= workspace) then
+				fn(c)
+			end
+		end)
+	end
+	local s = workspace:FindFirstChild("StoreGrowthSites")
+	if s then
+		watch(s)
+	end
+	workspace.ChildAdded:Connect(function(c)
+		if c:IsA("Folder") and c.Name == "StoreGrowth" then
+			fn(c)
+		elseif c:IsA("Folder") and c.Name == "StoreGrowthSites" then
+			for _, f in ipairs(c:GetChildren()) do
+				if f:IsA("Folder") then
+					task.spawn(fn, f)
+				end
+			end
+			watch(c)
+		end
+	end)
+end
+
 return R

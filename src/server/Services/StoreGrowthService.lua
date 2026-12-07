@@ -16,6 +16,8 @@
 --     1단계 = 자리 바닥 가운데에 작업대째(내 화면 1/2, 모양만인 Stage1 모델은 숨김), 2~5단계 = 모델 속성 ToolBoard(기준점에서 나무판
 --     윗면 가운데 CFrame, 3D 세션)에 도구만 (테이블은 숨김). 2단계 주황 파라솔 탁자, 3단계 노점 앞판, 4단계 유리장 옆 앞판, 5단계 창 앞판.
 --   시험: Play 중 서버에서 workspace.StoreGrowth:SetAttribute("SetStage", 3) 하면 그 단계로 놓음.
+--   1253 마을: Workspace.DalgonaVillage.Sites.Site1~6이 있으면 자리 6곳 (폴더 Workspace.StoreGrowthSites.StoreGrowth<i>, 주인 = 가게 부지 i번 주인).
+--     그때 시험 명령은 workspace.StoreGrowthSites.StoreGrowth1:SetAttribute("SetStage", 3). 클라이언트는 StoreGrowthRules.folderFor(UserId)로 내 자리를 찾음.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -355,283 +357,431 @@ function StoreGrowth.start()
 	end
 	local furnAssets = assets:FindFirstChild("Furniture")
 
-	local site = siteCFrame()
-	local folder = Instance.new("Folder")
-	folder.Name = "StoreGrowth"
-	folder:SetAttribute("SiteCFrame", site)
-
-	local function promptAt(name)
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanTouch = false
-		p.CanQuery = false
-		p.Transparency = 1
-		p.Size = Vector3.new(1, 1, 1)
-		p.Parent = folder
-		return p
-	end
-	local promptPart = promptAt("PromptPart")
-	local decorPart = promptAt("DecorPart")
-
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "GrowPrompt"
-	prompt.ActionText = "성장"
-	prompt.ObjectText = ""
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 14
-	prompt.RequiresLineOfSight = false
-	-- 1236 사용자 "화면 가운데 뜨는 성장·꾸미기 버튼을 오른쪽 버튼으로": 세상 안 버튼은 안 띄움 (Parent 없음).
-	-- 성장 = 오른쪽 [성장] 창의 가게 단계 줄 → Remotes.StoreGrowthAction("grow"), 꾸미기 = 오른쪽 [꾸미기] 버튼 → StoreGrowthDecor 창
-	local _ = promptPart
-
-	-- [꾸미기]: 클라이언트 StoreGrowthDecor가 Triggered를 받아 창을 엶 (서버는 아무것도 안 함)
-	local decorPrompt = Instance.new("ProximityPrompt")
-	decorPrompt.Name = "DecorPrompt"
-	decorPrompt.ActionText = "꾸미기"
-	decorPrompt.ObjectText = "가게 꾸미기"
-	decorPrompt.KeyboardKeyCode = Enum.KeyCode.F
-	decorPrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
-	decorPrompt.HoldDuration = 0
-	decorPrompt.MaxActivationDistance = 14
-	decorPrompt.RequiresLineOfSight = false
-	local _2 = decorPart -- 1236: 세상 안 [꾸미기] 버튼도 안 띄움
-
-	local furnFolder = Instance.new("Folder")
-	furnFolder.Name = "Furniture"
-	furnFolder.Parent = folder
-
-	folder.Parent = workspace
-
-	local current
-	local stage = 0
-	local busy = false
-	local info -- 지금 단계 안쪽 범위
-	local colors = {} -- [MatGroup] = 팔레트 번호
-	local ownerName = ""
-	local items = {} -- 놓은 가구 { id, key, x, z, r, hx, hz, model }
-	local nextId = 1
-	local version = 0
-	local owner -- 손 작업대를 이 자리로 옮긴 사람 (1235)
-	local ownerTry = 0
-
-	local function bump()
-		version += 1
-		folder:SetAttribute("Version", version)
-	end
-
-	local function furnCFrame(f)
-		return site * CFrame.new(f.x, info.floor, f.z) * CFrame.Angles(0, f.r * math.pi / 2, 0)
-	end
-
-	local function placeFurniture()
-		for _, f in ipairs(items) do
-			if f.model then
-				f.model:PivotTo(furnCFrame(f))
-			end
+	-- 1253 사용자 "마을 맵: 달고나 가게 = 성장 시험 건물, 개인 부지에서 손 제작대부터 5단계까지": 자리가 여러 곳일 수 있음.
+	--   마을(Workspace.DalgonaVillage.Sites.Site<i>)이 있으면 부지 i마다 자리 하나 (주인 = 가게 부지 i번 주인, PlotService),
+	--   폴더 = Workspace.StoreGrowthSites.StoreGrowth<i>. 없으면 예전처럼 Workspace.StoreGrowth 한 곳 (주인 = 성장을 누른 사람).
+	local function makeSite(site, parent, folderName, plotIndex)
+		local S = {}
+		local folder = Instance.new("Folder")
+		folder.Name = folderName
+		folder:SetAttribute("SiteCFrame", site)
+		if plotIndex then
+			folder:SetAttribute("PlotIndex", plotIndex)
 		end
-	end
+		S.folder = folder
+		S.plotIndex = plotIndex
 
-	-- 모양만인 1단계 모델: 주인 작업대가 그 자리에 있으면 숨김 (충돌도)
-	local function showLook(m, show)
-		for _, d in ipairs(m:GetDescendants()) do
-			if d:IsA("BasePart") then
-				if not show then
-					if d:GetAttribute("LookT") == nil then
-						d:SetAttribute("LookT", d.Transparency)
-						d:SetAttribute("LookC", d.CanCollide)
-					end
-					d.Transparency = 1
-					d.CanCollide = false
-				elseif d:GetAttribute("LookT") ~= nil then
-					d.Transparency = d:GetAttribute("LookT")
-					d.CanCollide = d:GetAttribute("LookC")
-					d:SetAttribute("LookT", nil)
-					d:SetAttribute("LookC", nil)
+		local function promptAt(name)
+			local p = Instance.new("Part")
+			p.Name = name
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+			p.Transparency = 1
+			p.Size = Vector3.new(1, 1, 1)
+			p.Parent = folder
+			return p
+		end
+		local promptPart = promptAt("PromptPart")
+		local decorPart = promptAt("DecorPart")
+
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "GrowPrompt"
+		prompt.ActionText = "성장"
+		prompt.ObjectText = ""
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 14
+		prompt.RequiresLineOfSight = false
+		-- 1236 사용자 "화면 가운데 뜨는 성장·꾸미기 버튼을 오른쪽 버튼으로": 세상 안 버튼은 안 띄움 (Parent 없음).
+		-- 성장 = 오른쪽 [성장] 창의 가게 단계 줄 → Remotes.StoreGrowthAction("grow"), 꾸미기 = 오른쪽 [꾸미기] 버튼 → StoreGrowthDecor 창
+
+		local furnFolder = Instance.new("Folder")
+		furnFolder.Name = "Furniture"
+		furnFolder.Parent = folder
+
+		folder.Parent = parent
+
+		local current
+		local stage = 0
+		local busy = false
+		local info -- 지금 단계 안쪽 범위
+		local colors = {} -- [MatGroup] = 팔레트 번호
+		local ownerName = ""
+		local items = {} -- 놓은 가구 { id, key, x, z, r, hx, hz, model }
+		local nextId = 1
+		local version = 0
+		local owner -- 손 작업대를 이 자리로 옮긴 사람 (1235)
+		local ownerTry = 0
+
+		local function bump()
+			version += 1
+			folder:SetAttribute("Version", version)
+		end
+
+		local function furnCFrame(f)
+			return site * CFrame.new(f.x, info.floor, f.z) * CFrame.Angles(0, f.r * math.pi / 2, 0)
+		end
+
+		local function placeFurniture()
+			for _, f in ipairs(items) do
+				if f.model then
+					f.model:PivotTo(furnCFrame(f))
 				end
 			end
 		end
-	end
 
-	-- 주인 손 작업대를 지금 단계 자리로 (가게 부지를 아직 못 받았으면 잠시 뒤 다시)
-	local function syncTools()
-		ownerTry += 1
-		local try = ownerTry
-		local p, m, n = owner, current, stage
-		if not (p and p.Parent and m) then
-			return
+		-- 모양만인 1단계 모델: 주인 작업대가 그 자리에 있으면 숨김 (충돌도)
+		local function showLook(m, show)
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") then
+					if not show then
+						if d:GetAttribute("LookT") == nil then
+							d:SetAttribute("LookT", d.Transparency)
+							d:SetAttribute("LookC", d.CanCollide)
+						end
+						d.Transparency = 1
+						d.CanCollide = false
+					elseif d:GetAttribute("LookT") ~= nil then
+						d.Transparency = d:GetAttribute("LookT")
+						d.CanCollide = d:GetAttribute("LookC")
+						d:SetAttribute("LookT", nil)
+						d:SetAttribute("LookC", nil)
+					end
+				end
+			end
 		end
-		local spot
-		if n <= 1 then
-			spot = { cf = m:GetPivot(), floor = true }
-		else
-			local b = m:GetAttribute("ToolBoard")
-			if typeof(b) == "CFrame" then
-				-- size = 나무판 크기(도구를 그 폭에 맞춰 조금 줄임), stand = 판 밑이 빈 2단계 파라솔 탁자: 화로 몸통을 가리는 받침 (1235 2차)
-				spot = { cf = m:GetPivot() * b, size = m:GetAttribute("ToolBoardSize"), ground = m:GetPivot().Y, stand = n == 2 }
+
+		-- 주인 손 작업대를 지금 단계 자리로 (가게 부지를 아직 못 받았으면 잠시 뒤 다시)
+		local function syncTools()
+			ownerTry += 1
+			local try = ownerTry
+			local p, m, n = owner, current, stage
+			if not (p and p.Parent and m) then
+				return
+			end
+			local spot
+			if n <= 1 then
+				spot = { cf = m:GetPivot(), floor = true }
 			else
-				warn("[StoreGrowth] Store1230_Stage" .. n .. " 속성 ToolBoard 없음 → 작업대는 바닥에")
-				spot = { cf = m:GetPivot() * CFrame.new(0, 0, -(m:GetAttribute("FootSize") or Vector3.new(0, 0, 20)).Z / 2 - 6), floor = true }
-			end
-		end
-		task.spawn(function()
-			for _ = 1, 60 do
-				if try ~= ownerTry or owner ~= p or not p.Parent then
-					return
+				local b = m:GetAttribute("ToolBoard")
+				if typeof(b) == "CFrame" then
+					-- size = 나무판 크기(도구를 그 폭에 맞춰 조금 줄임), stand = 판 밑이 빈 2단계 파라솔 탁자: 화로 몸통을 가리는 받침 (1235 2차)
+					spot = { cf = m:GetPivot() * b, size = m:GetAttribute("ToolBoardSize"), ground = m:GetPivot().Y, stand = n == 2 }
+				else
+					warn("[StoreGrowth] Store1230_Stage" .. n .. " 속성 ToolBoard 없음 → 작업대는 바닥에")
+					spot = { cf = m:GetPivot() * CFrame.new(0, 0, -(m:GetAttribute("FootSize") or Vector3.new(0, 0, 20)).Z / 2 - 6), floor = true }
 				end
-				if PlotService.setGrowthPlace(p, spot) and PlotService.workstation(p) then
-					if n <= 1 then
-						showLook(m, false)
+			end
+			task.spawn(function()
+				for _ = 1, 60 do
+					if try ~= ownerTry or owner ~= p or not p.Parent then
+						return
 					end
-					return
+					if PlotService.setGrowthPlace(p, spot) and PlotService.workstation(p) then
+						if n <= 1 then
+							showLook(m, false)
+						end
+						return
+					end
+					task.wait(1)
 				end
-				task.wait(1)
-			end
-		end)
-	end
-
-	local function setOwner(p)
-		if owner == p then
-			return
-		end
-		if owner and owner.Parent then
-			PlotService.setGrowthPlace(owner, nil) -- 원래 가게 자리로
-		end
-		owner = p
-		folder:SetAttribute("OwnerUserId", p and p.UserId or nil)
-		-- 간판 이름 = 지금 주인 (예전엔 성장 버튼을 누를 때만 넣어서, 단계를 SetStage로 바꾸거나 주인이 바뀌면 간판 글이 없었음, 1251)
-		ownerName = p and p.DisplayName or ""
-		if current then
-			setSign(current, ownerName)
-		end
-		if current and stage <= 1 then
-			showLook(current, true)
-		end
-		syncTools()
-	end
-
-	local function place(n, animate)
-		n = math.clamp(n, 1, MAX_STAGE)
-		local old = current
-		if old then
-			current = nil
-			old.Name = "Leaving"
-			old:SetAttribute("Leaving", workspace:GetServerTimeNow())
-			task.delay(LEAVE_TIME + 0.1, function()
-				old:Destroy()
 			end)
 		end
-		stage = n
-		folder:SetAttribute("Stage", n)
-		prompt.Enabled = false
 
-		local function put()
-			local m = templates[n]:Clone()
-			m.Name = "Stage" .. n
-			m:PivotTo(site)
-			paint(m, colors)
-			setSign(m, ownerName)
-			if animate then
-				m:SetAttribute("GrowAt", workspace:GetServerTimeNow())
+		function S.setOwner(p)
+			if owner == p then
+				return
 			end
-			m.Parent = folder
-			current = m
-			local newInfo = stageInfo(m, site, n)
-			if info then
-				R.carry(info, newInfo, items)
+			if owner and owner.Parent then
+				PlotService.setGrowthPlace(owner, nil) -- 원래 가게 자리로
 			end
-			info = newInfo
-			folder:SetAttribute("FloorY", info.floor)
-			placeFurniture()
+			owner = p
+			folder:SetAttribute("OwnerUserId", p and p.UserId or nil)
+			-- 간판 이름 = 지금 주인 (예전엔 성장 버튼을 누를 때만 넣어서, 단계를 SetStage로 바꾸거나 주인이 바뀌면 간판 글이 없었음, 1251)
+			ownerName = p and p.DisplayName or ""
+			if current then
+				setSign(current, ownerName)
+			end
+			if current and stage <= 1 then
+				showLook(current, true)
+			end
 			syncTools()
-			local foot = m:GetAttribute("FootSize") or Vector3.new(20, 10, 20)
-			promptPart.CFrame = site * CFrame.new(-3, 4, -foot.Z / 2 - 2)
-			decorPart.CFrame = site * CFrame.new(3, 4, -foot.Z / 2 - 2)
-			prompt.ObjectText = string.format("가게 %d단계", n)
-			bump()
-			if n < MAX_STAGE then
-				task.delay(animate and GROW_TIME or 0, function()
-					if stage == n and current == m then
-						prompt.Enabled = true
-					end
+		end
+		function S.owner()
+			return owner
+		end
+
+		local function place(n, animate)
+			n = math.clamp(n, 1, MAX_STAGE)
+			local old = current
+			if old then
+				current = nil
+				old.Name = "Leaving"
+				old:SetAttribute("Leaving", workspace:GetServerTimeNow())
+				task.delay(LEAVE_TIME + 0.1, function()
+					old:Destroy()
 				end)
 			end
-		end
-		if old and animate then
-			task.delay(NEW_DELAY, put)
-		else
-			put()
-		end
-	end
+			stage = n
+			folder:SetAttribute("Stage", n)
+			prompt.Enabled = false
 
-	-- 성장 (예전 세상 안 [성장] 버튼, 1236부터 오른쪽 [성장] 창의 가게 단계 줄): 다음 단계로
-	local function growBy(player)
-		if stage >= MAX_STAGE then
-			return false, "가장 큰 가게예요"
+			local function put()
+				local m = templates[n]:Clone()
+				m.Name = "Stage" .. n
+				m:PivotTo(site)
+				paint(m, colors)
+				setSign(m, ownerName)
+				if animate then
+					m:SetAttribute("GrowAt", workspace:GetServerTimeNow())
+				end
+				m.Parent = folder
+				current = m
+				local newInfo = stageInfo(m, site, n)
+				if info then
+					R.carry(info, newInfo, items)
+				end
+				info = newInfo
+				folder:SetAttribute("FloorY", info.floor)
+				placeFurniture()
+				syncTools()
+				local foot = m:GetAttribute("FootSize") or Vector3.new(20, 10, 20)
+				promptPart.CFrame = site * CFrame.new(-3, 4, -foot.Z / 2 - 2)
+				decorPart.CFrame = site * CFrame.new(3, 4, -foot.Z / 2 - 2)
+				prompt.ObjectText = string.format("가게 %d단계", n)
+				bump()
+				if n < MAX_STAGE then
+					task.delay(animate and GROW_TIME or 0, function()
+						if stage == n and current == m then
+							prompt.Enabled = true
+						end
+					end)
+				end
+			end
+			if old and animate then
+				task.delay(NEW_DELAY, put)
+			else
+				put()
+			end
 		end
-		if busy then
-			return false, "가게가 크는 중이에요"
+		S.place = place
+
+		-- 성장 (예전 세상 안 [성장] 버튼, 1236부터 오른쪽 [성장] 창의 가게 단계 줄): 다음 단계로
+		function S.growBy(player)
+			if stage >= MAX_STAGE then
+				return false, "가장 큰 가게예요"
+			end
+			if busy then
+				return false, "가게가 크는 중이에요"
+			end
+			busy = true
+			ownerName = player.DisplayName
+			S.setOwner(player)
+			place(stage + 1, true)
+			task.delay(NEW_DELAY + GROW_TIME, function()
+				busy = false
+			end)
+			return true
 		end
-		busy = true
-		ownerName = player.DisplayName
-		setOwner(player)
-		place(stage + 1, true)
-		task.delay(NEW_DELAY + GROW_TIME, function()
-			busy = false
+		prompt.Triggered:Connect(function(player)
+			if not plotIndex or owner == player then
+				S.growBy(player)
+			end
 		end)
-		return true
-	end
-	prompt.Triggered:Connect(function(player)
-		growBy(player)
-	end)
 
-	folder:GetAttributeChangedSignal("SetStage"):Connect(function()
-		local n = tonumber(folder:GetAttribute("SetStage"))
-		if n then
-			folder:SetAttribute("SetStage", nil)
-			busy = false
-			place(n, true)
-		end
-	end)
+		folder:GetAttributeChangedSignal("SetStage"):Connect(function()
+			local n = tonumber(folder:GetAttribute("SetStage"))
+			if n then
+				folder:SetAttribute("SetStage", nil)
+				busy = false
+				place(n, true)
+			end
+		end)
 
-	---------------------------------------------------------------- 꾸미기 요청
-	local function state()
-		local list = {}
-		for _, f in ipairs(items) do
-			table.insert(list, { id = f.id, key = f.key, x = f.x, z = f.z, r = f.r, hx = f.hx, hz = f.hz })
+		---------------------------------------------------------------- 꾸미기 요청
+		function S.state()
+			local list = {}
+			for _, f in ipairs(items) do
+				table.insert(list, { id = f.id, key = f.key, x = f.x, z = f.z, r = f.r, hx = f.hx, hz = f.hz })
+			end
+			local catalog = {}
+			for _, c in ipairs(R.FURNITURE) do
+				if furnAssets and furnAssets:FindFirstChild(c.key) then
+					table.insert(catalog, c.key)
+				end
+			end
+			return {
+				ok = true,
+				stage = stage,
+				maxStage = MAX_STAGE,
+				busy = busy,
+				info = info,
+				colors = colors,
+				furn = list,
+				catalog = catalog,
+			}
 		end
-		local catalog = {}
-		for _, c in ipairs(R.FURNITURE) do
-			if furnAssets and furnAssets:FindFirstChild(c.key) then
-				table.insert(catalog, c.key)
+		local state = S.state
+
+		local function findItem(id)
+			for i, f in ipairs(items) do
+				if f.id == id then
+					return f, i
+				end
 			end
 		end
-		return {
-			ok = true,
-			stage = stage,
-			maxStage = MAX_STAGE,
-			busy = busy,
-			info = info,
-			colors = colors,
-			furn = list,
-			catalog = catalog,
-		}
+
+		local function fail(reason)
+			local s = state()
+			s.ok = false
+			s.reason = reason
+			return s
+		end
+		S.fail = fail
+
+		function S.handle(player, what, a, b, c, d)
+			if not info then
+				return { ok = false, reason = "준비 중" }
+			end
+			if what == "get" then
+				return state()
+			elseif what == "grow" then -- 1236: 오른쪽 [성장] 창에서
+				local ok, why = S.growBy(player)
+				if not ok then
+					return fail(why)
+				end
+				local s = state()
+				s.stage = math.min(stage, MAX_STAGE) -- place가 바로 바꾸지 않아도 됨 (화면은 folder 속성 Stage를 봄)
+				return s
+			elseif what == "color" then
+				local g, idx = a, tonumber(b)
+				if type(g) ~= "string" or not R.PALETTE[g] or not idx then
+					return fail("없는 색")
+				end
+				idx = math.floor(idx)
+				if idx < 0 or idx > #R.PALETTE[g] then
+					return fail("없는 색")
+				end
+				colors[g] = idx > 0 and idx or nil
+				if current then
+					paint(current, colors)
+				end
+				bump()
+				return state()
+			elseif what == "add" then
+				local key = a
+				local tpl = type(key) == "string" and furnAssets and furnAssets:FindFirstChild(key)
+				local known = false
+				for _, cdef in ipairs(R.FURNITURE) do
+					known = known or cdef.key == key
+				end
+				if not (tpl and known) then
+					return fail("없는 가구")
+				end
+				if #items >= R.MAX_FURNITURE then
+					return fail("가구는 " .. R.MAX_FURNITURE .. "개까지")
+				end
+				local _, size = tpl:GetBoundingBox()
+				local f = {
+					id = nextId,
+					key = key,
+					r = 0,
+					hx = math.ceil(size.X / 2 / R.SNAP) * R.SNAP,
+					hz = math.ceil(size.Z / 2 / R.SNAP) * R.SNAP,
+				}
+				local x, z = R.findSpot(info, items, f, info.cx, info.cz, 0)
+				if not x then
+					return fail("놓을 빈자리가 없어요")
+				end
+				nextId += 1
+				f.x, f.z = x, z
+				local m = tpl:Clone()
+				m.Name = "F" .. f.id
+				m:SetAttribute("FurnId", f.id)
+				m:SetAttribute("FurnKey", key)
+				for _, p in ipairs(m:GetDescendants()) do
+					if p:IsA("BasePart") then
+						p.Anchored = true
+					end
+				end
+				f.model = m
+				table.insert(items, f)
+				m:PivotTo(furnCFrame(f))
+				m.Parent = furnFolder
+				bump()
+				local s = state()
+				s.id = f.id
+				return s
+			elseif what == "move" then
+				local f = findItem(tonumber(a))
+				local x, z, r = tonumber(b), tonumber(c), tonumber(d)
+				if not (f and x and z and r) then
+					return fail("없는 가구")
+				end
+				r = math.floor(r) % 4
+				x, z = R.snap(x), R.snap(z)
+				local ok, reason = R.check(info, items, f, x, z, r)
+				if not ok then
+					return fail(reason)
+				end
+				f.x, f.z, f.r = x, z, r
+				f.model:PivotTo(furnCFrame(f))
+				bump()
+				return state()
+			elseif what == "remove" then
+				local f, i = findItem(tonumber(a))
+				if not f then
+					return fail("없는 가구")
+				end
+				table.remove(items, i)
+				f.model:Destroy()
+				bump()
+				return state()
+			end
+			return fail("모르는 요청")
+		end
+
+		place(1, false)
+		return S
 	end
 
-	local function findItem(id)
-		for i, f in ipairs(items) do
-			if f.id == id then
-				return f, i
+	---------------------------------------------------------------- 자리 만들기
+	local sites = {}
+	local village = workspace:FindFirstChild("DalgonaVillage")
+	local vSites = village and village:FindFirstChild("Sites")
+	if vSites then
+		local parent = Instance.new("Folder")
+		parent.Name = "StoreGrowthSites"
+		parent.Parent = workspace
+		for i = 1, 6 do
+			local sp = vSites:FindFirstChild("Site" .. i)
+			if sp and sp:IsA("BasePart") then
+				local cf = sp.CFrame - sp.CFrame.UpVector * (sp.Size.Y / 2)
+				sp.Transparency = 1
+				sp.CanCollide = false
+				sp.CanQuery = false
+				sp.CanTouch = false
+				table.insert(sites, makeSite(cf, parent, "StoreGrowth" .. i, i))
 			end
 		end
 	end
+	local legacy = #sites == 0
+	if legacy then
+		table.insert(sites, makeSite(siteCFrame(), workspace, "StoreGrowth", nil))
+	end
 
-	local function fail(reason)
-		local s = state()
-		s.ok = false
-		s.reason = reason
-		return s
+	-- 그 사람 자리: 마을 = 내 부지 번호 자리, 예전 한 곳 = 그 자리
+	local function siteOf(player)
+		if legacy then
+			return sites[1]
+		end
+		for _, s in ipairs(sites) do
+			if s.owner() == player then
+				return s
+			end
+		end
+		return nil
 	end
 
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
@@ -646,130 +796,85 @@ function StoreGrowth.start()
 
 	local last = {}
 	fn.OnServerInvoke = function(player, what, a, b, c, d)
-		if not info then
-			return { ok = false, reason = "준비 중" }
+		local s = siteOf(player)
+		if not s then
+			return { ok = false, reason = "마을 가게 자리가 아직 없어요" }
 		end
 		local now = os.clock()
 		if what ~= "get" and last[player] and now - last[player] < 0.05 then
-			return fail("천천히 눌러 주세요")
+			return s.fail("천천히 눌러 주세요")
 		end
 		last[player] = now
-		if what == "get" then
-			return state()
-		elseif what == "grow" then -- 1236: 오른쪽 [성장] 창에서
-			local ok, why = growBy(player)
-			if not ok then
-				return fail(why)
+		return s.handle(player, what, a, b, c, d)
+	end
+
+	if legacy then
+		local s = sites[1]
+		Players.PlayerRemoving:Connect(function(p)
+			last[p] = nil
+			if s.owner() == p then
+				s.setOwner(nil)
+				s.setOwner(Players:GetPlayers()[1] ~= p and Players:GetPlayers()[1] or Players:GetPlayers()[2])
 			end
-			local s = state()
-			s.stage = math.min(stage, MAX_STAGE) -- place가 바로 바꾸지 않아도 됨 (화면은 folder 속성 Stage를 봄)
-			return s
-		elseif what == "color" then
-			local g, idx = a, tonumber(b)
-			if type(g) ~= "string" or not R.PALETTE[g] or not idx then
-				return fail("없는 색")
+		end)
+		-- 주인이 없으면 먼저 들어온 사람 (혼자 시험할 때 성장을 누르기 전부터 1단계 작업대가 여기)
+		Players.PlayerAdded:Connect(function(p)
+			if not s.owner() then
+				s.setOwner(p)
 			end
-			idx = math.floor(idx)
-			if idx < 0 or idx > #R.PALETTE[g] then
-				return fail("없는 색")
-			end
-			colors[g] = idx > 0 and idx or nil
-			if current then
-				paint(current, colors)
-			end
-			bump()
-			return state()
-		elseif what == "add" then
-			local key = a
-			local tpl = type(key) == "string" and furnAssets and furnAssets:FindFirstChild(key)
-			local known = false
-			for _, cdef in ipairs(R.FURNITURE) do
-				known = known or cdef.key == key
-			end
-			if not (tpl and known) then
-				return fail("없는 가구")
-			end
-			if #items >= R.MAX_FURNITURE then
-				return fail("가구는 " .. R.MAX_FURNITURE .. "개까지")
-			end
-			local _, size = tpl:GetBoundingBox()
-			local f = {
-				id = nextId,
-				key = key,
-				r = 0,
-				hx = math.ceil(size.X / 2 / R.SNAP) * R.SNAP,
-				hz = math.ceil(size.Z / 2 / R.SNAP) * R.SNAP,
-			}
-			local x, z = R.findSpot(info, items, f, info.cx, info.cz, 0)
-			if not x then
-				return fail("놓을 빈자리가 없어요")
-			end
-			nextId += 1
-			f.x, f.z = x, z
-			local m = tpl:Clone()
-			m.Name = "F" .. f.id
-			m:SetAttribute("FurnId", f.id)
-			m:SetAttribute("FurnKey", key)
-			for _, p in ipairs(m:GetDescendants()) do
-				if p:IsA("BasePart") then
-					p.Anchored = true
-				end
-			end
-			f.model = m
-			table.insert(items, f)
-			m:PivotTo(furnCFrame(f))
-			m.Parent = furnFolder
-			bump()
-			local s = state()
-			s.id = f.id
-			return s
-		elseif what == "move" then
-			local f = findItem(tonumber(a))
-			local x, z, r = tonumber(b), tonumber(c), tonumber(d)
-			if not (f and x and z and r) then
-				return fail("없는 가구")
-			end
-			r = math.floor(r) % 4
-			x, z = R.snap(x), R.snap(z)
-			local ok, reason = R.check(info, items, f, x, z, r)
-			if not ok then
-				return fail(reason)
-			end
-			f.x, f.z, f.r = x, z, r
-			f.model:PivotTo(furnCFrame(f))
-			bump()
-			return state()
-		elseif what == "remove" then
-			local f, i = findItem(tonumber(a))
-			if not f then
-				return fail("없는 가구")
-			end
-			table.remove(items, i)
-			f.model:Destroy()
-			bump()
-			return state()
+		end)
+		if not s.owner() and Players:GetPlayers()[1] then
+			s.setOwner(Players:GetPlayers()[1])
 		end
-		return fail("모르는 요청")
+		local site = siteCFrame()
+		print(string.format("[StoreGrowth] 성장 시험 가게 1단계 (%.0f, %.0f, %.0f), 5단계까지", site.X, site.Y, site.Z))
+		return
+	end
+
+	-- 마을: 가게 부지 i번 주인 = 마을 자리 i 주인 (부지를 받을 때까지 기다림)
+	local function bySite(i)
+		for _, s in ipairs(sites) do
+			if s.plotIndex == i then
+				return s
+			end
+		end
+	end
+	local function attach(p)
+		task.spawn(function()
+			for _ = 1, 120 do
+				if not p.Parent then
+					return
+				end
+				local _, i = PlotService.get(p)
+				if i then
+					local s = bySite(i)
+					if s and s.owner() ~= p then
+						local o = s.owner()
+						if o and o ~= p then
+							s.setOwner(nil)
+						end
+						s.setOwner(p)
+					end
+					return
+				end
+				task.wait(0.5)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(attach)
+	for _, p in ipairs(Players:GetPlayers()) do
+		attach(p)
 	end
 	Players.PlayerRemoving:Connect(function(p)
 		last[p] = nil
-		if owner == p then
-			owner = nil
-			setOwner(Players:GetPlayers()[1] ~= p and Players:GetPlayers()[1] or Players:GetPlayers()[2])
+		for _, s in ipairs(sites) do
+			if s.owner() == p then
+				s.setOwner(nil)
+				s.place(1, false) -- 시험용: 나가면 1단계로 (저장 안 함)
+			end
 		end
 	end)
-	-- 주인이 없으면 먼저 들어온 사람 (혼자 시험할 때 성장을 누르기 전부터 1단계 작업대가 여기)
-	Players.PlayerAdded:Connect(function(p)
-		if not owner then
-			setOwner(p)
-		end
-	end)
-
-	place(1, false)
-	if not owner and Players:GetPlayers()[1] then
-		setOwner(Players:GetPlayers()[1])
-	end
-	print(string.format("[StoreGrowth] 성장 시험 가게 1단계 (%.0f, %.0f, %.0f), 5단계까지", site.X, site.Y, site.Z))
+	print(string.format("[StoreGrowth] 마을 가게 자리 %d곳 (DalgonaVillage.Sites), 1~5단계 시험", #sites))
 end
 
 return StoreGrowth

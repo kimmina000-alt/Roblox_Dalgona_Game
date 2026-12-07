@@ -6,6 +6,7 @@
 --   부품 자리는 내 화면에서만 움직임 (서버 값은 그대로, 연출이 끝나면 원래 자리).
 
 local RunService = game:GetService("RunService")
+local SGR = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StoreGrowthRules")) -- 1253 마을: 내 성장 자리 찾기
 local TweenService = game:GetService("TweenService")
 
 local FRESH = 3 -- GrowAt이 이 초보다 오래됐으면 (늦게 들어온 사람) 연출 없이 그대로
@@ -261,12 +262,4 @@ local function watchFolder(f)
 	f.ChildAdded:Connect(watchModel)
 end
 
-local f = workspace:FindFirstChild("StoreGrowth")
-if f then
-	watchFolder(f)
-end
-workspace.ChildAdded:Connect(function(c)
-	if c.Name == "StoreGrowth" and c:IsA("Folder") then
-		watchFolder(c)
-	end
-end)
+SGR.onFolder(watchFolder) -- 1253: 마을 자리 6곳 모두 (다른 사람 가게가 크는 모습도)

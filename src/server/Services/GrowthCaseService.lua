@@ -1,5 +1,5 @@
 -- 가게 성장 단계 유리 진열장 (묶음 1243, 사용자 "진열장 기능 추가": 지금 진열 칸을 새 3D 유리 진열장에 연결, 진열하면 그 안에 달고나).
---   성장 자리(Workspace.StoreGrowth) 지금 단계 모델 안 속성 DisplayCase = true인 부품(4단계 카운터 위 유리 진열장, 3D 세션이 표시) =
+--   성장 자리(Workspace.StoreGrowth, 1253부터 마을 자리 Workspace.StoreGrowthSites.StoreGrowth<i>도) 지금 단계 모델 안 속성 DisplayCase = true인 부품(4단계 카운터 위 유리 진열장, 3D 세션이 표시) =
 --   주인 가게의 작업대 앞 진열 칸(D70, G.workbenchSlots() 81~86, 노점에서도 쓰는 칸).
 --   - 놓기: 클라 ShelfClient가 이 부품을 누르면 area "wb"로 진열 (SalesService.placeByTouch, 서버는 그대로)
 --   - 보이기: 1초마다 주인 부지 DisplayShelf.Look<칸>을 복제해 진열장 바닥에 한 줄로 세움 (보이기만, 충돌·누르기 없음).
@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local G = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
+local SGR = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StoreGrowthRules")) -- 1253 마을: 성장 자리 여러 곳
 
 local GrowthCase = {}
 
@@ -98,12 +99,14 @@ local function put(look, frame, cell, w, h, d)
 end
 
 function GrowthCase.init(PlotService)
-	local state = { model = nil, key = nil }
+	local states = setmetatable({}, { __mode = "k" }) -- [성장 자리 폴더] = { key, ids } (1253 마을: 자리 6곳마다)
 	task.spawn(function()
 		while true do
 			task.wait(1)
+			for _, folder in ipairs(SGR.folders()) do
+			local state = states[folder] or {}
+			states[folder] = state
 			local ok, err = pcall(function()
-				local folder = workspace:FindFirstChild("StoreGrowth")
 				local m = folder and stageModel(folder)
 				local cases = m and caseParts(m) or {}
 				local ownerId = folder and folder:GetAttribute("OwnerUserId")
@@ -173,6 +176,7 @@ function GrowthCase.init(PlotService)
 			end)
 			if not ok then
 				warn("[GrowthCase]", err)
+			end
 			end
 		end
 	end)

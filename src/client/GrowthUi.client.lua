@@ -10,6 +10,7 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local G = require(Shared:WaitForChild("GrowthConfig"))
+local SGR = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StoreGrowthRules")) -- 1253 마을: 내 성장 자리 찾기
 local ShapeCatalog = require(Shared:WaitForChild("ShapeCatalog"))
 local Delivery = require(script.Parent:WaitForChild("DeliveryUi")) -- 대량 납품 요약 (D47)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -302,7 +303,7 @@ local function render()
 	local page = pages.shop
 	-- 1236 사용자 "'현재: 월세 가게' 줄을 단계별 성장으로": 가게 성장 시험(workspace.StoreGrowth)이 있으면 그 줄 = 가게 단계 1→5
 	-- 다음 단계 버튼 = 예전 세상 안 [성장] 버튼과 같은 동작 (Remotes.StoreGrowthAction "grow", 시험용이라 돈·레벨 조건 없음)
-	local sg = workspace:FindFirstChild("StoreGrowth")
+	local sg = SGR.folderFor(player.UserId)
 	local sgFn = Remotes:FindFirstChild("StoreGrowthAction")
 	if sg and sgFn then
 		local n = tonumber(sg:GetAttribute("Stage")) or 1
@@ -560,14 +561,7 @@ local function watchStoreGrowth(f)
 		end
 	end)
 end
-if workspace:FindFirstChild("StoreGrowth") then
-	watchStoreGrowth(workspace.StoreGrowth)
-end
-workspace.ChildAdded:Connect(function(c)
-	if c.Name == "StoreGrowth" and c:IsA("Folder") then
-		watchStoreGrowth(c)
-	end
-end)
+SGR.onFolder(watchStoreGrowth) -- 1253: 마을 자리 여러 곳 (다시 그릴 때 내 자리만 씀)
 
 openBtn.Activated:Connect(function()
 	win.Visible = not win.Visible
