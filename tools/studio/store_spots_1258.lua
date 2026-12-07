@@ -8,7 +8,7 @@
 --   Spot_Cashier   계산 알바 (3~5단계, 진열대 뒤에서 손님을 봄)
 --   Spot_OrderSeat 주문 손님 기다리는 자리 (작업대 앞)
 --   Spot_Helper1..3 알바생 미니미 (2~5단계, 작업대 뒤)
---   Spot_Display1..n 진열 하나씩 (진열대 윗면, 앞 = 손님 쪽). 1=6, 2=6, 3=10, 4=14, 5=14 (1258 사용자: 5단계도 4단계보다 줄지 않게)
+--   Spot_Display1..n 진열 하나씩 (진열대 윗면, 앞 = 손님 쪽). 1=6, 2=6, 3=10, 4=14, 5=18 (1258 사용자: 6/6/10/14/18)
 
 local Assets = game:GetService("ServerStorage"):WaitForChild("Assets")
 
@@ -57,13 +57,13 @@ local LAYOUT = {
 		helpers = { Vector3.new(-3, 0, -2), Vector3.new(5.6, 0, -2), Vector3.new(0.7, 0, 0.6) },
 		display = grid(10.9, 3.6, -5.5, 7, 2, 1.0, 1.2),
 	},
-	[5] = { -- 큰 가게 (도구판 x 4.6 z -10.6, 둥근 진열장 x 11.6 z -10.6 폭 5.8 바닥 y 3.8, 문 x -11.4), 진열 14
+	[5] = { -- 큰 가게 (도구판 x 4.6 z -10.6, 둥근 진열장 x 11.6 z -10.6 폭 5.8 바닥 y 3.8, 문 x -11.4), 진열 18
 		stand = Vector3.new(4.6, 0, -7.5),
 		cashier = Vector3.new(11.6, 0, -7.5),
 		customer = Vector3.new(11.6, 0, -19.5),
 		order = Vector3.new(-4, 0, -19.5),
 		helpers = { Vector3.new(0.6, 0, -7), Vector3.new(8.1, 0, -5), Vector3.new(4.6, 0, -4.5) },
-		display = grid(11.6, 3.8, -10.6, 7, 2, 0.8, 1.0), -- 7 × 2 = 14
+		display = grid(11.6, 3.8, -10.6, 6, 3, 0.9, 0.8), -- 6 × 3 = 18
 	},
 }
 
