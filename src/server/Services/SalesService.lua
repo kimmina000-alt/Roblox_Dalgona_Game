@@ -1539,6 +1539,55 @@ local function local2world(plot, x, z)
 	return (plot.cframe * CFrame.new(x, G.Plots.size.Y, z)).Position
 end
 
+---------------------------------------------------------------- 1258 마을 부지: 손님 길·줄·주문 자리 (사용자 Q9 "광장 가장자리에서 나와 내 가게 앞에 줄")
+-- 자리 부품 (3D 세션, 노트 1258-spots.md): 지금 성장 단계 모델 안 Spot_Customer(줄 맨 앞, LookVector = 가게 쪽)·Spot_OrderSeat,
+-- 마을 Spots.CustomerSpawn<i>·CustomerExit<i>·CustomerPath<i>_1..n. 매번 읽음. 없으면 예전(골목) 계산
+local function stageSpot(index, name)
+	local plot = Plots.plotAt(index)
+	if not (plot and plot.model:GetAttribute("Village")) then
+		return nil
+	end
+	local sg = workspace:FindFirstChild("StoreGrowthSites")
+	local f = sg and sg:FindFirstChild("StoreGrowth" .. index)
+	local n = f and f:GetAttribute("Stage")
+	local m = n and f:FindFirstChild("Stage" .. n)
+	local p = m and m:FindFirstChild(name, true)
+	return (p and p:IsA("BasePart")) and p or nil
+end
+local function spotBottom(p)
+	return (p.CFrame * CFrame.new(0, -p.Size.Y / 2, 0)).Position
+end
+local function flatLook(p)
+	local l = Vector3.new(p.CFrame.LookVector.X, 0, p.CFrame.LookVector.Z)
+	return l.Magnitude > 1e-3 and l.Unit or Vector3.new(0, 0, 1)
+end
+-- 마을 줄 맨 앞 자리: { base = 세계 바닥, look = 가게 쪽, right } 또는 nil
+local function villageStand(index)
+	local p = stageSpot(index, "Spot_Customer")
+	if not p then
+		return nil
+	end
+	local look = flatLook(p)
+	return { base = spotBottom(p), look = look, right = Vector3.new(-look.Z, 0, look.X) }
+end
+-- 마을 광장 쪽 길: 나타나는 자리, 꺾는 점들, 사라지는 자리 (세계). 없으면 nil
+local function villagePath(index, vs)
+	local spawnP = Plots.villageSpot and Plots.villageSpot("CustomerSpawn" .. index)
+	local exitP = Plots.villageSpot and Plots.villageSpot("CustomerExit" .. index)
+	local pts = {}
+	for k = 1, 20 do
+		local q = Plots.villageSpot and Plots.villageSpot("CustomerPath" .. index .. "_" .. k)
+		if not q then
+			break
+		end
+		table.insert(pts, spotBottom(q))
+	end
+	local door = vs.base - vs.look * 6 -- 줄 맨 앞에서 광장 쪽으로 조금
+	local start = spawnP and spotBottom(spawnP) or (vs.base - vs.look * 30)
+	local exit = exitP and spotBottom(exitP) or start
+	return start, pts, door, exit
+end
+
 ---------------------------------------------------------------- 계산 줄 (D56, GDD 16장)
 -- 손님 c = { model, reserved(찜한 개수), ctype, owner, left(남은 인내 초), frontAt(맨 앞이 된 서버 시각), busy, leave(fn) }
 -- shop.queue = { c1(맨 앞), c2, ... }. 화면 쪽 약속 (UI 세션):
@@ -1554,6 +1603,12 @@ end
 -- 줄 k번째 자리 (세계 좌표)와 바라볼 점: 카운터 앞 자리(손님 주문 자리)에서 가게 문 쪽으로 gap씩
 local function queuePoint(index, k)
 	local shop, plot = shops[index], Plots.plotAt(index)
+	local vs = villageStand(index)
+	if vs then
+		-- 1258 마을: Spot_Customer에서 광장 쪽(뒤)으로 한 줄
+		local p = vs.base - vs.look * CHK.gap * (k - 1)
+		return p, vs.base + vs.look * 4
+	end
 	local stand = (shop.stall and shop.stallStandLocal) or shop.standLocal or Vector3.new(SALES.shelf.pos.X, 0, SALES.standZ)
 	-- 뒤 = 카운터 앞 자리가 보는 쪽(CustomerSpot LookVector → shelfLocal)의 반대. 노점은 쟁반(+Z) 반대
 	local facing = (not shop.stall and shop.shelfLocal) and (shop.shelfLocal - stand) or Vector3.new(0, 0, 1)
@@ -1785,6 +1840,15 @@ local function spawnCustomer(index)
 	local doorP = local2world(plot, sx, SALES.streetZ)
 	local standP = local2world(plot, standL.X, standL.Z)
 	local exitP = local2world(plot, -side * SALES.streetHalf, SALES.streetZ)
+	local pathPts = {}
+	local facePoint = nil
+	local vs = villageStand(index)
+	if vs then
+		-- 1258 마을: 광장 가장자리(CustomerSpawn<i>) → 꺾는 점 → 가게 앞 → 줄 옆에서 고름 → 줄 → 사라지는 자리(CustomerExit<i>)
+		startP, pathPts, doorP, exitP = villagePath(index, vs)
+		standP = vs.base - vs.look * (CHK.gap + 1.2 + math.random() * 1.0) + vs.right * sideSign * (2.6 + math.random() * 1.6)
+		facePoint = standP + vs.look * 4
+	end
 	local model = buildCustomer(CFrame.new(startP), ctype.id)
 	model.Parent = shop.folder
 	local c = { model = model, reserved = n, ctype = ctype, owner = owner, dessert = dessert }
@@ -1798,15 +1862,26 @@ local function spawnCustomer(index)
 			shop.customers[c] = nil
 			return
 		end
-		walk(model, { model:GetPivot().Position, doorP, exitP }, function()
+		local back = { model:GetPivot().Position, doorP }
+		for k = #pathPts, 1, -1 do
+			table.insert(back, pathPts[k])
+		end
+		table.insert(back, exitP)
+		walk(model, back, function()
 			model:Destroy()
 			shop.customers[c] = nil
 		end)
 	end
 	c.leave = leave
-	walk(model, { startP, doorP, standP }, function()
+	local go = { startP }
+	for _, q in ipairs(pathPts) do
+		table.insert(go, q)
+	end
+	table.insert(go, doorP)
+	table.insert(go, standP)
+	walk(model, go, function()
 		-- 진열대를 보며 고름
-		local shelfP = local2world(plot, shelfL.X, shelfL.Z)
+		local shelfP = facePoint or local2world(plot, shelfL.X, shelfL.Z)
 		model:PivotTo(CFrame.lookAt(standP, Vector3.new(shelfP.X, standP.Y, shelfP.Z)))
 		-- 계산 알바가 있으면 고르는 시간 절반 (D43)
 		local od = owner and Data.get(owner)
@@ -2039,6 +2114,12 @@ function SalesService.orderSeat(index)
 	local plot = Plots.plotAt(index)
 	if not (shop and plot) then
 		return nil
+	end
+	-- 1258 마을: 성장 단계 모델의 Spot_OrderSeat에 서서 기다림 (LookVector 쪽을 봄)
+	local os_ = stageSpot(index, "Spot_OrderSeat")
+	if os_ then
+		local b = spotBottom(os_)
+		return CFrame.lookAt(b, b + flatLook(os_)), false
 	end
 	local st = stoolSeat(shop, plot)
 	if st then

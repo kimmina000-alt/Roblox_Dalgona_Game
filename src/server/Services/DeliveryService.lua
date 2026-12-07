@@ -467,12 +467,25 @@ local function buildDock(i)
 	board:SetAttribute("DeliveryBoard", true)
 	board:SetAttribute("BoardFace", "Front")
 	local ts = K.truckStop
-	marker(f, "TruckStop", cf * CFrame.lookAt(ts, ts + Vector3.new(0, 0, 1)), Vector3.new(7, 0.2, K.truckLength))
 	local R = D.road
 	local sp = Vector3.new(-R.halfLength * 0.45, R.y, R.z)
 	local ex = Vector3.new(R.halfLength * 0.45, R.y, R.z)
-	marker(f, "TruckSpawn", cf * CFrame.lookAt(sp, sp + Vector3.new(1, 0, 0)), Vector3.new(4, 0.2, 4))
-	marker(f, "TruckExit", cf * CFrame.lookAt(ex, ex + Vector3.new(1, 0, 0)), Vector3.new(4, 0.2, 4))
+	local stopCF = cf * CFrame.lookAt(ts, ts + Vector3.new(0, 0, 1))
+	local spawnCF = cf * CFrame.lookAt(sp, sp + Vector3.new(1, 0, 0))
+	local exitCF = cf * CFrame.lookAt(ex, ex + Vector3.new(1, 0, 0))
+	-- 1258 마을: 트럭 자리 = 마을 Spots.DeliveryDock<i>(멈추는 자리)·TruckSpawn<i>·TruckExit<i> (부지 뒤 트럭 길, 3D 세션). 없으면 골목 계산
+	if plot.model:GetAttribute("Village") and Plots.villageSpot then
+		local function at(name)
+			local q = Plots.villageSpot(name .. i)
+			return q and (q.CFrame * CFrame.new(0, -q.Size.Y / 2, 0)) or nil
+		end
+		stopCF = at("DeliveryDock") or stopCF
+		spawnCF = at("TruckSpawn") or spawnCF
+		exitCF = at("TruckExit") or exitCF
+	end
+	marker(f, "TruckStop", stopCF, Vector3.new(7, 0.2, K.truckLength))
+	marker(f, "TruckSpawn", spawnCF, Vector3.new(4, 0.2, 4))
+	marker(f, "TruckExit", exitCF, Vector3.new(4, 0.2, 4))
 	f:SetAttribute("Active", 0)
 	f:SetAttribute("Shape", "")
 	f:SetAttribute("Got", 0)
@@ -495,7 +508,8 @@ local function buildRoads()
 	local rows = {}
 	for i = 1, G.Plots.count do
 		local plot = Plots.plotAt(i)
-		if plot and plot.cframe then
+		-- 1258 마을 부지는 마을에 트럭 길이 있음 (3D 세션) → 뒷길을 따로 깔지 않음
+		if plot and plot.cframe and not plot.model:GetAttribute("Village") then
 			local w = plot.cframe * Vector3.new(0, R.y, R.z)
 			local key = math.floor(w.Z + 0.5)
 			local row = rows[key]
