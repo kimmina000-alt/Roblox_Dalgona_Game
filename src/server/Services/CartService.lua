@@ -246,12 +246,12 @@ local function buildTempCart()
 	local m = Instance.new("Model")
 	m.Name = "Cart"
 	local base = CFrame.new()
-	local wood = Color3.fromRGB(176, 128, 82)
+	local wood = Color3.fromRGB(150, 98, 66) -- 골목 나무 #966242 (1252 콘셉트 컬러)
 	part(m, "Bed", Vector3.new(6, 0.4, 3.4), base * CFrame.new(0, 2.4, 0), wood, Enum.Material.Wood)
 	part(m, "RimF", Vector3.new(6, 0.5, 0.2), base * CFrame.new(0, 2.85, -1.6), wood, Enum.Material.Wood)
 	part(m, "RimB", Vector3.new(6, 0.5, 0.2), base * CFrame.new(0, 2.85, 1.6), wood, Enum.Material.Wood)
 	for _, x in ipairs({ -2.4, 2.4 }) do
-		local w = part(m, "Wheel", Vector3.new(0.4, 2.2, 2.2), base * CFrame.new(x * 1.08, 1.1, 0), Color3.fromRGB(60, 50, 45))
+		local w = part(m, "Wheel", Vector3.new(0.4, 2.2, 2.2), base * CFrame.new(x * 1.08, 1.1, 0), Color3.fromRGB(90, 58, 38)) -- 호두나무 #5A3A26
 		w.Shape = Enum.PartType.Cylinder
 	end
 	part(m, "Handle", Vector3.new(0.25, 0.25, 3), base * CFrame.new(-1.2, 2.6, 3), wood, Enum.Material.Wood)
@@ -421,12 +421,12 @@ local function buildTempPlace(placeId)
 	local m = Instance.new("Model")
 	m.Name = "Place"
 	local o = CFrame.new()
-	part(m, "Ground", Vector3.new(140, 1, 140), o * CFrame.new(0, -0.5, 0), Color3.fromRGB(196, 182, 160), Enum.Material.Concrete, { CanCollide = true })
-	part(m, "Road", Vector3.new(140, 0.05, 14), o * CFrame.new(0, 0.03, -30), Color3.fromRGB(110, 110, 115), Enum.Material.Asphalt)
+	part(m, "Ground", Vector3.new(140, 1, 140), o * CFrame.new(0, -0.5, 0), Color3.fromRGB(214, 194, 156), Enum.Material.Concrete, { CanCollide = true })
+	part(m, "Road", Vector3.new(140, 0.05, 14), o * CFrame.new(0, 0.03, -30), Color3.fromRGB(169, 163, 154), Enum.Material.Asphalt)
 	-- 학교 담장·정문
-	part(m, "WallL", Vector3.new(50, 6, 1.5), o * CFrame.new(-40, 3, -50), Color3.fromRGB(230, 220, 205), Enum.Material.Brick, { CanCollide = true })
-	part(m, "WallR", Vector3.new(50, 6, 1.5), o * CFrame.new(40, 3, -50), Color3.fromRGB(230, 220, 205), Enum.Material.Brick, { CanCollide = true })
-	local gate = part(m, "GateSign", Vector3.new(30, 3, 1), o * CFrame.new(0, 9, -50), Color3.fromRGB(70, 110, 160), nil, { CanCollide = false })
+	part(m, "WallL", Vector3.new(50, 6, 1.5), o * CFrame.new(-40, 3, -50), Color3.fromRGB(239, 228, 204), Enum.Material.Brick, { CanCollide = true })
+	part(m, "WallR", Vector3.new(50, 6, 1.5), o * CFrame.new(40, 3, -50), Color3.fromRGB(239, 228, 204), Enum.Material.Brick, { CanCollide = true })
+	local gate = part(m, "GateSign", Vector3.new(30, 3, 1), o * CFrame.new(0, 9, -50), Color3.fromRGB(62, 92, 128), nil, { CanCollide = false })
 	local sg = Instance.new("SurfaceGui")
 	sg.Face = Enum.NormalId.Back
 	sg.CanvasSize = Vector2.new(600, 60)
@@ -439,8 +439,8 @@ local function buildTempPlace(placeId)
 	tl.Font = Enum.Font.GothamBold
 	tl.Parent = sg
 	sg.Parent = gate
-	part(m, "GatePostL", Vector3.new(1.5, 10, 1.5), o * CFrame.new(-15, 5, -50), Color3.fromRGB(120, 120, 125), nil, { CanCollide = true })
-	part(m, "GatePostR", Vector3.new(1.5, 10, 1.5), o * CFrame.new(15, 5, -50), Color3.fromRGB(120, 120, 125), nil, { CanCollide = true })
+	part(m, "GatePostL", Vector3.new(1.5, 10, 1.5), o * CFrame.new(-15, 5, -50), Color3.fromRGB(47, 110, 98), nil, { CanCollide = true })
+	part(m, "GatePostR", Vector3.new(1.5, 10, 1.5), o * CFrame.new(15, 5, -50), Color3.fromRGB(47, 110, 98), nil, { CanCollide = true })
 	-- 표시 부품 (투명)
 	local face = CFrame.Angles(0, 0, 0) -- 앞 = -Z
 	marker(m, "PlayerSpawn", o * CFrame.new(0, 0, 10) * face)
