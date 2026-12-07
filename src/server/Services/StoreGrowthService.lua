@@ -630,6 +630,15 @@ function StoreGrowth.start()
 				m.Name = "Stage" .. n
 				m:PivotTo(site)
 				paint(m, colors)
+				-- 1260 시험: 5단계 안쪽 벽(*_Inner)은 바깥 벽 바로 안쪽 얇은 그림 판인데 충돌 모양이 창문 구멍까지 막아
+				-- 가게 안에서 옆 창문(WindowA·B) 클릭이 안 됨 → 겉모습만 (부딪힘은 바깥 벽이 함)
+				for _, d in ipairs(m:GetDescendants()) do
+					if d:IsA("BasePart") and R.SPLIT_OF[d:GetAttribute("MatGroup") or ""] then
+						d.CanCollide = false
+						d.CanQuery = false
+						d.CanTouch = false
+					end
+				end
 				setSign(m, ownerName)
 				if animate then
 					m:SetAttribute("GrowAt", workspace:GetServerTimeNow())
