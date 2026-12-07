@@ -4,12 +4,18 @@
 
 ## 코드가 새 슈퍼를 찾는 순서 (VillageService.newVillageMarket)
 1. **편집 화면 틀 `Workspace.VillageMarketTemplate`** (Model): 편집 화면에 놓인 자리 그대로 씀. 게임 시작 때 원본은 ServerStorage로 옮기고 복제본을 씀. 장소 파일에는 원본이 그대로 남음 (골목 `AlleyMarket` 틀과 같은 방식).
-2. **`ServerStorage.Assets.VillageMarket`** (Model): 마을 `DalgonaVillage.Spots.MarketSpot` 자리에 놓음. 문 `Mk_Pt_Door` 쪽이 자리 앞(-Z = 광장)을 보게 돌림.
+2. **`ServerStorage.Assets.VillageMarket1259`** (예전 이름 `VillageMarket`도 찾음, Model, 3D 세션 약속): 기준점 = 바닥 가운데, 앞(-Z) = 문 = 광장 쪽. 마을 `DalgonaVillage.Spots.MarketSpot` 바닥에 그대로 PivotTo.
 3. 둘 다 없으면 예전처럼 골목 슈퍼(`Workspace.Alley.AlleyMarket`)를 복제함.
 
 새 슈퍼는 `AlleyBuilder.wrapMarket`가 골목 슈퍼와 같은 모양으로 감쌈: `Workspace.VillageShops.VillageMarket` 안에 `Building`(모델)이 들어가고, 공용 표시 `MarketDoor`·`MarketCounter`·`MarketOwner`·`MarketSpot`, 너구리 사장님 `Shopkeeper`가 붙음. 모델에는 속성 `ShelfRoot`·`Village`가 붙어서 ShelfShopService가 선반 물건을 걸고, MarketService·MarketClient가 계산대를 씀.
 
-## 3D 세션이 모델 안에 넣을 것 (이름·속성)
+## 3D 세션 약속 (1259, 3D 세션 메시지)
+- 계산대 BasePart `MarketCounter`, 문 `MarketDoor` → 감쌀 때 바깥 표시로 옮기고 모델 안 부품은 `_Model`을 붙여 이름을 바꿈 (버튼 겹침 방지)
+- 선반 `Shelf_Sugar1`·`Shelf_Sugar2`(백·황, 둘 다 ItemId "sugar")·`Shelf_Soda1`, `AlwaysStock = true`
+- 냉장고 누르는 판 `IceFreezer` (ItemId "iceCream", Fridge "IceFreezer", `OpenSound = true` → 코드가 기본 문 소리 id로 바꿈), 뚜껑 `FridgeLid = "IceFreezer"` + `LidSlideLocal`(모델 기준) → 놓은 뒤 월드 `LidSlide`로 바꿔 넣음
+- 음료냉장고는 겉모습만
+
+## 모델 안에 넣을 것 (이름·속성, 일반)
 | 무엇 | 부품 이름 | 속성 | 메모 |
 |---|---|---|---|
 | 문 자리 | `Mk_Pt_Door` (Part, 투명) | — | 문 바깥 1.5 칸 바닥 위. 부품 앞(-Z, LookVector)이 가게 밖. 길 안내·튜토리얼 목표 |

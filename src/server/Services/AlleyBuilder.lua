@@ -526,6 +526,16 @@ function A.wrapMarket(building, base, name)
 	building.Name = "Building"
 	building.Parent = m
 	marketMarks(m, building, base, mark)
+	-- 모델 안 같은 이름 부품(3D 세션 계산대 MarketCounter·문 MarketDoor)은 위에서 m 바로 아래 표시로 옮겼으니 이름·속성을 바꿔 둠
+	-- (MarketClient가 VillageShops 안 MarketCounter를 다 찾아 버튼을 겹쳐 달지 않게)
+	for _, d in ipairs(building:GetDescendants()) do
+		if d:IsA("BasePart") and (d.Name == "MarketCounter" or d.Name == "MarketDoor" or d.Name == "MarketSpot" or d.Name == "MarketOwner") then
+			d.Name = d.Name .. "_Model"
+		end
+		if d:GetAttribute("MarketCounter") ~= nil then
+			d:SetAttribute("MarketCounter", nil)
+		end
+	end
 	if not m:FindFirstChild("MarketDoor") then
 		mark("MarketDoor", base * CFrame.new(0, 0.1, -1.5))
 	end

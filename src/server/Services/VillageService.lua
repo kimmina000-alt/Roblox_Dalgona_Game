@@ -93,43 +93,56 @@ end
 -- 1259 사용자 "마을 공용 슈퍼를 새 모델로 (선반 설탕·소다 진열·구매, 아이스크림 냉장고 구매)". 골목 슈퍼는 그대로.
 -- 새 슈퍼 건물 (3D 세션이 넣음), 먼저 찾는 순서:
 --   ① 편집 화면 틀 Workspace.VillageMarketTemplate (Model): 편집 화면에 놓인 자리 그대로 씀 (게임 시작 때 원본은 ServerStorage로 옮기고 복제)
---   ② ServerStorage.Assets.VillageMarket (Model): 마을 Spots.MarketSpot 자리에 놓음 (문 Mk_Pt_Door가 자리 앞 = 광장 쪽)
+--   ② ServerStorage.Assets.VillageMarket1259 (예전 이름 VillageMarket도 찾음, Model): 기준점 = 바닥 가운데, 앞(-Z) = 문 = 광장 쪽
+--      → 마을 Spots.MarketSpot 바닥에 그대로 PivotTo (3D 세션 약속 1259)
 -- 모델 안 표시 (이름·속성, 자세한 것은 docs/VILLAGE_MARKET_1259.md):
---   Mk_Pt_Door (문 바깥 1.5, 앞 -Z = 밖) · Mk_Pt_Customer (계산대 앞 플레이어 자리 = 장보기) · Mk_Pt_Owner (계산대 뒤 사장님, 없으면 어림)
---   선반 물건 = 속성 ItemId "sugar"|"soda" 부품 (투명한 누르는 상자, 보이는 3D는 그 안 자식) · AlwaysStock = true면 사도 안 사라짐
---   냉장고 = 속성 ItemId "iceCream", AlwaysStock = true, Fridge = 냉장고 이름, OpenSound (문 소리) · 뚜껑 부품 FridgeLid = 같은 이름, LidSlide = 열 때 밀 거리(월드 Vector3)
+--   문 MarketDoor (또는 Mk_Pt_Door) · 계산대 MarketCounter (또는 Mk_Pt_Customer) · 사장님 Mk_Pt_Owner (없으면 계산대 옆으로 어림)
+--   선반 물건 = 속성 ItemId "sugar"|"soda" 부품 (투명한 누르는 판, 예: Shelf_Sugar1·Shelf_Sugar2·Shelf_Soda1) · AlwaysStock = true면 사도 안 사라짐
+--   냉장고 = 속성 ItemId "iceCream", AlwaysStock, Fridge = 냉장고 이름 (예: IceFreezer), OpenSound (소리 id, true면 기본 문 소리)
+--     뚜껑 부품 FridgeLid = 같은 이름, LidSlideLocal = 모델 기준점 기준 밀 거리 (놓은 뒤 월드 LidSlide로 바꿔 넣음), 또는 LidSlide = 월드 거리
 --   Mk_Goods (진열 묶음, 멀면 클라이언트가 숨김)
 local AlleyBuilder = require(script.Parent:WaitForChild("AlleyBuilder"))
+local FRIDGE_SOUND = "rbxassetid://9118124760" -- 골목 슈퍼 아이스크림 냉장고와 같은 문 소리
 local function newVillageMarket(mSpot)
 	local building
+	local base -- 앞벽 바깥 가운데 바닥 (앞 = LookVector = 밖)
 	local t = workspace:FindFirstChild("VillageMarketTemplate")
+	local sa = ServerStorage:FindFirstChild("Assets")
+	local src = sa and (sa:FindFirstChild("VillageMarket1259") or sa:FindFirstChild("VillageMarket"))
 	if t and t:IsA("Model") then
 		t.Parent = ServerStorage -- 게임에서 두 번 보이지 않게 (편집 화면 원본은 장소에 그대로)
 		building = t:Clone()
+	elseif src and src:IsA("Model") and mSpot then
+		building = src:Clone()
+		building:PivotTo(bottomCF(mSpot))
 	else
-		local sa = ServerStorage:FindFirstChild("Assets")
-		local src = sa and sa:FindFirstChild("VillageMarket")
-		if not (src and src:IsA("Model") and mSpot) then
-			return nil
-		end
-		building = placeCopy(src, bottomCF(mSpot), { "Mk_Pt_Door", "MarketDoor" })
+		return nil
 	end
+	local pivot = building:GetPivot()
 	for _, d in ipairs(building:GetDescendants()) do
 		if d:IsA("Script") or d:IsA("LocalScript") then
 			d:Destroy()
+		elseif d:IsA("BasePart") then
+			-- 뚜껑 미는 거리: 모델 기준 → 놓인 방향의 월드 거리 (ShelfShopService는 월드 LidSlide를 씀)
+			local ls = d:GetAttribute("LidSlideLocal")
+			if typeof(ls) == "Vector3" then
+				d:SetAttribute("LidSlide", pivot:VectorToWorldSpace(ls))
+			end
+			if d:GetAttribute("OpenSound") == true then
+				d:SetAttribute("OpenSound", FRIDGE_SOUND) -- FridgeSoundClient는 소리 id 문자열을 씀
+			end
 		end
 	end
-	-- 앞벽 바깥 가운데 바닥 (앞 = 밖): 문 표시에서 1.5 안쪽, 없으면 마을 자리 / 모델 기준점
-	local door = building:FindFirstChild("Mk_Pt_Door", true) or building:FindFirstChild("MarketDoor", true)
-	local base
-	if door and door:IsA("BasePart") then
-		base = door.CFrame * CFrame.new(0, -door.Size.Y / 2, 1.5)
-	elseif mSpot then
-		base = bottomCF(mSpot)
+	local marker = building:FindFirstChild("Mk_Pt_Door", true)
+	if marker and marker:IsA("BasePart") then
+		base = marker.CFrame * CFrame.new(0, -marker.Size.Y / 2, 1.5) -- 문 바깥 1.5 표시 → 앞벽
 	else
-		base = building:GetPivot()
+		-- 기준점(바닥 가운데, 앞 -Z)에서 모델 상자 앞면까지
+		local cf, size = building:GetBoundingBox()
+		local front = pivot:PointToObjectSpace(cf.Position).Z - size.Z / 2
+		base = pivot * CFrame.new(0, 0, front)
 	end
-	print("[Village] 새 마을 슈퍼: " .. (t and "편집 화면 틀 VillageMarketTemplate" or "Assets.VillageMarket"))
+	print("[Village] 새 마을 슈퍼: " .. ((t and t:IsA("Model")) and "편집 화면 틀 VillageMarketTemplate" or ("Assets." .. src.Name)))
 	return AlleyBuilder.wrapMarket(building, base, "VillageMarket")
 end
 
