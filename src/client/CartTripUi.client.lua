@@ -521,14 +521,17 @@ end
 
 ---------------------------------------------------------------- ③ 출장 중 HUD (가운데 위, 레벨 줄 아래)
 do
-	local hud = new("Frame", { Name = "TripHud", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(360, 74), BackgroundColor3 = C.cream, Visible = false, ZIndex = 5, Parent = root }, { UI.corner(24) })
+	local hud = new("Frame", { Name = "TripHud", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(400, 74), BackgroundColor3 = C.cream, Visible = false, ZIndex = 5, Parent = root }, { UI.corner(24) })
 	fit(hud)
 	W.hud = hud
 	local clock = new("Frame", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(92, 58), BackgroundColor3 = C.teal, ZIndex = 6, Parent = hud }, { UI.corner(18) })
 	UI.text({ Text = "남은 시간", TextSize = 12, TextColor3 = C.white, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 14), ZIndex = 7, Parent = clock })
 	W.time = UI.text({ Text = "3:00", FontFace = UI.F.round, TextSize = 28, TextColor3 = C.white, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), ZIndex = 7, Parent = clock })
-	W.sold = UI.text({ Text = "판 개수 0개", TextSize = 17, Position = UDim2.fromOffset(110, 6), Size = UDim2.new(1, -120, 0, 22), ZIndex = 6, Parent = hud })
-	W.left = UI.text({ Text = "실은 것 0", TextSize = 13, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(110, 8), Size = UDim2.new(1, -122, 0, 18), ZIndex = 6, Parent = hud })
+	-- 1252 사진: "판 개수 2개 · 1,920원"과 "실은 것 · 기다림"이 한 줄에서 겹침 → 칸을 나누고 넘치면 글씨만 작게
+	W.sold = UI.text({ Text = "판 개수 0개", TextSize = 17, TextScaled = true, Position = UDim2.fromOffset(110, 6), Size = UDim2.new(0, 150, 0, 22), ZIndex = 6, Parent = hud })
+	new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 10, Parent = W.sold })
+	W.left = UI.text({ Text = "실은 것 0", TextSize = 13, TextScaled = true, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.new(1, -110 - 150 - 18, 0, 18), ZIndex = 6, Parent = hud })
+	new("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 9, Parent = W.left })
 	W.quit = UI.button({ Text = "그만하기", Color = C.grey, TextSize = 14, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 1, 6), Size = UDim2.fromOffset(92, 32), ZIndex = 6, Parent = hud })
 	W.rush = new("Frame", { Name = "Rush", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 0, 1, 6), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.yellow, Visible = false, ZIndex = 6, Parent = hud }, {
 		UI.corner("round"),
@@ -547,9 +550,43 @@ do
 	end
 end
 
+-- 1252 (사진 41577ad6): 출장지에서 만드는 동안 HUD(가운데 위)가 제작 안내 띠·설명과 겹침 →
+-- 만드는 동안엔 큰 HUD를 숨기고 왼쪽 위 작은 카드(남은 시간 + 판 개수)만. 자리는 제작 화면 기준(Making/Ui): 왼쪽 끝 8,
+-- 속도·거품 막대와 같은 높이, 폭 64 (국자 높이 막대 x 76보다 왼쪽, 단계 줄·X·고른 틀 카드(오른쪽)·알림(오른쪽 아래)과 안 겹침)
+do
+	local mini = new("Frame", { Name = "TripMini", Size = UDim2.fromOffset(64, 80), BackgroundColor3 = C.teal, Visible = false, ZIndex = 5, Parent = root }, { UI.corner(16) })
+	W.miniScale = new("UIScale", { Parent = mini })
+	UI.text({ Text = "남은 시간", TextSize = 11, TextColor3 = C.white, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 13), ZIndex = 6, Parent = mini })
+	W.miniTime = UI.text({ Text = "3:00", FontFace = UI.F.round, TextSize = 24, TextColor3 = C.white, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 28), ZIndex = 6, Parent = mini })
+	W.miniSold = UI.text({ Text = "", TextSize = 13, TextScaled = true, TextColor3 = C.ink, BackgroundColor3 = C.cream, BackgroundTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -10, 0, 24), ZIndex = 6, Parent = mini })
+	new("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 8, Parent = W.miniSold })
+	UI.corner(10).Parent = W.miniSold
+	W.mini = mini
+end
+local function makingOn()
+	local ms = playerGui:FindFirstChild("MakingScreen")
+	return ms ~= nil and ms:IsA("ScreenGui") and ms.Enabled
+end
+local function placeMini()
+	local ms = playerGui:FindFirstChild("MakingScreen")
+	local mroot = ms and ms:FindFirstChild("Root")
+	if not mroot then
+		return
+	end
+	local msc = mroot:FindFirstChildOfClass("UIScale")
+	local s = msc and msc.Scale or 1
+	local vg = mroot:FindFirstChild("StirGaugeV")
+	local qy = vg and vg.Position.Y.Offset or 16
+	local rel = mroot.AbsolutePosition + Vector2.new(8 * s, qy * s) - root.AbsolutePosition
+	W.mini.Position = UDim2.fromOffset(math.floor(rel.X), math.floor(rel.Y))
+	W.miniScale.Scale = s
+end
+
 local function renderHud()
 	local t = state.trip
-	W.hud.Visible = t ~= nil
+	local making = makingOn()
+	W.hud.Visible = t ~= nil and not making
+	W.mini.Visible = t ~= nil and making
 	if not t then
 		W.confirm.Visible = false
 		return
@@ -558,6 +595,7 @@ local function renderHud()
 	local top = goals[#goals] or 1
 	W.sold.Text = string.format("판 개수 %d개 · %s", t.sold or 0, UI.won(t.coins or 0))
 	W.left.Text = string.format("실은 것 %d · 기다림 %d", loadedCount(state), t.waiting or 0)
+	W.miniSold.Text = string.format("판 %d개", t.sold or 0)
 	W.goalFill.Size = UDim2.fromScale(math.clamp((t.sold or 0) / top, 0, 1), 1)
 	for i, g in ipairs(W.goalStars) do
 		local goal = goals[i]
@@ -595,12 +633,25 @@ end
 
 RunService.Heartbeat:Connect(function()
 	local t = state.trip
-	if not (t and W.hud.Visible) then
+	if not t then
+		return
+	end
+	-- 1252: 제작 화면이 켜지고 꺼질 때 큰 HUD ↔ 왼쪽 위 작은 카드
+	local making = makingOn()
+	if W.mini.Visible ~= making then
+		renderHud()
+	end
+	if making then
+		placeMini()
+	end
+	if not (W.hud.Visible or W.mini.Visible) then
 		return
 	end
 	local left = math.max(0, math.ceil((t.endsAt or 0) - workspace:GetServerTimeNow()))
 	W.time.Text = string.format("%d:%02d", left // 60, left % 60)
 	W.time.TextColor3 = left <= 30 and Color3.fromRGB(255, 236, 120) or C.white -- 마지막 30초는 노랗게
+	W.miniTime.Text = W.time.Text
+	W.miniTime.TextColor3 = W.time.TextColor3
 	W.rush.Visible = (t.rushUntil or 0) > workspace:GetServerTimeNow() -- 하교 종 몰림
 end)
 
