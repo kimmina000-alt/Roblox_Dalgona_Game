@@ -205,7 +205,8 @@ local function hook(p)
 		local what = cutterPrice(entry) and G.won(cutterPrice(entry)) or (need and string.format("Lv%d 기본", need)) or "도감 보상"
 		p:SetAttribute("ShelfLabel", entry and string.format("%s 모양틀 · %s", entry.name, what))
 	elseif ING[item] then
-		p:SetAttribute("ShelfLabel", string.format("%s %d개 · %s", ING[item].name, ING[item].pack, G.won(ING[item].price)))
+		-- 1259: 속성 ShelfName이 있으면 이름표만 그 이름 (마을 새 슈퍼 백설탕·황설탕 칸 = 둘 다 재료 "설탕", 사용자 결정)
+		p:SetAttribute("ShelfLabel", string.format("%s %d개 · %s", p:GetAttribute("ShelfName") or ING[item].name, ING[item].pack, G.won(ING[item].price)))
 	elseif G.Tools[item] then
 		p:SetAttribute("ShelfLabel", string.format("%s · %s", G.Tools[item].name, G.won(G.Tools[item].price)))
 	end

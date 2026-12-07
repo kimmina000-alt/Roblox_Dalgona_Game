@@ -128,6 +128,15 @@ local function newVillageMarket(mSpot)
 			if typeof(ls) == "Vector3" then
 				d:SetAttribute("LidSlide", pivot:VectorToWorldSpace(ls))
 			end
+			-- 1259 사용자: 백설탕·황설탕 칸은 둘 다 재료 "설탕", 이름표만 다르게 (3D 세션 Shelf_Sugar1 = 백, Shelf_Sugar2 = 황)
+			if d:GetAttribute("ShelfName") == nil and d:GetAttribute("ItemId") == "sugar" then
+				local n = d.Name:lower()
+				if n:find("sugar2") or n:find("brown") then
+					d:SetAttribute("ShelfName", "황설탕")
+				elseif n:find("sugar1") or n:find("white") then
+					d:SetAttribute("ShelfName", "백설탕")
+				end
+			end
 			if d:GetAttribute("OpenSound") == true then
 				d:SetAttribute("OpenSound", FRIDGE_SOUND) -- FridgeSoundClient는 소리 id 문자열을 씀
 			end

@@ -14,6 +14,7 @@
 - 선반 `Shelf_Sugar1`·`Shelf_Sugar2`(백·황, 둘 다 ItemId "sugar")·`Shelf_Soda1`, `AlwaysStock = true`
 - 냉장고 누르는 판 `IceFreezer` (ItemId "iceCream", Fridge "IceFreezer", `OpenSound = true` → 코드가 기본 문 소리 id로 바꿈), 뚜껑 `FridgeLid = "IceFreezer"` + `LidSlideLocal`(모델 기준) → 놓은 뒤 월드 `LidSlide`로 바꿔 넣음
 - 음료냉장고는 겉모습만
+- 이름표 (사용자 1259): 백·황 칸 둘 다 재료 "설탕", 마우스 이름표만 "백설탕/황설탕 10개 · 750원". 부품 속성 `ShelfName`이 있으면 그 이름, 없으면 이름에 Sugar1/white → 백설탕, Sugar2/brown → 황설탕
 
 ## 모델 안에 넣을 것 (이름·속성, 일반)
 | 무엇 | 부품 이름 | 속성 | 메모 |
