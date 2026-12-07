@@ -4,6 +4,8 @@
 --   마을 기준 ORIGIN = 광장 가운데 바닥, 앞(-Z) = 마을 입구. 골목 부지·성장 시험 자리는 건드리지 않음 (골목 남쪽 z 500~1000 빈 땅).
 --   그림 배치: 왼쪽 부지 1·2·3(위→아래), 오른쪽 4·5·6, 가운데 광장(벚나무·둥근 벤치), 위쪽 슈퍼·문방구(공용) 사이 계단 → 학교,
 --   왼쪽 위 제작/업그레이드 구역, 오른쪽 위 확장 구역(잠김), 아래 입구 아치(스폰).
+--   1255 3층 (사용자 그림 박스): 1층(y0) = 개인 부지·슈퍼·문방구·광장, 2층(y F2) = 제작/업그레이드 구역·확장 구역,
+--   3층(y F3) = 학교. 계단은 광장 → 2층, 2층 → 3층 (가운데 한 줄).
 --   색 = 1252 콘셉트 팔레트 (크림 회벽·낡은 베이지·골목 청록·벽돌 빨강·달고나 황금·나무 3종·콘크리트) + 그림의 벚꽃.
 
 local ORIGIN = CFrame.new(0, 0, 740)
@@ -121,7 +123,9 @@ local function marker(g, name, size, lcf, color)
 end
 
 ---------------------------------------------------------------- 땅
-local W, ZS, ZN = 330, -205, 285 -- 마을 폭, 남·북 끝
+local W, ZS, ZN = 330, -205, 320 -- 마을 폭, 남·북 끝
+local F2, F3 = 14, 28 -- 2층·3층 바닥 높이
+local Z2, Z3 = 180, 244 -- 2층·3층 축대 앞면 z
 part("Ground", "Grass", Vector3.new(W, 1, ZN - ZS), CFrame.new(0, -0.45, (ZS + ZN) / 2), C.grass, Enum.Material.Grass)
 -- 광장 돌바닥 (가운데 큰 사각 + 둥근 광장)
 part("Ground", "PlazaStone", Vector3.new(150, 0.3, 270), CFrame.new(0, 0.1, -10), C.cobble, Enum.Material.Cobblestone)
@@ -135,7 +139,10 @@ for i = 0, 6 do
 end
 
 ---------------------------------------------------------------- 둘레 담 (돌 + 나무 울타리), 입구만 열림
-local function wallRun(name, a, b)
+local function wallRun(name, a, b, y)
+	y = y or 0
+	a = a + Vector3.new(0, y, 0)
+	b = b + Vector3.new(0, y, 0)
 	local d = b - a
 	local len = d.Magnitude
 	local mid = (a + b) / 2
@@ -149,9 +156,13 @@ local function wallRun(name, a, b)
 	end
 end
 local hx = W / 2 - 3
-wallRun("WallW", Vector3.new(-hx, 0, ZS + 12), Vector3.new(-hx, 0, ZN - 3))
-wallRun("WallE", Vector3.new(hx, 0, ZS + 12), Vector3.new(hx, 0, ZN - 3))
-wallRun("WallN", Vector3.new(-hx, 0, ZN - 3), Vector3.new(hx, 0, ZN - 3))
+wallRun("WallW", Vector3.new(-hx, 0, ZS + 12), Vector3.new(-hx, 0, Z2))
+wallRun("WallE", Vector3.new(hx, 0, ZS + 12), Vector3.new(hx, 0, Z2))
+wallRun("WallW2", Vector3.new(-hx, 0, Z2), Vector3.new(-hx, 0, Z3), F2)
+wallRun("WallE2", Vector3.new(hx, 0, Z2), Vector3.new(hx, 0, Z3), F2)
+wallRun("WallW3", Vector3.new(-hx, 0, Z3), Vector3.new(-hx, 0, ZN - 3), F3)
+wallRun("WallE3", Vector3.new(hx, 0, Z3), Vector3.new(hx, 0, ZN - 3), F3)
+wallRun("WallN", Vector3.new(-hx, 0, ZN - 3), Vector3.new(hx, 0, ZN - 3), F3)
 wallRun("WallSW", Vector3.new(-hx, 0, -152), Vector3.new(-16, 0, -152))
 wallRun("WallSE", Vector3.new(16, 0, -152), Vector3.new(hx, 0, -152))
 
@@ -333,31 +344,47 @@ marker("Spots", "StationerySpot", Vector3.new(34, 0.4, 30), CFrame.new(42, 0.2, 
 local pub = part("North", "PublicSign", Vector3.new(15, 1.6, 0.4), CFrame.new(0, 8.6, NZ + 1.6), C.cream, Enum.Material.Wood)
 label(pub, Enum.NormalId.Front, "공용 시설 (모든 플레이어 이용)", C.ink, C.cream)
 
--- 학교 언덕 (돌 축대 + 계단)
-local HILL_Y, HZ0, HZ1 = 12, 176, 280
-part("North", "Hill", Vector3.new(130, HILL_Y, HZ1 - HZ0), CFrame.new(0, HILL_Y / 2, (HZ0 + HZ1) / 2), C.grass, Enum.Material.Grass)
-part("North", "HillWall", Vector3.new(130, HILL_Y, 1.5), CFrame.new(0, HILL_Y / 2, HZ0 - 0.4), C.concrete, Enum.Material.Slate)
-part("North", "HillTop", Vector3.new(100, 0.3, 40), CFrame.new(0, HILL_Y + 0.15, HZ0 + 22), C.beige, Enum.Material.Concrete)
-local steps = 16
-local run = (HZ0 - (NZ + 4)) / steps
-for k = 0, steps - 1 do
-	local y = (k + 1) * HILL_Y / steps
-	local z = NZ + 4 + (k + 0.5) * run
-	part("North", "Step", Vector3.new(16, y, run), CFrame.new(0, y / 2, z), C.concrete, Enum.Material.Concrete)
+-- 2층·3층 단 (돌 축대 + 풀 윗면). 마을 폭 전체, 앞면 = 축대
+local function terrace(name, y0, y1, z0)
+	local h = y1 - y0
+	part("North", name, Vector3.new(W, h, ZN - z0), CFrame.new(0, y0 + h / 2, (z0 + ZN) / 2), C.concrete, Enum.Material.Slate)
+	part("North", name .. "Top", Vector3.new(W, 0.3, ZN - z0), CFrame.new(0, y1 + 0.1, (z0 + ZN) / 2), C.grass, Enum.Material.Grass)
+	-- 축대 위 난간 (가운데 계단 자리만 열림)
+	for _, sx in ipairs({ -1, 1 }) do
+		local x0, x1 = sx * 10, sx * (W / 2 - 3)
+		local len = math.abs(x1 - x0)
+		local cx = (x0 + x1) / 2
+		part("North", name .. "Rail", Vector3.new(len, 0.45, 0.45), CFrame.new(cx, y1 + 3, z0 + 0.8), C.wood, Enum.Material.Wood)
+		part("North", name .. "Rail", Vector3.new(len, 0.45, 0.45), CFrame.new(cx, y1 + 1.9, z0 + 0.8), C.wood, Enum.Material.Wood)
+		local n = math.floor(len / 6)
+		for k = 0, n do
+			part("North", name .. "RailPost", Vector3.new(0.7, 3.4, 0.7), CFrame.new(x0 + sx * k * len / n, y1 + 1.7, z0 + 0.8), C.walnut, Enum.Material.Wood)
+		end
+	end
+	-- 축대 윗돌 띠
+	part("North", name .. "Coping", Vector3.new(W, 0.8, 1.6), CFrame.new(0, y1 - 0.4, z0 + 0.2), C.beige, Enum.Material.Slate)
 end
-for _, sx in ipairs({ -1, 1 }) do
-	part("North", "StairSide", Vector3.new(1.6, 3, (HZ0 - NZ - 4) + 2), CFrame.new(sx * 8.8, HILL_Y / 2 + 0.3, (NZ + 4 + HZ0) / 2) * CFrame.Angles(math.atan2(HILL_Y, HZ0 - NZ - 4), 0, 0), C.concrete, Enum.Material.Slate)
-	part("North", "StairPost", Vector3.new(2.2, 6, 2.2), CFrame.new(sx * 9, 3, NZ + 4), C.brick, Enum.Material.Brick)
-end
--- 계단 입구 아치 "달고나 마을"
-for _, sx in ipairs({ -1, 1 }) do
-	part("North", "ArchPost", Vector3.new(1.6, 12, 1.6), CFrame.new(sx * 10.5, 6, NZ + 2), C.wood, Enum.Material.Wood)
-	ball("North", "ArchStar", 2.2, Vector3.new(sx * 10.5, 12.8, NZ + 1.4), sx < 0 and C.red or C.gold)
-end
-local arch = part("North", "ArchSign", Vector3.new(16, 3.2, 0.6), CFrame.new(0, 11.8, NZ + 2), C.cream, Enum.Material.Wood)
-label(arch, Enum.NormalId.Front, "달고나 마을", C.red, C.cream)
-part("North", "ArchBeam", Vector3.new(22, 1, 1), CFrame.new(0, 10, NZ + 2), C.walnut, Enum.Material.Wood)
+terrace("Floor2", 0, F2, Z2)
+terrace("Floor3", F2, F3, Z3)
+part("North", "Floor2Path", Vector3.new(18, 0.3, Z3 - Z2), CFrame.new(0, F2 + 0.2, (Z2 + Z3) / 2), C.cobble, Enum.Material.Cobblestone)
+part("North", "SchoolYard", Vector3.new(100, 0.3, 40), CFrame.new(0, F3 + 0.2, Z3 + 22), C.beige, Enum.Material.Concrete)
 
+-- 계단 두 줄: 광장(NZ+4) → 2층(Z2), 2층 마당(Z2+10) → 3층(Z3)
+local function stairs(name, z0, z1, ya, yb)
+	local steps = 16
+	local run = (z1 - z0) / steps
+	for k = 0, steps - 1 do
+		local h = (k + 1) * (yb - ya) / steps
+		part("North", name .. "Step", Vector3.new(16, h, run), CFrame.new(0, ya + h / 2, z0 + (k + 0.5) * run), C.concrete, Enum.Material.Concrete)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		part("North", name .. "Side", Vector3.new(1.6, 3, (z1 - z0) + 2), CFrame.new(sx * 8.8, (ya + yb) / 2 + 0.3, (z0 + z1) / 2) * CFrame.Angles(-math.atan2(yb - ya, z1 - z0), 0, 0), C.concrete, Enum.Material.Slate) -- 난간: +Z 끝이 위로
+		part("North", name .. "Post", Vector3.new(2.2, 6, 2.2), CFrame.new(sx * 9, ya + 3, z0), C.brick, Enum.Material.Brick)
+	end
+end
+stairs("Stair1", NZ + 4, Z2, 0, F2)
+stairs("Stair2", Z2 + 10, Z3, F2, F3)
+local HILL_Y, HZ0 = F3, Z3 -- 학교 자리 (3층)
 -- 학교 (출장 학교 앞의 학교 건물 복제, 겉모습만)
 local schoolSrc = Assets and Assets:FindFirstChild("TripPlaces") and Assets.TripPlaces:FindFirstChild("School")
 local sb = schoolSrc and schoolSrc:FindFirstChild("SchoolBuilding")
@@ -381,8 +408,8 @@ local flag = part("North", "Flag", Vector3.new(5, 3.4, 0.1), CFrame.new(30.6, HI
 local _2 = flag
 
 -- 제작/업그레이드 구역 (왼쪽 위, 공장 건물 복제, 겉모습만)
-local UZ = Vector3.new(-112, 0, 168)
-part("North", "UpgradeYard", Vector3.new(70, 0.3, 58), CFrame.new(UZ.X, 0.1, UZ.Z), C.beige, Enum.Material.Concrete)
+local UZ = Vector3.new(-112, F2, 212)
+part("North", "UpgradeYard", Vector3.new(70, 0.3, 58), CFrame.new(UZ.X, F2 + 0.2, UZ.Z), C.beige, Enum.Material.Concrete)
 local fac = Assets and Assets:FindFirstChild("Factory")
 if fac then
 	local m = fac:Clone()
@@ -396,18 +423,20 @@ if fac then
 	end
 	local cf, size = m:GetBoundingBox()
 	local bottom = Vector3.new(cf.X, cf.Y - size.Y / 2, cf.Z)
-	m:PivotTo((ORIGIN * CFrame.new(UZ.X, 0.3, UZ.Z + 6)) * (CFrame.new(bottom):Inverse() * m:GetPivot()))
+	m:PivotTo((ORIGIN * CFrame.new(UZ.X, F2 + 0.35, UZ.Z + 4)) * (CFrame.new(bottom):Inverse() * m:GetPivot()))
 	m.Parent = group("North")
 end
-local usign = part("North", "UpgradeSign", Vector3.new(18, 3.4, 0.5), CFrame.new(UZ.X, 8, UZ.Z - 26), C.cream, Enum.Material.Wood)
+local usign = part("North", "UpgradeSign", Vector3.new(18, 3.4, 0.5), CFrame.new(UZ.X, F2 + 8, UZ.Z - 26), C.cream, Enum.Material.Wood)
 label(usign, Enum.NormalId.Front, "⚙ 제작 / 업그레이드 구역", C.teal, C.cream)
-part("North", "UpgradeSignPost", Vector3.new(0.7, 6.5, 0.7), CFrame.new(UZ.X - 7, 3.25, UZ.Z - 26), C.walnut, Enum.Material.Wood)
-part("North", "UpgradeSignPost", Vector3.new(0.7, 6.5, 0.7), CFrame.new(UZ.X + 7, 3.25, UZ.Z - 26), C.walnut, Enum.Material.Wood)
+part("North", "UpgradeSignPost", Vector3.new(0.7, 6.5, 0.7), CFrame.new(UZ.X - 7, F2 + 3.25, UZ.Z - 26), C.walnut, Enum.Material.Wood)
+part("North", "UpgradeSignPost", Vector3.new(0.7, 6.5, 0.7), CFrame.new(UZ.X + 7, F2 + 3.25, UZ.Z - 26), C.walnut, Enum.Material.Wood)
 
 -- 확장 구역 (오른쪽 위, 잠김: 노랑·검정 띠 울타리 + 자물쇠 표지)
-local EZ = Vector3.new(112, 0, 168)
-part("North", "ExpansionDirt", Vector3.new(66, 0.3, 54), CFrame.new(EZ.X, 0.1, EZ.Z), hex("B79C74"), Enum.Material.Ground)
+local EZ = Vector3.new(112, F2, 212)
+part("North", "ExpansionDirt", Vector3.new(66, 0.3, 54), CFrame.new(EZ.X, F2 + 0.2, EZ.Z), hex("B79C74"), Enum.Material.Ground)
 local function tape(a, b)
+	a = a + Vector3.new(0, F2, 0)
+	b = b + Vector3.new(0, F2, 0)
 	local d = b - a
 	local mid = (a + b) / 2
 	local cf = CFrame.lookAt(mid, mid + d)
@@ -425,27 +454,29 @@ tape(Vector3.new(EZ.X - ex, 0, EZ.Z - ez), Vector3.new(EZ.X + ex, 0, EZ.Z - ez))
 tape(Vector3.new(EZ.X - ex, 0, EZ.Z - ez), Vector3.new(EZ.X - ex, 0, EZ.Z + ez))
 tape(Vector3.new(EZ.X + ex, 0, EZ.Z - ez), Vector3.new(EZ.X + ex, 0, EZ.Z + ez))
 tape(Vector3.new(EZ.X - ex, 0, EZ.Z + ez), Vector3.new(EZ.X + ex, 0, EZ.Z + ez))
-local esign = part("North", "ExpansionSign", Vector3.new(16, 4.4, 0.5), CFrame.new(EZ.X, 6.5, EZ.Z - ez - 0.5), C.cream, Enum.Material.Wood)
+local esign = part("North", "ExpansionSign", Vector3.new(16, 4.4, 0.5), CFrame.new(EZ.X, F2 + 6.5, EZ.Z - ez - 0.5), C.cream, Enum.Material.Wood)
 label(esign, Enum.NormalId.Front, "🔒 확장 구역 (추후 콘텐츠)", C.ink, C.cream)
-part("North", "ExpansionSignPost", Vector3.new(0.7, 5, 0.7), CFrame.new(EZ.X - 6, 2.5, EZ.Z - ez - 0.5), C.walnut, Enum.Material.Wood)
-part("North", "ExpansionSignPost", Vector3.new(0.7, 5, 0.7), CFrame.new(EZ.X + 6, 2.5, EZ.Z - ez - 0.5), C.walnut, Enum.Material.Wood)
-for _, p in ipairs({ { 100, 175 }, { 122, 160 } }) do
-	part("North", "Crate", Vector3.new(4, 4, 4), CFrame.new(p[1], 2, p[2]) * CFrame.Angles(0, math.rad(p[1]), 0), C.wood, Enum.Material.WoodPlanks)
+part("North", "ExpansionSignPost", Vector3.new(0.7, 5, 0.7), CFrame.new(EZ.X - 6, F2 + 2.5, EZ.Z - ez - 0.5), C.walnut, Enum.Material.Wood)
+part("North", "ExpansionSignPost", Vector3.new(0.7, 5, 0.7), CFrame.new(EZ.X + 6, F2 + 2.5, EZ.Z - ez - 0.5), C.walnut, Enum.Material.Wood)
+for _, p in ipairs({ { 100, 219 }, { 122, 204 } }) do
+	part("North", "Crate", Vector3.new(4, 4, 4), CFrame.new(p[1], F2 + 2, p[2]) * CFrame.Angles(0, math.rad(p[1]), 0), C.wood, Enum.Material.WoodPlanks)
 end
 
 ---------------------------------------------------------------- 둘레 나무 (벚나무·초록 나무)
 local function tree(x, z, pink, s)
 	s = s or 1
-	cyl("Trees", "Trunk", 8 * s, 1.6 * s, Vector3.new(x, 4 * s, z), C.walnut, Enum.Material.Wood)
+	local y = z >= Z3 and F3 or (z >= Z2 and F2 or 0) -- 선 단 높이
+	cyl("Trees", "Trunk", 8 * s, 1.6 * s, Vector3.new(x, y + 4 * s, z), C.walnut, Enum.Material.Wood)
 	local col1 = pink and C.blossom or C.grassDark
 	local col2 = pink and C.blossomDeep or hex("7FA56A")
-	ball("Trees", "Crown", 9 * s, Vector3.new(x, 10 * s, z), col1)
-	ball("Trees", "Crown", 6.5 * s, Vector3.new(x + 3 * s, 9 * s, z + 2 * s), col2)
-	ball("Trees", "Crown", 6 * s, Vector3.new(x - 2.5 * s, 12 * s, z - 1.5 * s), col1)
+	ball("Trees", "Crown", 9 * s, Vector3.new(x, y + 10 * s, z), col1)
+	ball("Trees", "Crown", 6.5 * s, Vector3.new(x + 3 * s, y + 9 * s, z + 2 * s), col2)
+	ball("Trees", "Crown", 6 * s, Vector3.new(x - 2.5 * s, y + 12 * s, z - 1.5 * s), col1)
 end
 for _, t in ipairs({
 	{ -150, -140, true }, { 150, -140, true }, { -150, 40, false }, { 150, 40, false }, { -150, -40, true }, { 150, -40, true },
-	{ -152, 130, true }, { 152, 130, false }, { -70, 250, true }, { 70, 250, true }, { -150, 230, false }, { 150, 230, false },
+	{ -152, 130, true }, { 152, 130, false }, { -70, 270, true }, { 70, 270, true }, { -150, 228, false }, { 150, 228, false },
+	{ -150, 290, true }, { 150, 290, true }, { -45, 196, true }, { 45, 196, false }, { -110, 300, false }, { 110, 300, false },
 	{ -60, -140, false }, { 60, -140, false }, { -42, -160, true }, { 42, -160, true }, { -75, 100, true }, { 75, 100, true },
 	{ -75, -100, false }, { 75, -100, false },
 }) do
