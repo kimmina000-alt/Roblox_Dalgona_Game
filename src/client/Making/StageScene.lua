@@ -249,6 +249,19 @@ function StageScene.enter(ws)
 			end
 		end
 	end
+	-- 출장 수레 (1252 사용자 "출장 나가서 제작할 때 천막에 화면 가려짐"): 수레 나무판 자리도 HideTable이지만 수레는 StoreGrowth 밖
+	-- (workspace.Trips.Trip_<내 UserId>.Cart)이라 위에서 안 숨김. 판 윗면보다 솟은 수레 부품(파라솔 천막·기둥 등)을 내 화면에서만 숨김.
+	-- 크기는 안 바꿈. 출장지 배경(Place)·손님(Customers)은 그대로 둠. 끝나면 exit가 같이 되돌림
+	local trips = workspace:FindFirstChild("Trips")
+	local trip = trips and trips:FindFirstChild("Trip_" .. game:GetService("Players").LocalPlayer.UserId)
+	local cart = trip and trip:FindFirstChild("Cart")
+	if cart then
+		for _, d in ipairs(cart:GetDescendants()) do
+			if d:IsA("BasePart") and not st.parts[d] and not d:IsDescendantOf(ws) and topOf(d) > o.Y + MARGIN then
+				hidePart(st, d)
+			end
+		end
+	end
 	pcall(enterCoal, ws, st)
 	active = st
 end
