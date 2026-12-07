@@ -708,6 +708,20 @@ function EconomyService.onPpopgi(player, shape, res)
 	return { price = item.p, dexNew = dexNew, extraAdded = added }
 end
 
+-- 1257 등급 표시: 제작 결과에 금이 갔으면(Scoring cracked = 누르기 중 금 / 틀을 너무 오래 눌러 찍음) 진열 모습에 금 선.
+-- 찍은 선은 저장하지 않고 금 간 자리 각도(도, 정수) 1~2개만. 금이 없으면 nil (옛 재고와 같음 → 스키마 그대로)
+function EconomyService.crackMarks(result)
+	if not (result and result.cracked == true) or result.plain or result.bread or result.grade == "Burnt" then
+		return nil
+	end
+	local a = math.random(0, 359)
+	local out = { a }
+	if math.random() < 0.35 then
+		table.insert(out, (a + math.random(120, 240)) % 360)
+	end
+	return out
+end
+
 -- 제작 끝. 반환: 보상 정보 (결과 표에 붙음)
 function EconomyService.onMade(player, shape, result)
 	-- 민짜 달고나 (D20): 틀을 안 찍었으면 기본값 8, 설탕 Common 1회분
@@ -732,6 +746,7 @@ function EconomyService.onMade(player, shape, result)
 				pk = false,
 				plain = plain or nil,
 				bread = bread or nil,
+				ck = EconomyService.crackMarks(result), -- 1257: 금 간 자리 (진열 모습만, 판정·값은 그대로)
 				hand = true, -- 손 제작 "수제" (D58: 판매가 ×G.HandMadeMult)
 			}
 			item.p = G.salePrice(item.b, item.m, G.GachaBonusDefault, false, true)

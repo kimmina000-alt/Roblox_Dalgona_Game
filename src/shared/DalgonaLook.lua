@@ -2,6 +2,8 @@
 -- 보관함 아이템(stock item) 하나로 작은 달고나 모델을 만든다. 서버·클라이언트 둘 다 씀 (Part만, 메시·EditableMesh 없음)
 --   item.s = 도안 id, item.g = 등급, item.pk = 포장, item.plain = 민짜(모양 안 찍음), item.br = 쪼개짐(지금은 안 팔림),
 --   item.bread = 달고나빵 (봉긋한 반죽 + 설탕 가루, 2026-11-27)
+--   1257 등급 표시 (사용자 "등급 표시 방식"): g = "Perfect"면 반짝임, item.ck = 금 간 자리 각도 목록(도, 1~2개)이면 가장자리에서 들어오는 금 선.
+--   정보 없는 옛 재고는 그대로(기본 모습). 세기는 DalgonaLook.FxLevel ("weak" / "mid" / "strong"), opts.fxLevel로 한 번만 바꿀 수도 있음
 -- DalgonaLook.build(item, opts 또는 지름) → Model (PrimaryPart = "Disc", 피벗 = 원판 가운데)
 --   opts.diameter (기본 1.0), opts.upright = true면 세워서(원판 면이 +Z, 막대는 아래), 아니면 눕혀서(면이 위 +Y, 막대는 +Z)
 --   opts.stick (기본 true) 막대, opts.anchored (기본 true)
@@ -25,6 +27,16 @@ local GROOVE = Color3.fromRGB(110, 62, 26)
 local STICK = Color3.fromRGB(232, 212, 172)
 local BAG = Color3.fromRGB(245, 250, 255)
 local TIE = Color3.fromRGB(226, 176, 52)
+local CRACK = Color3.fromRGB(72, 40, 18)
+local GLINT = Color3.fromRGB(255, 246, 214)
+-- 1257 등급 표시 세기 (사용자 사진 확인 전까지 중간). glints = 반짝 별 개수, glintLen·glintW = 별 크기·굵기(지름 비율), twinkle = 반짝 알갱이 초당 개수,
+-- shine = Perfect 원판 반사, crackLen = 금 길이(반지름 비율), crackW = 금 굵기(지름 비율), branch = 가지 금
+local FX = {
+	weak = { glints = 2, glintLen = 0.16, glintW = 0.018, twinkle = 0, shine = 0.03, crackLen = 0.38, crackW = 0.02, branch = false },
+	mid = { glints = 3, glintLen = 0.24, glintW = 0.026, twinkle = 2, shine = 0.06, crackLen = 0.55, crackW = 0.028, branch = true },
+	strong = { glints = 4, glintLen = 0.34, glintW = 0.034, twinkle = 5, shine = 0.1, crackLen = 0.72, crackW = 0.036, branch = true },
+}
+DalgonaLook.FxLevel = "mid"
 local OUT_MAX = 60 -- 바깥선 선분 최대
 local SEG_BUDGET = 80 -- 바깥선 + 안쪽 구멍 + 장식선 선분 합계 최대 (진열대 10칸 × 여러 가게라 부품 수를 아낌, 보통 도안은 10~40개)
 
@@ -286,6 +298,81 @@ function DalgonaLook.build(item, opts)
 						-- 양 끝을 선 굵기만큼 늘려 꺾인 꼭짓점이 비지 않게
 						part(m, "Groove", Vector3.new(lw, 0.01, len + lw), base * CFrame.lookAt((pa + pb) / 2, pb), GROOVE, { Anchored = anchored })
 					end
+				end
+			end
+		end
+	end
+	-- 1257 등급 표시: Perfect 반짝임, 금 간 자리 (탄 것·달고나빵은 없음)
+	if item and not item.bread and item.g ~= "Burnt" then
+		local fx = FX[opts.fxLevel or DalgonaLook.FxLevel] or FX.mid
+		local seed = 0
+		for c in tostring(item.id or item.s or ""):gmatch(".") do
+			seed = (seed * 31 + string.byte(c)) % 1000003
+		end
+		local rng = Random.new(seed + 1257)
+		local y = T / 2 + 0.006
+		if item.g == "Perfect" then
+			disc.Reflectance = fx.shine
+			-- 반짝 별 (빛줄기 두 개를 엇갈려): 원판 가장자리 쪽에 고르게
+			local a0 = rng:NextNumber(0, 2 * math.pi)
+			local gw = math.max(0.012, D * fx.glintW)
+			for i = 1, fx.glints do
+				local a = a0 + (i - 1) * 2 * math.pi / fx.glints + rng:NextNumber(-0.4, 0.4)
+				local rr = R * rng:NextNumber(0.45, 0.78)
+				local L = D * fx.glintLen * (i == 1 and 1 or rng:NextNumber(0.6, 0.85))
+				local at = CFrame.new(math.cos(a) * rr, y, math.sin(a) * rr)
+				part(m, "Glint", Vector3.new(gw, 0.008, L), base * at, GLINT, { Anchored = anchored, Material = Enum.Material.Neon })
+				part(m, "Glint", Vector3.new(gw, 0.008, L * 0.7), base * at * CFrame.Angles(0, math.rad(90), 0), GLINT, { Anchored = anchored, Material = Enum.Material.Neon })
+			end
+			if fx.twinkle > 0 then
+				local pe = Instance.new("ParticleEmitter")
+				pe.Name = "Twinkle"
+				pe.Color = ColorSequence.new(GLINT)
+				pe.LightEmission = 1
+				pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, D * 0.09), NumberSequenceKeypoint.new(1, 0) })
+				pe.Lifetime = NumberRange.new(0.5, 0.8)
+				pe.Rate = fx.twinkle
+				pe.Speed = NumberRange.new(0)
+				pe.Rotation = NumberRange.new(0, 360)
+				pe.Shape = Enum.ParticleEmitterShape.Box
+				pe.LockedToPart = true
+				pe.Parent = disc
+			end
+		end
+		if type(item.ck) == "table" then
+			local cw = math.max(0.014, D * fx.crackW)
+			local function seg(p0, p1, w)
+				local len = (p1 - p0).Magnitude
+				if len > 1e-3 then
+					part(m, "Crack", Vector3.new(w, 0.01, len + w), base * CFrame.lookAt((p0 + p1) / 2, p1), CRACK, { Anchored = anchored })
+				end
+			end
+			for n, deg in ipairs(item.ck) do
+				if n > 2 or type(deg) ~= "number" then
+					break
+				end
+				-- 모양 좌표와 같게: 각도 0 = 오른쪽, 90 = 위 (눕힌 원판 -Z)
+				local a = math.rad(deg)
+				local dir = Vector3.new(math.cos(a), 0, -math.sin(a))
+				local side = Vector3.new(-dir.Z, 0, dir.X)
+				local up = Vector3.new(0, y, 0)
+				local steps = 4
+				local prev = dir * R * 0.99 + up
+				local mid
+				for k = 1, steps do
+					local depth = R * (0.99 - fx.crackLen * k / steps)
+					local jit = rng:NextNumber(-1, 1) * R * (k < steps and 0.07 or 0.03)
+					local nxt = dir * depth + side * jit + up
+					seg(prev, nxt, cw * (1 - 0.15 * k))
+					if k == 2 then
+						mid = nxt
+					end
+					prev = nxt
+				end
+				if fx.branch and mid then
+					local s2 = rng:NextNumber() < 0.5 and 1 or -1
+					local bdir = (dir * -0.8 + side * s2 * 0.6).Unit
+					seg(mid, mid + bdir * R * fx.crackLen * 0.4, cw * 0.6)
 				end
 			end
 		end

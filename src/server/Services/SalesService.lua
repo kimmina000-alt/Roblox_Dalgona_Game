@@ -123,7 +123,7 @@ end
 
 local function lookKey(item)
 	local pp = type(item.pp) == "table" and (tostring(item.pp[1]) .. "," .. tostring(item.pp[2])) or ""
-	return table.concat({ tostring(item.id), tostring(item.s), tostring(item.g), tostring(item.pk), tostring(item.plain), tostring(item.br), tostring(item.bread), pp }, "|")
+	return table.concat({ tostring(item.id), tostring(item.s), tostring(item.g), tostring(item.pk), tostring(item.plain), tostring(item.br), tostring(item.bread), type(item.ck) == "table" and table.concat(item.ck, ",") or "", pp }, "|")
 end
 
 ---------------------------------------------------------------- 진열대
