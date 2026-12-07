@@ -447,19 +447,36 @@ local function buildDock(i)
 	ref.Name = "BackShutter"
 	ref.Value = back
 	ref.Parent = f
+	-- 1258 마을: 납품 자리 = Spots.DeliveryDock<i>. 문·롤러·상자 더미·칠판은 골목 값을 그 자리에 맞춰 통째로 옮김 (부지 로컬 X·Z만)
+	local shift = Vector3.zero
+	local villageDock = nil
+	if plot.model:GetAttribute("Village") and Plots.villageSpot then
+		local q = Plots.villageSpot("DeliveryDock" .. i)
+		if q then
+			villageDock = q.CFrame * CFrame.new(0, -q.Size.Y / 2, 0)
+			local dl = cf:PointToObjectSpace(villageDock.Position)
+			shift = Vector3.new(dl.X - K.truckStop.X, 0, dl.Z - K.truckStop.Z)
+			back = nil
+		end
+	end
 	-- 셔터 문: 공장동 뒷벽 가운데 (뒷벽 셔터 부품이 있으면 그 면에 붙임), 앞(LookVector) = 뒷길 쪽(로컬 +Z)
-	local doorPos = K.shutter.pos
+	local doorPos = K.shutter.pos + shift
 	if back then
 		local lp = cf:PointToObjectSpace(back.Position)
 		doorPos = Vector3.new(doorPos.X, doorPos.Y, lp.Z - 0.2)
 	end
 	marker(f, "DockDoor", cf * CFrame.lookAt(doorPos, doorPos + Vector3.new(0, 0, 1)), K.shutter.size)
-	local a, b = K.roller.from, K.roller.to
+	local a, b = K.roller.from + shift, K.roller.to + shift
 	local mid = (a + b) / 2
 	marker(f, "DockRoller", cf * CFrame.lookAt(mid, mid + (b - a).Unit), Vector3.new(K.roller.width, 0.3, (b - a).Magnitude))
-	marker(f, "DockBoxPile", cf * CFrame.new(K.boxPile), Vector3.new(4, 0.2, 4))
+	marker(f, "DockBoxPile", cf * CFrame.new(K.boxPile + shift), Vector3.new(4, 0.2, 4))
 	-- 출고장 칠판 (UI 세션이 내 화면에서 SurfaceGui를 붙임, 면 = BoardFace "Front" = 뒷길 쪽, 길에서 보임)
 	local bp = K.board.pos
+	if villageDock then
+		-- 마을: 칠판은 납품 자리 옆 (골목 값은 가게 뒷벽 높이라 그대로 옮기면 가게 앞으로 감)
+		local dl = cf:PointToObjectSpace(villageDock.Position)
+		bp = Vector3.new(dl.X + 9, 3, dl.Z)
+	end
 	local board = marker(f, "DeliveryBoard", cf * CFrame.lookAt(bp, bp + Vector3.new(0, 0, 1)), K.board.size)
 	board.Transparency = 0
 	board.Material = Enum.Material.SmoothPlastic

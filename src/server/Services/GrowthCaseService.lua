@@ -113,6 +113,10 @@ function GrowthCase.init(PlotService)
 				local owner = type(ownerId) == "number" and Players:GetPlayerByUserId(ownerId) or nil
 				local plot = owner and PlotService.get(owner)
 				local shelf = plot and plot.model:FindFirstChild("DisplayShelf")
+				-- 1258 마을 부지: 진열 칸 1~n이 이 단계 모델의 Spot_Display에 직접 놓이므로(SalesService) 작업대 칸을 진열장에 또 비추지 않음
+				if plot and plot.model:GetAttribute("Village") then
+					cases = {}
+				end
 				-- 지금 칸마다 달고나 (Look 인스턴스로 바뀜을 봄)
 				local slots = G.workbenchSlots()
 				local looks, keyParts = {}, {}

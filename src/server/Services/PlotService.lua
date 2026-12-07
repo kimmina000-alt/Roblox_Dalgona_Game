@@ -513,7 +513,7 @@ local function buildPlot(index, parent)
 		ownerLabel.Text = EMPTY_TEXT
 		label = ownerLabel
 	end
-	return { model = m, owner = nil, cframe = cf, signLabel = label }
+	return { model = m, owner = nil, cframe = cf, signLabel = label, index = index }
 end
 
 ---------------------------------------------------------------- 손 작업대

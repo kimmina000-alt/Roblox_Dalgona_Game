@@ -361,8 +361,30 @@ local function furnitureSlot(shop, i, item)
 	return at(pos, dir)
 end
 
+-- 1258 마을 부지: 진열 칸 i (1~shelfSlots) = 지금 성장 단계 모델 안 Spot_Display<i> (3D 세션 자리 부품, 윗면 + 0.1, LookVector = 손님 쪽).
+-- 마을 부지가 아니면 nil, 마을인데 그 단계에 자리가 없으면 false
+local VILLAGE_LOOK = 0.72 -- 마을 진열 달고나 지름 (1단계 자리 간격 0.8)
+local function villageDisplay(shop, i)
+	local pm = shop.plotModel
+	if not (pm and pm:GetAttribute("Village") and shop.index) or i > SALES.shelfSlots then
+		return nil
+	end
+	local sg = workspace:FindFirstChild("StoreGrowthSites")
+	local f = sg and sg:FindFirstChild("StoreGrowth" .. shop.index)
+	local n = f and f:GetAttribute("Stage")
+	local m = n and f:FindFirstChild("Stage" .. n)
+	local p = m and m:FindFirstChild("Spot_Display" .. i, true)
+	if not (p and p:IsA("BasePart")) then
+		return false
+	end
+	return p.CFrame * CFrame.new(0, -p.Size.Y / 2, 0)
+end
+
 -- 칸 i에 세우는 달고나 지름: 작업대 앞 진열·아크릴 진열 테이블은 작게 (칸이 촘촘해서)
 local function slotLookSize(shop, i)
+	if villageDisplay(shop, i) then
+		return VILLAGE_LOOK
+	end
 	if G.isWorkbenchSlot(i) then
 		return G.WorkbenchDisplay.lookSize or SALES.lookSize
 	end
@@ -376,6 +398,12 @@ local function slotLookSize(shop, i)
 end
 
 local function slotCFrame(shop, i, item)
+	local v = villageDisplay(shop, i)
+	if v then
+		return v
+	elseif v == false and item then
+		return nil -- 마을: 이 단계엔 이 칸 자리가 없음 (안 보임)
+	end
 	local f = furnitureSlot(shop, i, item)
 	if f then
 		return f
@@ -1062,7 +1090,12 @@ refreshShelf = function(index)
 			s.disc:SetAttribute("Hand", item.hand == true or nil) -- 손 제작 "수제" 도장 (D58, UI 화면)
 			-- 완성품 모양으로 진열: 원판·테두리는 숨기고(칸 안내 자리로만 씀) 모양 모델을 눕혀 둠
 			local key = lookKey(item)
-			if dynamic(i) then
+			if villageDisplay(shop, i) then
+				-- 1258 마을: 성장 단계가 바뀌면 자리가 바뀜 → 자리도 key에, 칸 표시도 따라감
+				key = key .. string.format("|v%.2f,%.2f,%.2f", here.X, here.Y, here.Z)
+				s.disc.CFrame = here * CFrame.new(0, 0.09, 0) * CFrame.Angles(0, 0, math.rad(90))
+				s.rim.CFrame = s.disc.CFrame * CFrame.new(-0.05, 0, 0)
+			elseif dynamic(i) then
 				-- 가구는 꾸미기로, 작업대 앞 진열은 작업대와 같이 옮겨지므로 자리도 key에 (옮기면 다시 놓음)
 				key = key .. string.format("|%.2f,%.2f,%.2f", here.X, here.Y, here.Z)
 			end
@@ -1506,8 +1539,8 @@ local function stepEaters(dt)
 			mouth = rig.mouth + E.modelMouth
 		end
 		local p = hold:Lerp(mouth, k)
-		-- 원판을 세워 넓은 면이 손님 얼굴 쪽, 막대는 아래 (로컬 +Z → 아래)
-		local discCF = root * CFrame.new(p) * CFrame.Angles(math.rad(90), 0, 0)
+		-- 원판을 세워 막대는 아래 (로컬 +Z → 아래), 모양 면은 밖(손님 앞쪽 = 보는 사람 쪽, 1256 시험: 예전엔 손님 얼굴 쪽이라 앞에서 민짜로 보였음)
+		local discCF = root * CFrame.new(p) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(90), 0, 0)
 		e.look:PivotTo(discCF)
 		-- 오른팔: 어깨 관절에서 막대 쥔 곳(원판 아래)을 향해 돌림
 		local arm = rig.parts.ArmR
@@ -1998,6 +2031,14 @@ local function placeByTouch(player, area, hit)
 	end
 	local list = (wb and G.workbenchSlots()) or (furnId and G.furnSlots(data, furnId)) or AREA_SLOTS[area]
 	local stall = not G.shopOpen(data)
+	-- 1258 마을 부지: 성장 단계 진열 자리(DisplayCase·작업대 진열)를 누르면 작업대 칸 + 단계 진열 칸 1~n 중 누른 곳에 가까운 빈 칸
+	if wb and shop.plotModel and shop.plotModel:GetAttribute("Village") then
+		list = G.workbenchSlots()
+		for k = 1, G.villageDisplaySlots(data) do
+			table.insert(list, k)
+		end
+		stall = false
+	end
 	if stall and not wb then
 		-- 노점: 작업대 앞 진열장만 (D70)
 		return { ok = false, reason = "가게를 열어야 쓸 수 있는 자리예요" }
@@ -2325,7 +2366,7 @@ function SalesService.init(dataService, economyService, plotService)
 	end)
 	for i = 1, G.Plots.count do
 		local plot = Plots.plotAt(i)
-		local shop = { slots = {}, customers = {}, queue = {}, reserved = 0, nextVisit = 0, owner = nil }
+		local shop = { slots = {}, customers = {}, queue = {}, reserved = 0, nextVisit = 0, owner = nil, index = i }
 		shops[i] = shop
 		buildShelf(shop, plot)
 		local folder = Instance.new("Folder")
@@ -2382,6 +2423,19 @@ function SalesService.init(dataService, economyService, plotService)
 				end
 				local plot = Plots.plotAt(i)
 				local owner = plot.owner
+				-- 1258 마을: 성장 단계가 바뀌면 진열 자리가 바뀌니 다시 놓음
+				if plot.model:GetAttribute("Village") then
+					local sg = workspace:FindFirstChild("StoreGrowthSites")
+					local f = sg and sg:FindFirstChild("StoreGrowth" .. i)
+					local st = f and f:GetAttribute("Stage")
+					if st ~= shop.vStage then
+						shop.vStage = st
+						for _, s in pairs(shop.slots) do
+							s.lookKey = nil
+						end
+						pcall(refreshShelf, i)
+					end
+				end
 				if owner ~= shop.owner then
 					clearShop(i)
 					shop.owner = owner

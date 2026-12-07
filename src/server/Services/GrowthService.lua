@@ -503,8 +503,40 @@ end
 
 -- 알바생이 설 자리 (D34): 화로 알바는 화로 옆, 기계 알바는 그 기계 옆, 대기는 화로 옆 빈자리.
 -- 기계 옆 자리는 가게 틀(PlotLayout)에 HelperSpot<단계> 부품을 넣으면 그 자리 (없으면 기계 자리 오른쪽)
+-- 1258 마을 부지: 지금 성장 단계 모델 안 자리 부품 (3D 세션 store_spots_1258.lua). 계산 알바 = Spot_Cashier, 그 밖(기계 알바 빼고) = Spot_Helper1~3
+local function villageHelperFoot(plot, p, i)
+	if not plot.model:GetAttribute("Village") or (p and (p.stage or 0) >= 2) then
+		return nil
+	end
+	local sg = workspace:FindFirstChild("StoreGrowthSites")
+	local f = sg and sg:FindFirstChild("StoreGrowth" .. (plot.index or 0))
+	local n = f and f:GetAttribute("Stage")
+	local m = n and f:FindFirstChild("Stage" .. n)
+	if not m then
+		return nil
+	end
+	local mark = nil
+	if p and p.kind == "cashier" then
+		mark = m:FindFirstChild("Spot_Cashier", true)
+	end
+	if not mark then
+		mark = m:FindFirstChild("Spot_Helper" .. math.clamp(tonumber(i) or 1, 1, 3), true)
+	end
+	if not (mark and mark:IsA("BasePart")) then
+		return nil
+	end
+	local base = (mark.CFrame * CFrame.new(0, -mark.Size.Y / 2, 0)).Position
+	local lv = Vector3.new(mark.CFrame.LookVector.X, 0, mark.CFrame.LookVector.Z)
+	lv = lv.Magnitude > 1e-3 and lv.Unit or Vector3.new(0, 0, -1)
+	return CFrame.lookAt(base, base + lv)
+end
+
 local function helperFoot(plot, post, i)
 	local p = post and G.helperPost(post)
+	local vf = villageHelperFoot(plot, p, i)
+	if vf then
+		return vf
+	end
 	if p and (p.stage or 0) >= 2 then
 		local y = G.Plots.size.Y
 		local mark = plot.model:FindFirstChild("HelperSpot" .. p.stage, true)

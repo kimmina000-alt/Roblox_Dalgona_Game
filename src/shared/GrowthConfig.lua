@@ -959,6 +959,8 @@ G.Plots = {
 ---------------------------------------------------------------- 마을 성장 가게 (1258 사용자 "성장 정식으로: 저장 + 레벨·돈 조건")
 -- stages[n] = n단계로 클 때 조건 (지금 단계 n-1에서). 값은 임시 (2단계 = 파라솔 값, 3단계 = 임대 레벨·보증금 근처, 4·5 = 기계·공장 무렵)
 G.StoreGrowth = {
+	-- 1258 마을 부지 진열 칸 수 = 그 단계 모델 안 Spot_Display 수 (3D 세션 tools/studio/store_spots_1258.lua). 칸 1~n이 Spot_Display1~n 자리
+	displaySlots = { 6, 6, 10, 14, 12 },
 	stages = {
 		[2] = { level = 2, price = 7500 },
 		[3] = { level = 3, price = 25000 },
@@ -1191,9 +1193,18 @@ function G.isWorkbenchSlot(i)
 	return type(i) == "number" and i >= W.first and i < W.first + W.slots
 end
 
+-- 1258 마을: 지금 성장 단계의 진열 칸 수
+function G.villageDisplaySlots(d)
+	local st = math.clamp(tonumber(d and d.storeStage) or 1, 1, 5)
+	return math.min(G.StoreGrowth.displaySlots[st] or 0, G.Sales.shelfSlots)
+end
+
 -- 진열 칸 수: 작업대 앞 6칸 + (가게가 열려 있으면) 산 진열장 단계만큼 + 진열 가구
 function G.shelfSlots(d)
 	local n = G.WorkbenchDisplay.slots
+	if G.Plots.villageSites then -- 1258 마을: 작업대 앞 + 성장 단계 진열 자리 (월세·진열장 단계·골목 진열 가구와 상관없음)
+		return n + G.villageDisplaySlots(d)
+	end
 	if not G.shopOpen(d) then
 		return n
 	end
@@ -1246,6 +1257,12 @@ end
 -- 지금 열린 칸 번호 목록 (채우는 순서): 작업대 앞 81~86 먼저, 가게가 열려 있으면 진열장 단계 칸 → 진열 가구 칸
 function G.openSlots(d)
 	local out = G.workbenchSlots()
+	if G.Plots.villageSites then
+		for k = 1, G.villageDisplaySlots(d) do
+			table.insert(out, k)
+		end
+		return out
+	end
 	if not G.shopOpen(d) then
 		return out
 	end
