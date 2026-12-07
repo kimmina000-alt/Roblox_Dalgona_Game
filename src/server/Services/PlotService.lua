@@ -267,6 +267,18 @@ local function fitVillage(m, index, cf, site)
 		local rel = panelBottom:ToObjectSpace(door:GetPivot())
 		door:PivotTo(bottomOf(fd) * rel)
 	end
+	-- 기계 자리 2·3·4단계 = 마을 Spots.MachineSlot<i>_2/_3/_4 (옛 하나짜리 MachineSlot은 2단계 자리)
+	for _, st in ipairs({ 2, 3, 4 }) do
+		local ms = villageSpot("MachineSlot" .. index .. "_" .. st)
+		if ms then
+			for _, name in ipairs(st == 2 and { "MachineSlot2", "MachineSlot" } or { "MachineSlot" .. st }) do
+				local sp = m:FindFirstChild(name)
+				if sp and sp:IsA("BasePart") then
+					sp.CFrame = bottomOf(ms) * CFrame.new(0, sp.Size.Y / 2, 0)
+				end
+			end
+		end
+	end
 	local cart = m:FindFirstChild("CartStandSpot", true)
 	local cs = villageSpot("Cart" .. index)
 	if cart and cart:IsA("BasePart") and cs then
