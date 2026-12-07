@@ -380,7 +380,7 @@ local function render()
 		{ name = "선반 진열대 2", level = 15, cost = 12000, slots = 50 },
 		{ name = "벽면 진열장", level = 20, cost = 30000, slots = 70 },
 	}
-	do
+	if not G.Plots.villageSites then -- 1258 사용자: 마을 가게 진열 칸 = 가게 성장 단계 (예전 진열장 업그레이드 줄 없음)
 		local tier = state.displayTier or 0
 		local now, nxt = DISPLAY[tier + 1], DISPLAY[tier + 2]
 		local title = string.format("🧺 %s · 진열 %d칸", now and now.name or "진열장", state.shelfSlots or (now and now.slots) or 0)

@@ -439,6 +439,8 @@ function GrowthService.action(player, what, a, b)
 			ok, msg = actionTrain(dd, a)
 		elseif what == "factorySkill" and type(a) == "string" then
 			ok, msg = Factory.buySkill(dd, a) -- 공장 손재주 한 단계 (D49, 공정 key)
+		elseif what == "displayUp" and G.Plots.villageSites then
+			ok, msg = false, "마을 가게 진열 칸은 가게를 키우면 늘어나요" -- 1258 사용자: 진열 칸 = 가게 성장 단계
 		elseif what == "displayUp" then
 			ok, msg = actionDisplayUp(player, dd) -- 진열장 단계 (D57)
 		elseif what == "storageUp" and type(a) == "string" then
