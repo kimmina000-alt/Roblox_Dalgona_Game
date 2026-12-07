@@ -1116,6 +1116,10 @@ G.Machine = {
 
 -- 가게 문이 열려 있나 (임대 중이고 월세 밀리지 않음, 또는 매입)
 function G.shopOpen(d)
+	-- 1258 마을 (사용자 결정): 마을 가게는 월세·임대와 상관없이 항상 열림
+	if G.Plots.villageSites then
+		return d ~= nil
+	end
 	local s = d and d.shop
 	if not s then
 		return false
@@ -1385,6 +1389,8 @@ G.Sales = {
 		-- 손님 NPC 모델 (CustomerRig): 원판 가운데 = 손(hand) + modelHold (+ 막대 길이만큼 위), 입 앞 = mouth + modelMouth
 		modelHold = Vector3.new(-0.1, 0, -0.45),
 		modelMouth = Vector3.new(0, -0.05, -0.35),
+		chestGap = 0.2, -- 1258: 모델 손님은 가슴 높이에 듦 (원판 윗끝 = 입 높이 - chestGap)
+		biteLift = 0.12, -- 한 입 먹을 때 들어 올리는 높이
 		cycle = 2.4, -- 한 입 주기(초)
 		bites = 4, -- 몇 입에 다 먹나
 		biteScale = 0.85, -- 한 입마다 크기

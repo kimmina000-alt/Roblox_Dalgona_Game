@@ -1583,6 +1583,9 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 									dd.shop.rentTimer -= G.Shop.rentEvery
 								end)
 								msg = string.format("월세 %s을 냈어요", G.won(G.Shop.rentAmount))
+							elseif G.Plots.villageSites then
+								-- 1258 마을: 가게는 항상 열림 → 문을 닫지 않고, 돈이 생기면 그때 냄
+								shop.rentTimer = G.Shop.rentEvery
 							else
 								Data.update(player, function(dd)
 									dd.shop.closed = true

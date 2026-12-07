@@ -465,11 +465,30 @@ local function buildDock(i)
 		local lp = cf:PointToObjectSpace(back.Position)
 		doorPos = Vector3.new(doorPos.X, doorPos.Y, lp.Z - 0.2)
 	end
-	marker(f, "DockDoor", cf * CFrame.lookAt(doorPos, doorPos + Vector3.new(0, 0, 1)), K.shutter.size)
-	local a, b = K.roller.from + shift, K.roller.to + shift
-	local mid = (a + b) / 2
-	marker(f, "DockRoller", cf * CFrame.lookAt(mid, mid + (b - a).Unit), Vector3.new(K.roller.width, 0.3, (b - a).Magnitude))
-	marker(f, "DockBoxPile", cf * CFrame.new(K.boxPile + shift), Vector3.new(4, 0.2, 4))
+	-- 1258 마을: 3D 세션 자리 부품 Spots.DockDoor<i>(문 크기·가운데, LookVector = 트럭 쪽, 속성 Hide = 문 안 세움)·DockRoller<i>·DockBoxPile<i>가 있으면 그 자리
+	local vDoor = villageDock and Plots.villageSpot("DockDoor" .. i)
+	local vRoller = villageDock and Plots.villageSpot("DockRoller" .. i)
+	local vPile = villageDock and Plots.villageSpot("DockBoxPile" .. i)
+	if vDoor then
+		local dm = marker(f, "DockDoor", vDoor.CFrame, vDoor.Size)
+		if vDoor:GetAttribute("Hide") then
+			dm:SetAttribute("Hide", true)
+		end
+	else
+		marker(f, "DockDoor", cf * CFrame.lookAt(doorPos, doorPos + Vector3.new(0, 0, 1)), K.shutter.size)
+	end
+	if vRoller then
+		marker(f, "DockRoller", vRoller.CFrame, Vector3.new(vRoller.Size.X, 0.3, vRoller.Size.Z))
+	else
+		local a, b = K.roller.from + shift, K.roller.to + shift
+		local mid = (a + b) / 2
+		marker(f, "DockRoller", cf * CFrame.lookAt(mid, mid + (b - a).Unit), Vector3.new(K.roller.width, 0.3, (b - a).Magnitude))
+	end
+	if vPile then
+		marker(f, "DockBoxPile", vPile.CFrame * CFrame.new(0, -vPile.Size.Y / 2 + 0.1, 0), Vector3.new(4, 0.2, 4))
+	else
+		marker(f, "DockBoxPile", cf * CFrame.new(K.boxPile + shift), Vector3.new(4, 0.2, 4))
+	end
 	-- 출고장 칠판 (UI 세션이 내 화면에서 SurfaceGui를 붙임, 면 = BoardFace "Front" = 뒷길 쪽, 길에서 보임)
 	local bp = K.board.pos
 	if villageDock then

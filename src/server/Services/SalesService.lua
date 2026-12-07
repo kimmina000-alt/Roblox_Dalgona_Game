@@ -1538,7 +1538,15 @@ local function stepEaters(dt)
 			hold = rig.hand + E.modelHold + Vector3.new(0, E.size * 0.75, 0)
 			mouth = rig.mouth + E.modelMouth
 		end
-		local p = hold:Lerp(mouth, k)
+		local p
+		if rig.fallback then
+			p = hold:Lerp(mouth, k)
+		else
+			-- 1258 사용자: 가슴 높이에 들고 먹음 (얼굴을 가리지 않게, 원판 윗끝이 입보다 chestGap 아래). 한 입 = 입 쪽으로 살짝 들어 올림
+			local top = mouth.Y - (E.chestGap or 0.2) - E.size / 2
+			local chest = Vector3.new((hold.X + mouth.X) / 2, math.min(hold.Y, top), (hold.Z + mouth.Z) / 2)
+			p = chest + Vector3.new(0, (E.biteLift or 0.12) * k, -0.08 * k)
+		end
 		-- 원판을 세워 막대는 아래 (로컬 +Z → 아래), 모양 면은 밖(손님 앞쪽 = 보는 사람 쪽, 1256 시험: 예전엔 손님 얼굴 쪽이라 앞에서 민짜로 보였음)
 		local discCF = root * CFrame.new(p) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(90), 0, 0)
 		e.look:PivotTo(discCF)

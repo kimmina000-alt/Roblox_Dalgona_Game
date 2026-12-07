@@ -291,7 +291,7 @@ local function render()
 	end
 	local SH = G.Shop
 	local shop = gr.shop or { state = "stall" }
-	local shopOpen = shop.state == "owned" or (shop.state == "rented" and not shop.closed)
+	local shopOpen = G.Plots.villageSites == true or shop.state == "owned" or (shop.state == "rented" and not shop.closed) -- 1258 마을: 항상 열림
 	local lockText = shop.state == "stall" and "가게 임대 필요" or "문 닫힘"
 	local order = 0
 	local function nextOrder()
