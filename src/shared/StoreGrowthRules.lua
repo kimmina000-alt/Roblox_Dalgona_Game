@@ -17,6 +17,10 @@ R.GROUPS = {
 	{ id = "color3", name = "색 3" }, -- 1230 2차 사용자: color1~4로 세분화
 	{ id = "color4", name = "색 4" },
 	{ id = "wall", name = "벽" },
+	-- 1260 사용자 "5단계 가게 내벽, 외벽 메테리얼 따로 분리함. 둘 다 꾸미기에서 따로 설정": 5단계 모델 MatGroup wallIn·wallOut.
+	-- 안 골랐으면 "벽" 색을 따라감 (R.pick). 창에는 지금 건물에 내벽·외벽 부품이 있을 때만 "벽" 대신 이 둘이 보임
+	{ id = "wallIn", name = "내벽", split = "wall" },
+	{ id = "wallOut", name = "외벽", split = "wall" },
 	{ id = "light", name = "조명" },
 	{ id = "parasol", name = "파라솔" },
 }
@@ -37,9 +41,30 @@ R.PALETTE = {
 -- 텍스처(무늬)를 살린 채 색만 바꾸는 재질 (1230 3차 사용자 "나무는 나뭇결 살리고 색만"): SurfaceAppearance.Color로 물들임
 R.KEEP_TEXTURE = { ["wood.001"] = true }
 
+R.PALETTE.wallIn = R.PALETTE.wall
+R.PALETTE.wallOut = R.PALETTE.wall
+
+-- 나눠진 재질 → 따라갈 재질 (wallIn·wallOut → wall)
+R.SPLIT_OF = {}
+for _, g in ipairs(R.GROUPS) do
+	if g.split then
+		R.SPLIT_OF[g.id] = g.split
+	end
+end
+
 function R.color(group, idx)
 	local list = R.PALETTE[group]
 	return list and idx and list[idx]
+end
+
+-- 저장된 색 번호(colors = { [MatGroup] = 번호 })에서 그 재질에 쓸 번호. 내벽·외벽을 안 골랐으면(nil) 벽 번호를 따름.
+-- 0 = 일부러 "기본"(원래 모습)을 고른 것 (벽 색을 따라가지 않음)
+function R.pick(colors, group)
+	local v = colors and colors[group]
+	if v == nil and R.SPLIT_OF[group] then
+		v = colors and colors[R.SPLIT_OF[group]]
+	end
+	return v
 end
 
 -- 시험 자리에 놓을 수 있는 가구 (ServerStorage.Assets.Furniture.<asset>, 바닥에 놓는 것만)

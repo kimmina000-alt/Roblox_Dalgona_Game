@@ -130,8 +130,8 @@ local curGroup = R.GROUPS[1].id
 local refreshColors
 
 for i, g in ipairs(R.GROUPS) do
-	-- 8개(나무·색 1~4·벽·조명·파라솔, 1230 3차에 검정 뺌)가 한 줄에: 쪽 너비 590 ≥ 8 × 68 + 7 × 5
-	local b = UI.button({ Text = g.name, Color = C.grey, TextSize = 16, Size = UDim2.fromOffset(68, 42), LayoutOrder = i, ZIndex = Z, Parent = groupRow })
+	-- 한 줄에 다 들어가게: 쪽 너비 590 ≥ 9 × 60 + 8 × 5 (1260: 5단계는 벽 대신 내벽·외벽이 보여 최대 9개)
+	local b = UI.button({ Text = g.name, Color = C.grey, TextSize = 16, Size = UDim2.fromOffset(60, 42), LayoutOrder = i, ZIndex = Z, Parent = groupRow })
 	groupBtns[g.id] = b
 	b.MouseButton1Click:Connect(function()
 		curGroup = g.id
@@ -153,8 +153,34 @@ local function groupPresent(gid)
 	return false
 end
 
+-- 1260: 지금 건물에 내벽·외벽 부품이 있으면 "벽" 대신 "내벽"·"외벽" 버튼 (벽 부품도 따로 있으면 셋 다)
+local function groupShown(gid)
+	local anySplit = false
+	for sid in pairs(R.SPLIT_OF) do
+		if groupPresent(sid) and folder and folder:FindFirstChild("Stage" .. tostring(st and st.stage)) then
+			anySplit = true
+		end
+	end
+	if R.SPLIT_OF[gid] then
+		return anySplit
+	elseif gid == "wall" and anySplit then
+		local m = folder and folder:FindFirstChild("Stage" .. tostring(st and st.stage))
+		for _, d in ipairs(m and m:GetDescendants() or {}) do
+			if d:IsA("BasePart") and d:GetAttribute("MatGroup") == "wall" then
+				return true
+			end
+		end
+		return false
+	end
+	return true
+end
+
 refreshColors = function()
+	if not groupShown(curGroup) then
+		curGroup = R.SPLIT_OF[curGroup] or "wallIn" -- 벽 ↔ 내벽 (단계가 바뀌어 버튼이 바뀌었을 때)
+	end
 	for gid, b in pairs(groupBtns) do
+		b.Visible = groupShown(gid)
 		UI.setButton(b, { Color = gid == curGroup and C.teal or C.grey })
 	end
 	for _, c in ipairs(swatchRow:GetChildren()) do
@@ -162,7 +188,7 @@ refreshColors = function()
 			c:Destroy()
 		end
 	end
-	local picked = st and st.colors and st.colors[curGroup] or 0
+	local picked = R.pick(st and st.colors, curGroup) or 0 -- 1260: 내벽·외벽을 안 골랐으면 벽 색이 골라진 것으로 보임
 	local list = R.PALETTE[curGroup] or {}
 	for idx = 0, #list do
 		local col = list[idx] or C.cream

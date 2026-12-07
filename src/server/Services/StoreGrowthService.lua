@@ -211,7 +211,7 @@ local function paint(m, colors)
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
 			local g = d:GetAttribute("MatGroup")
-			local c = g and R.color(g, colors[g])
+			local c = g and R.color(g, R.pick(colors, g)) -- 1260: 내벽·외벽은 안 골랐으면 벽 색
 			if g and R.PALETTE[g] then
 				if d:GetAttribute("OrigColor") == nil then
 					d:SetAttribute("OrigColor", d.Color)
@@ -851,7 +851,27 @@ function StoreGrowth.start()
 				if idx < 0 or idx > #R.PALETTE[g] then
 					return fail("없는 색")
 				end
-				colors[g] = idx > 0 and idx or nil
+				-- 1260: 내벽·외벽은 "기본"(0)도 적어 둠 (안 적으면 벽 색을 따라감)
+				if R.SPLIT_OF[g] then
+					colors[g] = idx
+				else
+					colors[g] = idx > 0 and idx or nil
+				end
+				-- 1260: 내벽·외벽이 없는 단계(1~4)에서 벽을 고르면 내벽·외벽도 같이 따라가게 (5단계에서 둘 다 같은 색)
+				if g == "wall" and current then
+					local split = false
+					for _, d in ipairs(current:GetDescendants()) do
+						if d:IsA("BasePart") and R.SPLIT_OF[d:GetAttribute("MatGroup") or ""] then
+							split = true
+							break
+						end
+					end
+					if not split then
+						for sg in pairs(R.SPLIT_OF) do
+							colors[sg] = nil
+						end
+					end
+				end
 				if current then
 					paint(current, colors)
 				end
