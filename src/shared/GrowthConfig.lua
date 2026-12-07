@@ -960,7 +960,7 @@ G.Plots = {
 -- stages[n] = n단계로 클 때 조건 (지금 단계 n-1에서). 값은 임시 (2단계 = 파라솔 값, 3단계 = 임대 레벨·보증금 근처, 4·5 = 기계·공장 무렵)
 G.StoreGrowth = {
 	-- 1258 마을 부지 진열 칸 수 = 그 단계 모델 안 Spot_Display 수 (3D 세션 tools/studio/store_spots_1258.lua). 칸 1~n이 Spot_Display1~n 자리
-	displaySlots = { 6, 6, 10, 14, 12 },
+	displaySlots = { 6, 6, 10, 14, 14 }, -- 1258 사용자: 5단계도 4단계보다 줄지 않게 (3D 세션 Stage5 Spot_Display 14칸)
 	stages = {
 		[2] = { level = 2, price = 7500 },
 		[3] = { level = 3, price = 25000 },

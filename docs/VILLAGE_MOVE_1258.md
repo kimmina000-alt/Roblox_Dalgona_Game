@@ -13,7 +13,7 @@
 | 기계 2·3·4단계 | `Spots.MachineSlot<i>_2/_3/_4` | PlotService.fitVillage |
 | 공장 문·공장 부지 | `Spots.FactoryDoor<i>`, `Spots.FactoryLot<i>` | PlotService, FactoryDisplay |
 | 납품 트럭 | `Spots.DeliveryDock<i>`(멈춤)·`TruckSpawn<i>`·`TruckExit<i>`, 칠판은 납품 자리 옆. 셔터 문·롤러·상자 더미는 `Spots.DockDoor<i>` 등이 있으면 그 자리 | DeliveryService.buildDock |
-| 진열 칸 | 지금 단계 모델 안 `Spot_Display1..n` (칸 수 = `G.StoreGrowth.displaySlots[단계]`), 작업대 칸은 그대로 | SalesService.villageDisplay, G.villageDisplaySlots |
+| 진열 칸 | 지금 단계 모델 안 `Spot_Display1..n` (칸 수 = `G.StoreGrowth.displaySlots[단계]` = 6·6·10·14·14), 작업대 칸은 그대로 | SalesService.villageDisplay, G.villageDisplaySlots |
 | 손님 | 광장 `Spots.CustomerSpawn<i>` → (`CustomerPath<i>_k`) → 단계 모델 `Spot_Customer` 줄 → `CustomerExit<i>`. 주문 손님 = `Spot_OrderSeat` | SalesService |
 | 알바생 | 단계 모델 `Spot_Helper1..3`, 계산 = `Spot_Cashier`. 단계가 바뀌면 다시 세움 | GrowthService.villageHelperFoot·syncHelpers |
 | 처음 나타나는 자리 | 마을 입구(`Spots.VillageSpawn`), 부지를 받으면 내 부지 앞 | VillageService |
