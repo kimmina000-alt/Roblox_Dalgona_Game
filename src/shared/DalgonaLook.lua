@@ -5,7 +5,7 @@
 -- DalgonaLook.build(item, opts 또는 지름) → Model (PrimaryPart = "Disc", 피벗 = 원판 가운데)
 --   opts.diameter (기본 1.0), opts.upright = true면 세워서(원판 면이 +Z, 막대는 아래), 아니면 눕혀서(면이 위 +Y, 막대는 +Z)
 --   opts.stick (기본 true) 막대, opts.anchored (기본 true)
--- 모양 선은 CutterShapes 바깥선을 간추려 짧은 선분 몇 개로 (진열대 10칸 × 여러 가게라 부품 수를 아낌)
+-- 모양 선은 CutterShapes 바깥선 + 안쪽 구멍 + 장식선을 꼭짓점 살려 간추린 짧은 선분으로 (2026-12-07, 합계 SEG_BUDGET개 이하)
 
 local CutterShapes = require(script.Parent:WaitForChild("CutterShapes"))
 
@@ -25,50 +25,190 @@ local GROOVE = Color3.fromRGB(110, 62, 26)
 local STICK = Color3.fromRGB(232, 212, 172)
 local BAG = Color3.fromRGB(245, 250, 255)
 local TIE = Color3.fromRGB(226, 176, 52)
-local MAX_SEGS = 18 -- 모양 선분 수 최대
+local OUT_MAX = 60 -- 바깥선 선분 최대
+local SEG_BUDGET = 80 -- 바깥선 + 안쪽 구멍 + 장식선 선분 합계 최대 (진열대 10칸 × 여러 가게라 부품 수를 아낌, 보통 도안은 10~40개)
 
+-- 꼭짓점을 살리는 간추리기 (Douglas-Peucker). 열린 선 pts[1..n]에서 남길 점 목록
+local function simplifyOpen(pts, eps)
+	local n = #pts
+	if n <= 2 then
+		return { table.unpack(pts) }
+	end
+	local keep = { [1] = true, [n] = true }
+	local stack = { { 1, n } }
+	while #stack > 0 do
+		local seg = table.remove(stack)
+		local i0, i1 = seg[1], seg[2]
+		local a, b = pts[i0], pts[i1]
+		local dx, dy = b[1] - a[1], b[2] - a[2]
+		local L = math.sqrt(dx * dx + dy * dy)
+		local best, bi = -1, nil
+		for i = i0 + 1, i1 - 1 do
+			local p = pts[i]
+			local d
+			if L < 1e-9 then
+				d = math.sqrt((p[1] - a[1]) ^ 2 + (p[2] - a[2]) ^ 2)
+			else
+				d = math.abs(dx * (a[2] - p[2]) - dy * (a[1] - p[1])) / L
+			end
+			if d > best then
+				best, bi = d, i
+			end
+		end
+		if bi and best > eps then
+			keep[bi] = true
+			table.insert(stack, { i0, bi })
+			table.insert(stack, { bi, i1 })
+		end
+	end
+	local out = {}
+	for i = 1, n do
+		if keep[i] then
+			table.insert(out, pts[i])
+		end
+	end
+	return out
+end
+
+-- 닫힌 선: 서로 가장 먼 두 점에서 나눠 두 열린 선으로 간추림 (꼭짓점이 시작점이라 빠지는 일 없음)
+local function simplifyClosed(pts, eps)
+	local n = #pts
+	if n <= 4 then
+		return { table.unpack(pts) }
+	end
+	local i0, far = 1, -1
+	for i = 1, n do -- 중심에서 가장 먼 점 (보통 꼭짓점)
+		local d = pts[i][1] ^ 2 + pts[i][2] ^ 2
+		if d > far then
+			far, i0 = d, i
+		end
+	end
+	local i1, far2 = i0, -1
+	for i = 1, n do
+		local d = (pts[i][1] - pts[i0][1]) ^ 2 + (pts[i][2] - pts[i0][2]) ^ 2
+		if d > far2 then
+			far2, i1 = d, i
+		end
+	end
+	local function run(from, to) -- from → to 순서 (감아 돎)
+		local r = {}
+		local i = from
+		while true do
+			table.insert(r, pts[i])
+			if i == to then
+				break
+			end
+			i = i % n + 1
+		end
+		return r
+	end
+	local a = simplifyOpen(run(i0, i1), eps)
+	local b = simplifyOpen(run(i1, i0), eps)
+	local out = {}
+	for i = 1, #a do
+		table.insert(out, a[i])
+	end
+	for i = 2, #b - 1 do
+		table.insert(out, b[i])
+	end
+	return out
+end
+
+-- 도안 → 선 목록 { { pts, closed, inner } }, r = 바깥선 최대 거리 (원판 반지름 비율 맞춤용)
 local outlineCache = {}
 local function outlineFor(id)
 	if outlineCache[id] ~= nil then
 		return outlineCache[id] or nil
 	end
-	local pts = nil
+	local shape = nil
 	for _, s in ipairs(CutterShapes) do
 		if s.id == id then
-			pts = s.outline
+			shape = s
 			break
 		end
 	end
-	if not pts or #pts < 3 then
+	if not shape or not shape.outline or #shape.outline < 3 then
 		outlineCache[id] = false
 		return nil
 	end
-	-- 둘레를 고르게 MAX_SEGS개 점으로 다시 뽑음 (모양은 유지, 부품 수는 줄임)
-	local n = #pts
-	local lens, total = {}, 0
-	for i = 1, n do
-		local a, b = pts[i], pts[i % n + 1]
-		lens[i] = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
-		total += lens[i]
-	end
-	local k = math.min(MAX_SEGS, n)
-	local out, seg, acc = {}, 1, 0
-	for j = 0, k - 1 do
-		local want = total * j / k
-		while seg < n and acc + lens[seg] < want do
-			acc += lens[seg]
-			seg += 1
-		end
-		local a, b = pts[seg], pts[seg % n + 1]
-		local t = lens[seg] > 1e-6 and (want - acc) / lens[seg] or 0
-		table.insert(out, { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t })
-	end
-	-- 바깥선 크기 → 원판 반지름 비율로 맞출 수 있게 최대 거리
 	local r = 0
-	for _, p in ipairs(out) do
+	for _, p in ipairs(shape.outline) do
 		r = math.max(r, math.sqrt(p[1] * p[1] + p[2] * p[2]))
 	end
-	outlineCache[id] = { pts = out, r = r }
+	local function segCount(pts, closed)
+		return closed and #pts or (#pts - 1)
+	end
+	-- 바깥선: 오차를 키워 가며 OUT_MAX개 안으로 (별·하트 같은 작은 도안은 원래 점 그대로)
+	local eps = r * 0.015
+	local outer
+	for _ = 1, 30 do
+		outer = simplifyClosed(shape.outline, eps)
+		if #outer <= OUT_MAX then
+			break
+		end
+		eps *= 1.2
+	end
+	local lines = { { pts = outer, closed = true, inner = false } }
+	local total = #outer
+	-- 안쪽 구멍(닫힘) + 장식선(closed 표시). 너무 작은 조각은 뺌
+	local pieces = {}
+	local function addPiece(pts, closed)
+		if #pts < 2 then
+			return
+		end
+		local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, p in ipairs(pts) do
+			x0, x1 = math.min(x0, p[1]), math.max(x1, p[1])
+			y0, y1 = math.min(y0, p[2]), math.max(y1, p[2])
+		end
+		local size = math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2)
+		if size >= r * 0.05 then
+			table.insert(pieces, { pts = pts, closed = closed, size = size })
+		end
+	end
+	for _, h in ipairs(shape.holes or {}) do
+		addPiece(h, true)
+	end
+	for _, l in ipairs(shape.lines or {}) do
+		local pts = {}
+		for _, p in ipairs(l) do
+			table.insert(pts, p)
+		end
+		addPiece(pts, l.closed == true)
+	end
+	table.sort(pieces, function(x, y)
+		return x.size > y.size
+	end)
+	-- 모든 조각을 같은 비율로 간추려 예산 안에 넣음 (양쪽 눈처럼 짝이 한쪽만 빠지지 않게). 그래도 넘치면 가장 작은 조각부터 뺌
+	while #pieces > 0 do
+		local fits, got = false, nil
+		local f = 0.05
+		for _ = 1, 8 do
+			got = {}
+			local n = 0
+			for _, pc in ipairs(pieces) do
+				local e = math.max(r * 0.012, pc.size * f)
+				local q = pc.closed and simplifyClosed(pc.pts, e) or simplifyOpen(pc.pts, e)
+				if not (pc.closed and #q < 3) then
+					table.insert(got, { pts = q, closed = pc.closed, inner = true })
+					n += segCount(q, pc.closed)
+				end
+			end
+			if total + n <= SEG_BUDGET then
+				fits = true
+				break
+			end
+			f *= 1.4
+		end
+		if fits then
+			for _, g in ipairs(got) do
+				table.insert(lines, g)
+			end
+			break
+		end
+		table.remove(pieces)
+	end
+	outlineCache[id] = { lines = lines, r = r }
 	return outlineCache[id]
 end
 
@@ -133,15 +273,19 @@ function DalgonaLook.build(item, opts)
 			local k = R * 0.72 / o.r
 			local w = math.max(0.02, D * 0.035)
 			local y = T / 2 + 0.004
-			local n = #o.pts
-			for i = 1, n do
-				local a, b = o.pts[i], o.pts[i % n + 1]
-				-- 모양 좌표: x 오른쪽, y 위쪽(눕힌 원판에서는 -Z)
-				local pa = Vector3.new(a[1] * k, y, -a[2] * k)
-				local pb = Vector3.new(b[1] * k, y, -b[2] * k)
-				local len = (pb - pa).Magnitude
-				if len > 1e-3 then
-					part(m, "Groove", Vector3.new(w, 0.01, len + w * 0.6), base * CFrame.lookAt((pa + pb) / 2, pb), GROOVE, { Anchored = anchored })
+			for _, l in ipairs(o.lines) do
+				local lw = l.inner and w * 0.8 or w
+				local n = #l.pts
+				for i = 1, (l.closed and n or n - 1) do
+					local a, b = l.pts[i], l.pts[i % n + 1]
+					-- 모양 좌표: x 오른쪽, y 위쪽(눕힌 원판에서는 -Z)
+					local pa = Vector3.new(a[1] * k, y, -a[2] * k)
+					local pb = Vector3.new(b[1] * k, y, -b[2] * k)
+					local len = (pb - pa).Magnitude
+					if len > 1e-3 then
+						-- 양 끝을 선 굵기만큼 늘려 꺾인 꼭짓점이 비지 않게
+						part(m, "Groove", Vector3.new(lw, 0.01, len + lw), base * CFrame.lookAt((pa + pb) / 2, pb), GROOVE, { Anchored = anchored })
+					end
 				end
 			end
 		end
