@@ -456,6 +456,9 @@ local function spawnFurn(i, info, f)
 	if not (cat and plot) then
 		return nil
 	end
+	if plot.model:GetAttribute("Village") then
+		return nil -- 1258 (Q10 꾸미기 하나로): 마을 부지에서는 산 가구가 보관함에 있다가 성장 가게 [꾸미기]로 놓음 (StoreGrowthService)
+	end
 	local key = "f" .. tostring(f.id)
 	if info.items[key] then
 		return info.items[key]

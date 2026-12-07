@@ -481,7 +481,7 @@ local function openShopMode(mode)
 	local title = shop:FindFirstChild("Title")
 	local t = title and title:FindFirstChild("Text")
 	if t then
-		t.Text = mode == "phone" and string.format("📞 전화 주문 (배달비 %d%%)", math.floor(PHONE_FEE * 100 + 0.5)) or "🏪 골목 슈퍼 · 장보기"
+		t.Text = mode == "phone" and string.format("📞 전화 주문 (배달비 %d%%)", math.floor(PHONE_FEE * 100 + 0.5)) or "🏪 슈퍼 · 장보기"
 	end
 	shopMsg.Text = ""
 	refreshButtons()

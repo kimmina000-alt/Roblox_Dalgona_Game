@@ -256,9 +256,14 @@ arrowText.Parent = arrow
 
 -- 1224: 슈퍼 버튼이 없어져서(사용자 "슈퍼로 가는 버튼 없어도 돼") 슈퍼를 직접 가리킴 = 골목 슈퍼 문(MarketDoor, 없으면 MarketSpot)
 local function marketDoor()
-	local alley = workspace:FindFirstChild("Alley")
-	local m = alley and alley:FindFirstChild("AlleyMarket")
-	local p = m and (m:FindFirstChild("MarketDoor", true) or m:FindFirstChild("MarketSpot", true))
+	-- 1258 마을로 옮기기: 마을 슈퍼(VillageShops.VillageMarket)가 먼저, 없으면 골목 슈퍼
+	local vs = workspace:FindFirstChild("VillageShops")
+	local m = vs and vs:FindFirstChild("VillageMarket")
+	if not m then
+		local alley = workspace:FindFirstChild("Alley")
+		m = alley and alley:FindFirstChild("AlleyMarket")
+	end
+	local p = m and (m:FindFirstChild("MarketDoor", true) or m:FindFirstChild("Mk_Pt_Door", true) or m:FindFirstChild("MarketSpot", true))
 	return p and p:IsA("BasePart") and p or nil
 end
 
@@ -336,7 +341,7 @@ end
 
 -- 1214 (D77, GDD 25-4): 새 단계 글 자리 (StoryText·GrowthConfig에 아직 없을 때만)
 local FALLBACK = {
-	buy = "먼저 골목 슈퍼에 걸어가서 설탕이랑 소다를 사 보세요",
+	buy = "먼저 마을 슈퍼에 걸어가서 설탕이랑 소다를 사 보세요",
 	presser = "돈이 모였어요! 슈퍼에서 누름판을 사면 납작하게 눌러 팔 수 있어요",
 	cutters = "모양틀을 사면 별·하트 같은 모양을 찍을 수 있어요",
 }

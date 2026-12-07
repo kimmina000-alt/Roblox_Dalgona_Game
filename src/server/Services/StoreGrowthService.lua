@@ -433,7 +433,7 @@ function StoreGrowth.start()
 			end
 			local furn = {}
 			for _, f in ipairs(items) do
-				table.insert(furn, { key = f.key, x = f.x, z = f.z, r = f.r, hx = f.hx, hz = f.hz })
+				table.insert(furn, { key = f.key, x = f.x, z = f.z, r = f.r, hx = f.hx, hz = f.hz, fid = f.fid })
 			end
 			local cols = {}
 			for g, v in pairs(colors) do
@@ -556,9 +556,17 @@ function StoreGrowth.start()
 				busy = false
 				info = nil -- 예전 단계 가구를 옮기지 않게 (저장된 자리 그대로)
 				place(math.clamp(math.floor(tonumber(d.storeStage) or 1), 1, MAX_STAGE), false)
+				-- 놓은 가구 = 산 가구(furniture) 중 하나 (fid). 팔았거나 없는 가구면 빼고, 같은 가구를 두 번 놓지 않음
+				local owned, used = {}, {}
+				for _, of in ipairs(type(d.furniture) == "table" and d.furniture or {}) do
+					if type(of) == "table" and of.id ~= nil then
+						owned[of.id] = of.k
+					end
+				end
 				for _, e in ipairs(type(dec.furn) == "table" and dec.furn or {}) do
-					if type(e) == "table" and #items < R.MAX_FURNITURE then
-						spawnItem(e.key, tonumber(e.x), tonumber(e.z), tonumber(e.r), tonumber(e.hx), tonumber(e.hz))
+					if type(e) == "table" and #items < R.MAX_FURNITURE and e.fid ~= nil and owned[e.fid] == e.key and not used[e.fid] then
+						used[e.fid] = true
+						spawnItem(e.key, tonumber(e.x), tonumber(e.z), tonumber(e.r), tonumber(e.hx), tonumber(e.hz), e.fid)
 					end
 				end
 				loading = false
@@ -717,14 +725,42 @@ function StoreGrowth.start()
 		end)
 
 		---------------------------------------------------------------- 꾸미기 요청
+		-- 1258 (Q10 꾸미기 하나로): 마을 자리 = 산 가구 중 아직 안 놓은 것(보관함)만 놓을 수 있음. 반환: { [fid] = key }
+		local function storageOf()
+			local d = owner and Data and Data.get(owner)
+			if not d then
+				return {}
+			end
+			local used = {}
+			for _, f in ipairs(items) do
+				if f.fid ~= nil then
+					used[f.fid] = true
+				end
+			end
+			local out = {}
+			for _, of in ipairs(type(d.furniture) == "table" and d.furniture or {}) do
+				if type(of) == "table" and of.id ~= nil and not used[of.id] then
+					out[of.id] = of.k
+				end
+			end
+			return out
+		end
+
 		function S.state()
 			local list = {}
 			for _, f in ipairs(items) do
 				table.insert(list, { id = f.id, key = f.key, x = f.x, z = f.z, r = f.r, hx = f.hx, hz = f.hz })
 			end
 			local catalog = {}
+			local store = nil
+			if plotIndex and Data then
+				store = {} -- [key] = 보관함 개수
+				for _, key in pairs(storageOf()) do
+					store[key] = (store[key] or 0) + 1
+				end
+			end
 			for _, c in ipairs(R.FURNITURE) do
-				if furnAssets and furnAssets:FindFirstChild(c.key) then
+				if furnAssets and furnAssets:FindFirstChild(c.key) and (not store or (store[c.key] or 0) > 0) then
 					table.insert(catalog, c.key)
 				end
 			end
@@ -737,6 +773,7 @@ function StoreGrowth.start()
 				colors = colors,
 				furn = list,
 				catalog = catalog,
+				store = store, -- 1258: 마을 자리면 { [가구 key] = 보관함 개수 } (가구는 가구 상점에서 삼)
 				need = plotIndex and Data and G.StoreGrowth and G.StoreGrowth.stages[stage + 1] or nil, -- 1258: 다음 단계 조건 { level, price }
 			}
 		end
@@ -759,7 +796,7 @@ function StoreGrowth.start()
 		S.fail = fail
 
 		-- 가구 하나 놓기 (꾸미기 "add"·저장 불러오기 같이 씀). 자리 x, z = 자리 기준 로컬, r = 0~3
-		function spawnItem(key, x, z, r, hx, hz)
+		function spawnItem(key, x, z, r, hx, hz, fid)
 			local tpl = type(key) == "string" and furnAssets and furnAssets:FindFirstChild(key)
 			if not (tpl and x and z and info) then
 				return nil
@@ -772,6 +809,7 @@ function StoreGrowth.start()
 				r = math.floor(r or 0) % 4,
 				hx = hx or R.SNAP,
 				hz = hz or R.SNAP,
+				fid = fid, -- 1258: 산 가구 번호 (d.furniture[].id)
 			}
 			nextId += 1
 			local m = tpl:Clone()
@@ -841,11 +879,22 @@ function StoreGrowth.start()
 					hx = math.ceil(size.X / 2 / R.SNAP) * R.SNAP,
 					hz = math.ceil(size.Z / 2 / R.SNAP) * R.SNAP,
 				}
+				local fid = nil
+				if plotIndex and Data then
+					for id, k in pairs(storageOf()) do
+						if k == key and (fid == nil or id < fid) then
+							fid = id
+						end
+					end
+					if fid == nil then
+						return fail("보관함에 없는 가구예요 (가구 상점에서 사요)")
+					end
+				end
 				local x, z = R.findSpot(info, items, probe, info.cx, info.cz, 0)
 				if not x then
 					return fail("놓을 빈자리가 없어요")
 				end
-				local f = spawnItem(key, x, z, 0, probe.hx, probe.hz)
+				local f = spawnItem(key, x, z, 0, probe.hx, probe.hz, fid)
 				if not f then
 					return fail("없는 가구")
 				end

@@ -31,13 +31,19 @@ local function toast(text)
 	end
 end
 
+-- 1258 마을로 옮기기: 집(부지)이 마을이라 마을 슈퍼(Workspace.VillageShops.VillageMarket)가 먼저, 없으면 골목 슈퍼
 local function market()
+	local vs = workspace:FindFirstChild("VillageShops")
+	local vm = vs and vs:FindFirstChild("VillageMarket")
+	if vm then
+		return vm
+	end
 	local alley = workspace:FindFirstChild("Alley")
 	return alley and alley:FindFirstChild("AlleyMarket")
 end
 local function findTarget()
 	local m = market()
-	local p = m and (m:FindFirstChild("MarketDoor", true) or m:FindFirstChild("MarketSpot", true))
+	local p = m and (m:FindFirstChild("MarketDoor", true) or m:FindFirstChild("Mk_Pt_Door", true) or m:FindFirstChild("MarketSpot", true))
 	return p and p:IsA("BasePart") and p or nil
 end
 
@@ -142,7 +148,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local flat = Vector3.new(target.Position.X - root.Position.X, 0, target.Position.Z - root.Position.Z)
 	if flat.Magnitude < ARRIVE then
 		setGuide(false)
-		toast("골목 슈퍼에 왔어요! 계산대에서 장을 봐요")
+		toast("슈퍼에 왔어요! 계산대에서 장을 봐요")
 		return
 	end
 	-- 1.5초마다 다시 계산 (걸어가면서 갱신)
