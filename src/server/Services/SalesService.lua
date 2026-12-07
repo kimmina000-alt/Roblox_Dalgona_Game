@@ -1348,7 +1348,7 @@ local function walk(model, points, onArrive)
 			table.remove(walkers, i)
 		end
 	end
-	table.insert(walkers, { model = model, points = points, seg = 1, dist = 0, onArrive = onArrive, t = 0 })
+	table.insert(walkers, { model = model, points = points, seg = 1, dist = 0, onArrive = onArrive, t = 0, phase = 0 })
 end
 
 local function stepWalkers(dt)
@@ -1371,19 +1371,60 @@ local function stepWalkers(dt)
 		local done = w.dist >= len
 		local alpha = len > 0 and math.min(w.dist / len, 1) or 1
 		local pos = a:Lerp(b, alpha)
-		local bob = done and 0 or math.abs(math.sin(w.t * 9)) * 0.18
+		-- 2026-12-07 (1252) 걷는 모션: 걸음 박자를 걸은 거리에 묶음 → 발이 땅에서 미끄러지지 않음.
+		--   한 걸음(다리 하나가 앞→뒤) 보폭 = 2 × 다리 길이 × sin(흔드는 각) → 그만큼 가면 위상 π.
+		--   몸은 두 다리가 모일 때(위상 0, π) 가장 높고 벌어질 때 낮음, 디딘 다리 쪽으로 살짝 기울고 앞으로 조금 숙임.
+		--   방향은 꺾이는 곳에서 한 번에 돌지 않고 부드럽게 돔. 걷기 시작은 0.2초 동안 흔들기가 커짐.
+		local rig = rigs[w.model]
+		local W = SALES.walk
+		local leg = rig and rig.parts.LegL and rig.parts.LegL.joint.Y or 1.1
+		local stride = math.max(2 * leg * math.sin(SALES.walkSwing), 0.3)
+		w.phase += math.pi * SALES.walkSpeed * dt / stride
+		local amp = done and 0 or math.min(w.t / W.easeIn, 1)
+		local s, c = math.sin(w.phase), math.cos(w.phase)
+		local scale = (rig and rig.height or 3.7) / 3.7
+		local bob = amp * W.bob * scale * math.abs(c)
 		local dir = (b - a)
-		local look = dir.Magnitude > 0.01 and CFrame.lookAt(pos, pos + Vector3.new(dir.X, 0, dir.Z)) or CFrame.new(pos)
-		w.model:PivotTo(look + Vector3.new(0, bob, 0))
+		local flat = Vector3.new(dir.X, 0, dir.Z)
+		if flat.Magnitude > 0.01 then
+			local want = math.atan2(-flat.X, -flat.Z)
+			if not w.yaw then
+				w.yaw = want
+			else
+				local d = (want - w.yaw + math.pi) % (2 * math.pi) - math.pi
+				w.yaw += d * math.min(1, W.turnRate * dt)
+			end
+		end
+		local look = CFrame.new(pos) * CFrame.Angles(0, w.yaw or 0, 0)
+		w.model:PivotTo(look * CFrame.new(0, bob, 0) * CFrame.Angles(-math.rad(W.lean) * amp, 0, math.rad(W.sway) * s * amp))
 		-- 다리·팔 흔들기 (관절 점 기준, 서면 제자리). 먹는 중이면 오른팔은 먹기가 움직임
-		if rigs[w.model] then
-			local swing = done and 0 or math.sin(w.t * 9) * SALES.walkSwing
+		if rig then
+			local swing = s * SALES.walkSwing * amp
 			local rootCF = w.model.PrimaryPart.CFrame
 			poseLimb(w.model, "LegL", rootCF, CFrame.Angles(swing, 0, 0))
 			poseLimb(w.model, "LegR", rootCF, CFrame.Angles(-swing, 0, 0))
-			poseLimb(w.model, "ArmL", rootCF, CFrame.Angles(-swing * 0.8, 0, 0))
+			poseLimb(w.model, "ArmL", rootCF, CFrame.Angles(-swing * W.arm, 0, 0))
 			if not eaters[w.model] then
-				poseLimb(w.model, "ArmR", rootCF, CFrame.Angles(swing * 0.8, 0, 0))
+				poseLimb(w.model, "ArmR", rootCF, CFrame.Angles(swing * W.arm, 0, 0))
+			end
+			if w.model:FindFirstChild("Head") and rig.parts.Head then
+				poseLimb(w.model, "Head", rootCF, CFrame.Angles(0, 0, -math.rad(W.sway) * 0.6 * s * amp))
+			end
+		end
+		if done then
+			-- 멈추면 바로 선 자세 (기울기·흔들기 0), 방향은 마지막 길 방향 그대로 (예전과 같음)
+			if flat.Magnitude > 0.01 then
+				look = CFrame.lookAt(pos, pos + flat)
+			end
+			w.model:PivotTo(look)
+			if rig then
+				local rootCF = w.model.PrimaryPart.CFrame
+				for _, n in ipairs({ "LegL", "LegR", "ArmL", "Head" }) do
+					poseLimb(w.model, n, rootCF, CFrame.new())
+				end
+				if not eaters[w.model] then
+					poseLimb(w.model, "ArmR", rootCF, CFrame.new())
+				end
 			end
 		end
 		if done then
