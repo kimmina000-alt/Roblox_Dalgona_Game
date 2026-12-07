@@ -157,6 +157,49 @@ local function newVillageMarket(mSpot)
 	return AlleyBuilder.wrapMarket(building, base, "VillageMarket")
 end
 
+-- 1260 사용자 "문방구 새 glb로 교체 (기능 그대로)": 마을 문방구 새 건물 (3D 세션이 넣음). 먼저 찾는 순서:
+--   ① 편집 화면 틀 Workspace.VillageStationeryTemplate (Model, 놓인 자리 그대로)
+--   ② ServerStorage.Assets.VillageStationery1260 (예전 이름 VillageStationery도 찾음): 기준점 = 바닥 가운데, 앞(-Z) = 문 = 광장 쪽 → Spots.StationerySpot 바닥에 PivotTo
+--   ③ 둘 다 없으면 예전처럼 골목 문방구 복제
+-- 기능은 골목 문방구와 같음: 선반 판(속성 Display = "cutters")에 도안 모양틀을 세우고 누르면 삼 (ItemId "cutter" + ShapeId, ShelfShopService),
+--   탁자(Display = "ladles")에 국자. 모델에 이미 ItemId "cutter" 부품이나 St_Goods가 있으면 그대로 씀. 문 표시 Mk_Pt_Door(또는 St_Door), 계산대 St_Counter(겉모습)
+local function newVillageStationery(sSpot)
+	local building
+	local t = workspace:FindFirstChild("VillageStationeryTemplate")
+	local sa = ServerStorage:FindFirstChild("Assets")
+	local src = sa and (sa:FindFirstChild("VillageStationery1260") or sa:FindFirstChild("VillageStationery"))
+	if t and t:IsA("Model") then
+		t.Parent = ServerStorage -- 게임에서 두 번 보이지 않게 (편집 화면 원본은 장소에 그대로)
+		building = t:Clone()
+	elseif src and src:IsA("Model") and sSpot then
+		building = src:Clone()
+		building:PivotTo(bottomCF(sSpot))
+	else
+		return nil
+	end
+	local hasGoods = building:FindFirstChild("St_Goods", true) ~= nil
+	for _, d in ipairs(building:GetDescendants()) do
+		if d:IsA("Script") or d:IsA("LocalScript") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true -- 1259 슈퍼처럼 가져온 모델에 안 고정된 부품이 있어도 쓰러지지 않게
+			if d:GetAttribute("ItemId") then
+				hasGoods = true
+			end
+		end
+	end
+	local m = Instance.new("Model")
+	m.Name = "VillageStationery"
+	m:SetAttribute("Stationery", true)
+	building.Name = "Building"
+	building.Parent = m
+	if not hasGoods then
+		AlleyBuilder.fillStationery(building, m)
+	end
+	print("[Village] 새 마을 문방구: " .. ((t and t:IsA("Model")) and "편집 화면 틀 VillageStationeryTemplate" or ("Assets." .. src.Name)))
+	return m
+end
+
 local function teleportTo(player, cf)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -225,8 +268,10 @@ function Village.init(PlotService)
 	elseif mSpot then
 		warn("[Village] 골목 슈퍼(Workspace.Alley.AlleyMarket)가 없어 마을 슈퍼를 못 놓음")
 	end
-	if stat and sSpot then
-		local m = placeCopy(stat, bottomCF(sSpot), { "StationeryDoor", "St_Door", "Mk_Pt_Door", "StationerySpot", "St_Counter" })
+	-- 1260: 새 문방구 모델이 있으면 그것, 없으면 예전처럼 골목 문방구 복제
+	local newS = newVillageStationery(sSpot)
+	if newS or (stat and sSpot) then
+		local m = newS or placeCopy(stat, bottomCF(sSpot), { "StationeryDoor", "St_Door", "Mk_Pt_Door", "StationerySpot", "St_Counter" })
 		m.Name = "VillageStationery"
 		setShelfRoot(m)
 		m.Parent = shops
@@ -389,7 +434,7 @@ function Village.init(PlotService)
 			task.wait(1)
 		end
 	end)
-	print(string.format("[Village] 달고나 마을 준비 (슈퍼 %s, 문방구 %s)", tostring(market ~= nil and mSpot ~= nil), tostring(stat ~= nil and sSpot ~= nil)))
+	print(string.format("[Village] 달고나 마을 준비 (슈퍼 %s, 문방구 %s)", tostring(shops:FindFirstChild("VillageMarket") ~= nil), tostring(shops:FindFirstChild("VillageStationery") ~= nil)))
 end
 
 return Village

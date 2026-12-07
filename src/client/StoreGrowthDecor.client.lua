@@ -130,8 +130,8 @@ local curGroup = R.GROUPS[1].id
 local refreshColors
 
 for i, g in ipairs(R.GROUPS) do
-	-- 8개(나무·색 1~4·벽·조명·파라솔, 1230 3차에 검정 뺌)가 한 줄에: 쪽 너비 590 ≥ 8 × 68 + 7 × 5
-	local b = UI.button({ Text = g.name, Color = C.grey, TextSize = 16, Size = UDim2.fromOffset(68, 42), LayoutOrder = i, ZIndex = Z, Parent = groupRow })
+	-- 한 줄에 다 들어가게: 쪽 너비 590 ≥ 9 × 60 + 8 × 5 (1260: 5단계는 외벽·내벽이 따로 보여 최대 9개)
+	local b = UI.button({ Text = g.name, Color = C.grey, TextSize = 16, Size = UDim2.fromOffset(60, 42), LayoutOrder = i, ZIndex = Z, Parent = groupRow })
 	groupBtns[g.id] = b
 	b.MouseButton1Click:Connect(function()
 		curGroup = g.id
@@ -153,16 +153,40 @@ local function groupPresent(gid)
 	return false
 end
 
+-- 1260: 지금 건물에 안쪽 벽(wallInner) 부품이 있으면 "벽" 버튼은 "외벽", 옆에 "내벽" 버튼. 없으면 "벽" 하나
+local function hasSplit()
+	if not (folder and folder:FindFirstChild("Stage" .. tostring(st and st.stage))) then
+		return false
+	end
+	for sid in pairs(R.SPLIT_OF) do
+		if groupPresent(sid) then
+			return true
+		end
+	end
+	return false
+end
+local function groupShown(gid)
+	if R.SPLIT_OF[gid] then
+		return hasSplit()
+	end
+	return true
+end
+
 refreshColors = function()
+	if not groupShown(curGroup) then
+		curGroup = R.SPLIT_OF[curGroup] or curGroup -- 내벽 버튼이 없어지면 벽으로
+	end
+	local split = hasSplit()
 	for gid, b in pairs(groupBtns) do
-		UI.setButton(b, { Color = gid == curGroup and C.teal or C.grey })
+		b.Visible = groupShown(gid)
+		UI.setButton(b, { Color = gid == curGroup and C.teal or C.grey, Text = gid == "wall" and (split and "외벽" or "벽") or nil })
 	end
 	for _, c in ipairs(swatchRow:GetChildren()) do
 		if c:IsA("GuiObject") then
 			c:Destroy()
 		end
 	end
-	local picked = st and st.colors and st.colors[curGroup] or 0
+	local picked = R.pick(st and st.colors, curGroup) or 0 -- 1260: 내벽·외벽을 안 골랐으면 벽 색이 골라진 것으로 보임
 	local list = R.PALETTE[curGroup] or {}
 	for idx = 0, #list do
 		local col = list[idx] or C.cream

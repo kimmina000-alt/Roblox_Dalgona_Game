@@ -211,7 +211,7 @@ local function paint(m, colors)
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
 			local g = d:GetAttribute("MatGroup")
-			local c = g and R.color(g, colors[g])
+			local c = g and R.color(g, R.pick(colors, g)) -- 1260: 내벽(wallInner)은 안 골랐으면 벽 색
 			if g and R.PALETTE[g] then
 				if d:GetAttribute("OrigColor") == nil then
 					d:SetAttribute("OrigColor", d.Color)
@@ -630,6 +630,15 @@ function StoreGrowth.start()
 				m.Name = "Stage" .. n
 				m:PivotTo(site)
 				paint(m, colors)
+				-- 1260 시험: 5단계 안쪽 벽(*_Inner)은 바깥 벽 바로 안쪽 얇은 그림 판인데 충돌 모양이 창문 구멍까지 막아
+				-- 가게 안에서 옆 창문(WindowA·B) 클릭이 안 됨 → 겉모습만 (부딪힘은 바깥 벽이 함)
+				for _, d in ipairs(m:GetDescendants()) do
+					if d:IsA("BasePart") and R.SPLIT_OF[d:GetAttribute("MatGroup") or ""] then
+						d.CanCollide = false
+						d.CanQuery = false
+						d.CanTouch = false
+					end
+				end
 				setSign(m, ownerName)
 				if animate then
 					m:SetAttribute("GrowAt", workspace:GetServerTimeNow())
@@ -851,7 +860,27 @@ function StoreGrowth.start()
 				if idx < 0 or idx > #R.PALETTE[g] then
 					return fail("없는 색")
 				end
-				colors[g] = idx > 0 and idx or nil
+				-- 1260: 내벽은 "기본"(0)도 적어 둠 (안 적으면 벽 색을 따라감)
+				if R.SPLIT_OF[g] then
+					colors[g] = idx
+				else
+					colors[g] = idx > 0 and idx or nil
+				end
+				-- 1260: 내벽이 없는 단계(1~4)에서 벽을 고르면 내벽 기록을 지움 → 5단계가 되면 안쪽·바깥 벽 둘 다 그 색
+				if g == "wall" and current then
+					local split = false
+					for _, d in ipairs(current:GetDescendants()) do
+						if d:IsA("BasePart") and R.SPLIT_OF[d:GetAttribute("MatGroup") or ""] then
+							split = true
+							break
+						end
+					end
+					if not split then
+						for sg in pairs(R.SPLIT_OF) do
+							colors[sg] = nil
+						end
+					end
+				end
 				if current then
 					paint(current, colors)
 				end
