@@ -94,7 +94,13 @@ local function teleportTo(player, cf)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if root then
-		char:PivotTo(cf + Vector3.new(0, 3.5, 0))
+		-- 스트리밍(반경 256): 골목 ↔ 마을은 멀어서 도착 자리 둘레를 먼저 받게 함 (1258)
+		pcall(function()
+			player:RequestStreamAroundAsync(cf.Position, 5)
+		end)
+		if char.Parent then
+			char:PivotTo(cf + Vector3.new(0, 3.5, 0))
+		end
 	end
 end
 
@@ -170,23 +176,40 @@ function Village.init(PlotService)
 	if spawnPart then
 		hideMarker(spawnPart)
 	end
+	-- 1258 (Q6): 처음 나타나는 자리 = 마을 입구. 부지를 받으면 PlotService가 내 부지 앞으로 옮김
+	local villagePlots = G.Plots and G.Plots.villageSites == true
+	if villagePlots and spawnPart then
+		local sl = workspace:FindFirstChildOfClass("SpawnLocation")
+		if sl then
+			sl.CFrame = spawnCF * CFrame.new(0, sl.Size.Y / 2 + 0.05, 0)
+		end
+	end
+	local alleyPortal = spots and spots:FindFirstChild("AlleyPortal")
 	local gate = spots and spots:FindFirstChild("GatePortal")
 	if gate then
-		local home = prompt(gate, "VillageHome", "골목으로", "내 골목 가게", Enum.KeyCode.E)
+		-- 1258 (Q7): 집이 마을이 됨 → [골목으로] = 골목(슈퍼·문방구 거리) 입구, [내 가게로] = 마을 안 내 부지 앞
+		local home = prompt(gate, "VillageHome", "골목으로", villagePlots and "골목 슈퍼·문방구" or "내 골목 가게", Enum.KeyCode.E)
 		home.Triggered:Connect(function(p)
-			PlotService.teleportHome(p)
+			if villagePlots and alleyPortal then
+				teleportTo(p, bottomCF(alleyPortal) * CFrame.new(0, 0, -6) * CFrame.Angles(0, math.pi, 0))
+			else
+				PlotService.teleportHome(p)
+			end
 		end)
 		local mine = prompt(gate, "VillageMine", "내 가게로", "마을 부지", Enum.KeyCode.R)
 		mine.UIOffset = Vector2.new(0, 70)
 		mine.Triggered:Connect(function(p)
 			local _, i = PlotService.get(p)
+			if villagePlots then
+				PlotService.teleportHome(p)
+				return
+			end
 			local site = i and village:FindFirstChild("Sites") and village.Sites:FindFirstChild("Site" .. i)
 			if site then
 				teleportTo(p, bottomCF(site) * CFrame.new(0, 0, -(site.Size.Z / 2) - 10) * CFrame.Angles(0, math.pi, 0))
 			end
 		end)
 	end
-	local alleyPortal = spots and spots:FindFirstChild("AlleyPortal")
 	if alleyPortal then
 		local go = prompt(alleyPortal, "ToVillage", "달고나 마을", "마을로 가기", Enum.KeyCode.E)
 		go.Triggered:Connect(function(p)
@@ -228,6 +251,10 @@ function Village.init(PlotService)
 
 	local function syncCart(i)
 		local cf = cartSpots[i]
+		-- 1258 (Q8): 마을 부지면 진짜 리어카(CartService, 부지 CartStandSpot = Spots.Cart<i>)만 씀
+		if villagePlots then
+			return
+		end
 		if not (cf and stand) then
 			return
 		end
@@ -277,7 +304,8 @@ function Village.init(PlotService)
 	end
 	local function syncSign(i)
 		local label = signs[i]
-		if label then
+		-- 1258 (Q8): 마을 부지면 간판 글은 PlotService(부지 간판)가 씀
+		if label and not villagePlots then
 			local owner = ownerOf(i)
 			label.Text = owner and (owner.DisplayName .. "의 가게") or "빈 부지"
 		end

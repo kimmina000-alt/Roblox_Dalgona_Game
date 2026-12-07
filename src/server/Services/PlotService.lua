@@ -144,7 +144,7 @@ local function applyLayout(m, plotCF)
 	})
 	-- 통째로 넣는 모델 (속성 CloneWhole, 예: 사용자 가게 3D ShopModel, 2026-11-23): 계층·효과 그대로 복제해 같은 자리 관계로
 	for _, c in ipairs(T.model:GetChildren()) do
-		if c:IsA("Model") and c:GetAttribute("CloneWhole") then
+		if c:IsA("Model") and c:GetAttribute("CloneWhole") and not m:GetAttribute("VillagePlot") then
 			local copy = c:Clone()
 			copy:PivotTo(plotCF * T.cf:ToObjectSpace(c:GetPivot()))
 			copy.Parent = m
@@ -176,10 +176,96 @@ local function templatePlotRotation()
 	return plotRotation(1)
 end
 
+---------------------------------------------------------------- 1258 마을 부지 (사용자 "새로 지은 마을로 모든 기능 옮기기")
+-- 부지 i = Workspace.DalgonaVillage.Sites.Site<i> (윗면 가운데, 앞 -Z = 광장). 매번 부품을 읽어 마을을 옮겨도 따라감 (Q4)
+local function villageFolder()
+	local v = P.villageSites and workspace:FindFirstChild("DalgonaVillage")
+	return v
+end
+local function villageSite(index)
+	local v = villageFolder()
+	local sites = v and v:FindFirstChild("Sites")
+	local s = sites and sites:FindFirstChild("Site" .. index)
+	return (s and s:IsA("BasePart")) and s or nil
+end
+local function villageSpot(name)
+	local v = villageFolder()
+	local spots = v and v:FindFirstChild("Spots")
+	local s = spots and spots:FindFirstChild(name)
+	return (s and s:IsA("BasePart")) and s or nil
+end
+-- 부품 바닥 가운데 CFrame (방향 그대로)
+local function bottomOf(p)
+	return p.CFrame * CFrame.new(0, -p.Size.Y / 2, 0)
+end
+local function topOf(p)
+	return p.CFrame * CFrame.new(0, p.Size.Y / 2, 0)
+end
+PlotService.villageSite = villageSite
+PlotService.villageSpot = villageSpot
+
+local function hideTree(root)
+	local list = root:GetDescendants()
+	table.insert(list, root)
+	for _, d in ipairs(list) do
+		if d:IsA("BasePart") then
+			d.Transparency = 1
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		elseif d:IsA("SurfaceGui") or d:IsA("BillboardGui") then
+			d.Enabled = false
+		elseif d:IsA("ProximityPrompt") then
+			d.Enabled = false
+		elseif d:IsA("Decal") or d:IsA("Texture") then
+			d.Transparency = 1
+		elseif d:IsA("Light") or d:IsA("ParticleEmitter") or d:IsA("Beam") then
+			d.Enabled = false
+		end
+	end
+end
+
+-- 마을 부지에서 골목 가게 몸체 정리 (Q1-A: 가게 = 성장 단계 모델). 기능 부품(자리 표시·진열 칸·공장 문)은 남기고,
+-- 리어카 자리·입구는 마을 Spots로 옮김. 간판 글 = 마을 Spots.Sign<i>의 OwnerLabel (Q8: 간판 하나)
+local VILLAGE_HIDE = { Floor = true, Fence = true, SignPost = true, Sign = true, ParasolPole = true, ParasolCanopy = true, ShopBuilding = true }
+local function fitVillage(m, index, cf, site)
+	m:SetAttribute("Village", true)
+	for _, c in ipairs(m:GetChildren()) do
+		if VILLAGE_HIDE[c.Name] then
+			hideTree(c)
+		end
+	end
+	local entry = m:FindFirstChild("Entry")
+	local es = villageSpot("Entry" .. index)
+	if entry then
+		if es then
+			entry.CFrame = topOf(es) * CFrame.new(0, entry.Size.Y / 2, 0)
+		else
+			-- 부지 앞 가장자리 밖 광장 쪽, 가게를 봄 (앞 -Z → 뒤로 돌림)
+			entry.CFrame = cf * CFrame.new(0, entry.Size.Y / 2, -(site.Size.Z / 2) - (P.villageEntryOut or 6)) * CFrame.Angles(0, math.pi, 0)
+		end
+		entry:SetAttribute("Facing", true) -- teleport: LookVector 방향을 봄
+	end
+	local cart = m:FindFirstChild("CartStandSpot", true)
+	local cs = villageSpot("Cart" .. index)
+	if cart and cart:IsA("BasePart") and cs then
+		cart.CFrame = bottomOf(cs) * CFrame.new(0, cart.Size.Y / 2, 0)
+	end
+	local ss = villageSpot("Sign" .. index)
+	local label = ss and ss:FindFirstChild("OwnerLabel", true)
+	if label and label:IsA("TextLabel") then
+		return label
+	end
+	return nil
+end
+
 local function buildPlot(index, parent)
 	local cf
 	local slot = P.slots and P.slots[index]
-	if slot then
+	local site = villageSite(index)
+	if site then
+		cf = topOf(site) -- 부지 윗면 가운데, 앞 -Z = 광장
+	elseif slot then
 		-- 마주 보는 두 줄 (2026-11-23): 남쪽 줄은 앞이 +Z, 북쪽 줄은 앞이 -Z. 가게 안 모든 것은 이 CFrame 기준
 		if slot[2] == "N" then
 			cf = CFrame.new(slot[1] * P.spacing, 0, P.rowZNorth)
@@ -194,6 +280,9 @@ local function buildPlot(index, parent)
 	m.Name = "Plot" .. index
 	m:SetAttribute("PlotIndex", index)
 	m:SetAttribute("OwnerUserId", 0)
+	if site then
+		m:SetAttribute("VillagePlot", true) -- 골목 가게 3D(ShopModel)는 복제 안 함 (applyLayout)
+	end
 
 	local floor = part(m, "Floor", P.size, cf * CFrame.new(0, P.size.Y / 2, 0), FLOOR, Enum.Material.WoodPlanks)
 	m.PrimaryPart = floor
@@ -381,7 +470,13 @@ local function buildPlot(index, parent)
 	m.Parent = parent
 	-- 가게 3D 간판 글씨(OwnerName)가 있으면 그걸 가게 이름 간판으로 씀 (2026-11-23 사용자: 간판에 주인 닉네임)
 	local ownerLabel = m:FindFirstChild("OwnerName", true)
-	if ownerLabel and ownerLabel:IsA("TextLabel") then
+	if site then
+		ownerLabel = fitVillage(m, index, cf, site) -- 1258 마을: 간판 = Spots.Sign<i>
+		if ownerLabel then
+			ownerLabel.Text = EMPTY_TEXT
+			label = ownerLabel
+		end
+	elseif ownerLabel and ownerLabel:IsA("TextLabel") then
 		ownerLabel.Text = EMPTY_TEXT
 		label = ownerLabel
 	end
@@ -826,6 +921,9 @@ function PlotService.setShopState(i, state, closed, ownerName)
 	if not bm then
 		return
 	end
+	if plot.model:GetAttribute("Village") then
+		bm = Instance.new("Folder") -- 1258 마을: 골목 가게 몸체(셔터·임대 종이·간판판)는 숨겨 둠, 상태만 바꿈
+	end
 	local open = state == "owned" or (state == "rented" and not closed)
 	local shutter = bm:FindFirstChild("Shutter")
 	if shutter then
@@ -868,8 +966,24 @@ local function teleport(player, i)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local entry = plots[i] and plots[i].model:FindFirstChild("Entry")
-	if root and entry then
-		char:PivotTo(CFrame.lookAt(entry.Position + Vector3.new(0, 3, 0), entry.Position + Vector3.new(0, 3, 0) + (entry.Position - plots[i].model.Floor.Position).Unit * -1))
+	if not (root and entry) then
+		return
+	end
+	local pos = entry.Position + Vector3.new(0, 3, 0)
+	local cf
+	if entry:GetAttribute("Facing") then
+		-- 1258 마을: 입구 부품이 보는 쪽(LookVector, 가게 쪽)을 봄
+		local look = Vector3.new(entry.CFrame.LookVector.X, 0, entry.CFrame.LookVector.Z)
+		cf = CFrame.lookAt(pos, pos + (look.Magnitude > 1e-3 and look.Unit or Vector3.zAxis))
+	else
+		cf = CFrame.lookAt(pos, pos + (entry.Position - plots[i].model.Floor.Position).Unit * -1)
+	end
+	-- 스트리밍(반경 256): 마을은 골목·스폰에서 멀어 도착 자리 둘레를 먼저 받게 함 (1258)
+	pcall(function()
+		player:RequestStreamAroundAsync(cf.Position, 5)
+	end)
+	if char.Parent and root.Parent then
+		char:PivotTo(cf)
 	end
 end
 
@@ -1017,7 +1131,7 @@ function PlotService.init(opts)
 				teleport(player, i)
 			end)
 			if player.Character then
-				teleport(player, i)
+				task.spawn(teleport, player, i)
 			end
 		end
 	end
