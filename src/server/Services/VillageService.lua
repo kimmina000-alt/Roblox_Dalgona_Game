@@ -90,6 +90,49 @@ local function setShelfRoot(m)
 	m:SetAttribute("Village", true)
 end
 
+-- 1259 사용자 "마을 공용 슈퍼를 새 모델로 (선반 설탕·소다 진열·구매, 아이스크림 냉장고 구매)". 골목 슈퍼는 그대로.
+-- 새 슈퍼 건물 (3D 세션이 넣음), 먼저 찾는 순서:
+--   ① 편집 화면 틀 Workspace.VillageMarketTemplate (Model): 편집 화면에 놓인 자리 그대로 씀 (게임 시작 때 원본은 ServerStorage로 옮기고 복제)
+--   ② ServerStorage.Assets.VillageMarket (Model): 마을 Spots.MarketSpot 자리에 놓음 (문 Mk_Pt_Door가 자리 앞 = 광장 쪽)
+-- 모델 안 표시 (이름·속성, 자세한 것은 docs/VILLAGE_MARKET_1259.md):
+--   Mk_Pt_Door (문 바깥 1.5, 앞 -Z = 밖) · Mk_Pt_Customer (계산대 앞 플레이어 자리 = 장보기) · Mk_Pt_Owner (계산대 뒤 사장님, 없으면 어림)
+--   선반 물건 = 속성 ItemId "sugar"|"soda" 부품 (투명한 누르는 상자, 보이는 3D는 그 안 자식) · AlwaysStock = true면 사도 안 사라짐
+--   냉장고 = 속성 ItemId "iceCream", AlwaysStock = true, Fridge = 냉장고 이름, OpenSound (문 소리) · 뚜껑 부품 FridgeLid = 같은 이름, LidSlide = 열 때 밀 거리(월드 Vector3)
+--   Mk_Goods (진열 묶음, 멀면 클라이언트가 숨김)
+local AlleyBuilder = require(script.Parent:WaitForChild("AlleyBuilder"))
+local function newVillageMarket(mSpot)
+	local building
+	local t = workspace:FindFirstChild("VillageMarketTemplate")
+	if t and t:IsA("Model") then
+		t.Parent = ServerStorage -- 게임에서 두 번 보이지 않게 (편집 화면 원본은 장소에 그대로)
+		building = t:Clone()
+	else
+		local sa = ServerStorage:FindFirstChild("Assets")
+		local src = sa and sa:FindFirstChild("VillageMarket")
+		if not (src and src:IsA("Model") and mSpot) then
+			return nil
+		end
+		building = placeCopy(src, bottomCF(mSpot), { "Mk_Pt_Door", "MarketDoor" })
+	end
+	for _, d in ipairs(building:GetDescendants()) do
+		if d:IsA("Script") or d:IsA("LocalScript") then
+			d:Destroy()
+		end
+	end
+	-- 앞벽 바깥 가운데 바닥 (앞 = 밖): 문 표시에서 1.5 안쪽, 없으면 마을 자리 / 모델 기준점
+	local door = building:FindFirstChild("Mk_Pt_Door", true) or building:FindFirstChild("MarketDoor", true)
+	local base
+	if door and door:IsA("BasePart") then
+		base = door.CFrame * CFrame.new(0, -door.Size.Y / 2, 1.5)
+	elseif mSpot then
+		base = bottomCF(mSpot)
+	else
+		base = building:GetPivot()
+	end
+	print("[Village] 새 마을 슈퍼: " .. (t and "편집 화면 틀 VillageMarketTemplate" or "Assets.VillageMarket"))
+	return AlleyBuilder.wrapMarket(building, base, "VillageMarket")
+end
+
 local function teleportTo(player, cf)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -140,8 +183,10 @@ function Village.init(PlotService)
 	local sSpot = spots and spots:FindFirstChild("StationerySpot")
 	local market = alley and alley:FindFirstChild("AlleyMarket")
 	local stat = alley and alley:FindFirstChild("AlleyStationery")
-	if market and mSpot then
-		local m = placeCopy(market, bottomCF(mSpot), { "MarketDoor", "Mk_Pt_Door", "MarketSpot", "MarketCounter" })
+	-- 1259: 새 슈퍼 모델이 있으면 그것, 없으면 예전처럼 골목 슈퍼 복제
+	local newM = newVillageMarket(mSpot)
+	if newM or (market and mSpot) then
+		local m = newM or placeCopy(market, bottomCF(mSpot), { "MarketDoor", "Mk_Pt_Door", "MarketSpot", "MarketCounter" })
 		m.Name = "VillageMarket"
 		setShelfRoot(m)
 		local counter = m:FindFirstChild("MarketCounter", true)
