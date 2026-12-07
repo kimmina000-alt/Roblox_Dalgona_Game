@@ -8,6 +8,7 @@
 --   일반 가게 부지(HideTable 없음)에서는 아무것도 안 함.
 
 local StageScene = {}
+local SGR = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StoreGrowthRules")) -- 1253 마을: 내 성장 자리 찾기
 
 local MARGIN = 0.12 -- 판 윗면보다 이만큼 넘게 솟은 부품을 숨김 (키운 뒤 높이)
 local NEAR = 150 -- 작업대 기준점이 성장 자리에서 이보다 멀면 (다른 곳) 안 함
@@ -15,7 +16,7 @@ local NEAR = 150 -- 작업대 기준점이 성장 자리에서 이보다 멀면 
 local active = nil -- { models = { {m, pivot, scale} }, parts = { [part] = rec }, extras = { [inst] = rec } }
 
 local function sceneModels(origin)
-	local f = workspace:FindFirstChild("StoreGrowth")
+	local f = SGR.folderFor(game:GetService("Players").LocalPlayer.UserId)
 	local list = {}
 	if not f then
 		return list

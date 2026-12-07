@@ -41,6 +41,7 @@ end
 -- 내 가게의 진열 가구 부품 목록. 노점(가게 열기 전, 서버가 부지 속성 ShopOpen = false)이면 작업대 앞 진열장만 (D70, 예전 쟁반 5칸 대신)
 -- 가구 상점에서 산 진열 가구(미니 카운터, 부지 안 Furn_<번호>)의 부품 → 서버 area "f<번호>"
 local G = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GrowthConfig"))
+local SGR = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StoreGrowthRules")) -- 1253 마을: 내 성장 자리 찾기
 local function furnArea(p)
 	local m = p:FindFirstAncestorWhichIsA("Model")
 	while m and not m:GetAttribute("FurnitureId") do
@@ -73,7 +74,7 @@ end
 -- 내가 주인인 성장 자리(Workspace.StoreGrowth, 속성 OwnerUserId)의 진열장 부품
 local function growthCases()
 	local list = {}
-	local f = workspace:FindFirstChild("StoreGrowth")
+	local f = SGR.folderFor(player.UserId)
 	if not (f and f:GetAttribute("OwnerUserId") == player.UserId) then
 		return list
 	end

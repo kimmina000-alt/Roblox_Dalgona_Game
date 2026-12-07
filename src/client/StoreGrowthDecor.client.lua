@@ -608,10 +608,19 @@ game:GetService("ProximityPromptService").PromptTriggered:Connect(function(p)
 	end
 end)
 
+-- 1253 마을: 성장 자리가 여러 곳 → 내 자리(주인 = 나, 없으면 예전 한 곳)만 folder
+local function pickFolder()
+	folder = R.folderFor(player.UserId)
+end
 local function hook(f)
-	folder = f
+	pickFolder()
+	f:GetAttributeChangedSignal("OwnerUserId"):Connect(pickFolder)
+	f.AncestryChanged:Connect(pickFolder)
 	-- 다른 사람이 바꾸거나 단계가 바뀌면 창 내용 새로
 	f:GetAttributeChangedSignal("Version"):Connect(function()
+		if f ~= folder then
+			return
+		end
 		if win.Visible then
 			call("get")
 			refreshColors()
@@ -636,12 +645,4 @@ local function hook(f)
 	end)
 end
 
-local f0 = workspace:FindFirstChild("StoreGrowth")
-if f0 then
-	task.spawn(hook, f0)
-end
-workspace.ChildAdded:Connect(function(c)
-	if c.Name == "StoreGrowth" and c:IsA("Folder") then
-		task.spawn(hook, c)
-	end
-end)
+R.onFolder(hook)

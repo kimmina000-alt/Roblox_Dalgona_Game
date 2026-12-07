@@ -122,6 +122,7 @@ FactoryDisplay.init() -- 공장 건물(부지별 공장 공간)·가게 뒤 공�
 -- 레트로 골목 맵 (21번): 길·길 건너 꾸미기 가게 줄·전봇대·소품·골목 끝, 낮 조명. 부지 자리는 건드리지 않음
 require(Services:WaitForChild("AlleyBuilder")).build()
 -- 골목 슈퍼·문방구 선반: 재고 몇 분마다 채움, 물건을 누르면 삼 (2026-11-28)
+require(Services:WaitForChild("VillageService")).init(PlotService) -- 달고나 마을 (1253): 마을 슈퍼·문방구 복제는 선반 훑기(ShelfShop) 전에
 require(Services:WaitForChild("ShelfShopService")).init(PlayerDataService, EconomyService)
 require(Services:WaitForChild("AutoDoorService")).init() -- 새 슈퍼 미닫이 자동문 (2026-12-01)
 require(Services:WaitForChild("StoreGrowthService")).init() -- 노점→작은 가게→큰 가게 성장 시험 (1229, 단독·저장 안 함)

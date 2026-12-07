@@ -304,6 +304,15 @@ local function scan()
 			scanRoot(m)
 		end
 	end
+	-- 1253 달고나 마을 슈퍼·문방구 복제 (VillageService가 Workspace.VillageShops 폴더 안에 둠)
+	local village = workspace:FindFirstChild("VillageShops")
+	if village then
+		for _, m in ipairs(village:GetChildren()) do
+			if m:GetAttribute("ShelfRoot") then
+				scanRoot(m)
+			end
+		end
+	end
 	return #items
 end
 

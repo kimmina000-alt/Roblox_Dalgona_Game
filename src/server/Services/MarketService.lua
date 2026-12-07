@@ -55,6 +55,26 @@ local function findCounter()
 	return counter
 end
 
+-- 1253 마을 슈퍼 (VillageService가 골목 슈퍼를 복제해 Workspace.VillageShops에 놓음, 계산대 속성 MarketCounter = true): 계산대가 여러 곳
+local function nearestCounter(pos)
+	local best, bd = findCounter(), math.huge
+	if best and pos then
+		bd = (best.Position - pos).Magnitude
+	end
+	local vs = workspace:FindFirstChild("VillageShops")
+	if vs and pos then
+		for _, d in ipairs(vs:GetDescendants()) do
+			if d:IsA("BasePart") and (d:GetAttribute("MarketCounter") == true or d.Name == "MarketCounter") then
+				local dist = (d.Position - pos).Magnitude
+				if dist < bd then
+					best, bd = d, dist
+				end
+			end
+		end
+	end
+	return best
+end
+
 local function bagTotal(player)
 	local n = 0
 	for _, v in pairs(bags[player] or {}) do
@@ -130,9 +150,9 @@ end
 
 local hook = {
 	check = function(player)
-		local c = findCounter()
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local c = nearestCounter(root and root.Position)
 		if not (c and root) then
 			return false, "슈퍼에 가서 사요"
 		end

@@ -20,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local UI = require(Shared:WaitForChild("UiStyle"))
 local G = require(Shared:WaitForChild("GrowthConfig"))
+local SGR = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StoreGrowthRules")) -- 1253 마을: 내 성장 자리 찾기
 local C = UI.C
 local new = UI.new
 
@@ -875,7 +876,7 @@ task.spawn(function()
 	btn.Activated:Connect(function()
 		local sgd = script.Parent:FindFirstChild("StoreGrowthDecor")
 		local ev = sgd and sgd:FindFirstChild("Open")
-		if workspace:FindFirstChild("StoreGrowth") and ev then
+		if SGR.folderFor(me.UserId) and ev then
 			ev:Fire()
 		else
 			enter()
