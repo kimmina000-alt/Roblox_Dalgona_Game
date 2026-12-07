@@ -623,6 +623,9 @@ end
 local function syncDefaultStool(plot, open)
 	local m = plot.model:FindFirstChild("OrderStool")
 	local want = open and G.Checkout.defaultStool ~= nil
+	if plot.model:GetAttribute("Village") then
+		want = false -- 1258 마을: 주문 손님은 성장 가게 Spot_OrderSeat에 섬 (골목 틀 OrderSeat 스툴 안 씀)
+	end
 	if want then
 		for _, c in ipairs(plot.model:GetChildren()) do
 			-- 기본 스툴 자신은 빼고 (1218 시험: 가구 3D에 FurnitureKey가 들어 있어 자기를 산 스툴로 보고 지웠다 만들기를 되풀이했음)

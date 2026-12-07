@@ -161,6 +161,18 @@ function PlotService.applyChild(plotModel, child)
 	if tc and typeof(cf) == "CFrame" then
 		Layout.apply(child, tc, T.cf, cf, { keep = keepPart })
 	end
+	-- 1258 마을: 골목 진열대 몸통은 안 보이게 (진열 칸 Slot·Rim은 놓일 때만 보이니 그대로)
+	if plotModel:GetAttribute("Village") and child.Name == "DisplayShelf" then
+		for _, d in ipairs(child:GetDescendants()) do
+			if d:IsA("BasePart") and not (d.Name:match("^Slot%d+$") or d.Name:match("^Rim%d+$")) then
+				d.Transparency = 1
+				d.CanCollide = false
+				d.CanQuery = false
+			elseif d:IsA("SurfaceGui") then
+				d.Enabled = false
+			end
+		end
+	end
 end
 
 -- 부지 번호의 방향 (buildPlot과 같은 계산): 남쪽 줄은 180° (앞 = 세계 +Z), 북쪽 줄은 0°
@@ -245,6 +257,15 @@ local function fitVillage(m, index, cf, site)
 			entry.CFrame = cf * CFrame.new(0, entry.Size.Y / 2, -(site.Size.Z / 2) - (P.villageEntryOut or 6)) * CFrame.Angles(0, math.pi, 0)
 		end
 		entry:SetAttribute("Facing", true) -- teleport: LookVector 방향을 봄
+	end
+	-- 공장 문 = 마을 Spots.FactoryDoor<i> (문짝 Door 바닥 가운데를 자리에, 앞 = 자리 LookVector). 공장 부지(FactoryDisplay)는 이 문 뒤에 놓임
+	local door = m:FindFirstChild("FactoryDoor")
+	local fd = villageSpot("FactoryDoor" .. index)
+	local panel = door and door:FindFirstChild("Door")
+	if door and door:IsA("Model") and fd and panel and panel:IsA("BasePart") then
+		local panelBottom = panel.CFrame * CFrame.new(0, -panel.Size.Y / 2, 0)
+		local rel = panelBottom:ToObjectSpace(door:GetPivot())
+		door:PivotTo(bottomOf(fd) * rel)
 	end
 	local cart = m:FindFirstChild("CartStandSpot", true)
 	local cs = villageSpot("Cart" .. index)

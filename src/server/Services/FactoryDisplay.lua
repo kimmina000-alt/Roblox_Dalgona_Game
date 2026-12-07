@@ -250,6 +250,17 @@ local function buildLot(plot)
 		ground.Transparency = 1
 		lot:SetAttribute("Indoor", true)
 	end
+	-- 1258 마을: 공장 부지 바닥을 마을 Spots.FactoryLot<i>(3D 세션, 가게 뒤) 가운데로 옮김 (방향 그대로, 공장 건물도 LotCFrame 따라감)
+	if plot:GetAttribute("Village") then
+		local v = workspace:FindFirstChild("DalgonaVillage")
+		local spots = v and v:FindFirstChild("Spots")
+		local fl = spots and spots:FindFirstChild("FactoryLot" .. tostring(plot:GetAttribute("PlotIndex")))
+		if fl and fl:IsA("BasePart") then
+			local d = Vector3.new(fl.Position.X - ground.Position.X, 0, fl.Position.Z - ground.Position.Z)
+			lot:PivotTo(lot:GetPivot() + d)
+			cf = cf + d
+		end
+	end
 	lot.PrimaryPart = ground
 	lot:SetAttribute("LotCFrame", cf)
 	lot.Parent = plot
