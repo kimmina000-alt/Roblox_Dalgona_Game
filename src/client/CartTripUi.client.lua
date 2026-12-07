@@ -454,7 +454,7 @@ local function diffCard(p, info)
 			if (fr.exp or 0) > 0 then
 				table.insert(parts, fr.exp .. " EXP")
 			end
-			UI.text({ Text = "🎁 ★3 " .. table.concat(parts, "+"), TextSize = 12, TextColor3 = Color3.fromRGB(214, 140, 20), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(2, 96), Size = UDim2.new(1, -4, 0, 16), TextScaled = true, ZIndex = 15, Parent = b })
+			UI.text({ Text = "🎁 ★3 " .. table.concat(parts, "+"), TextSize = 12, TextColor3 = UI.darker(C.honey or Color3.fromRGB(226, 162, 58), 0.78), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(2, 96), Size = UDim2.new(1, -4, 0, 16), TextScaled = true, ZIndex = 15, Parent = b })
 		end
 	end
 	b.Activated:Connect(function()
@@ -699,7 +699,8 @@ do
 	new("UIListLayout", { Padding = UDim.new(0, 2), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = lines })
 	W.resSold = UI.text({ Text = "", LayoutOrder = 1, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26), ZIndex = 23, Parent = lines })
 	W.resMoney = UI.text({ Text = "", LayoutOrder = 2, TextSize = 22, TextColor3 = C.good, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 28), ZIndex = 23, Parent = lines })
-	W.resFirst = UI.text({ Text = "", LayoutOrder = 3, TextSize = 16, TextColor3 = Color3.fromRGB(214, 140, 20), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 24), ZIndex = 23, Parent = lines })
+	-- 1252 콘셉트 컬러: 금색 글자 = 달고나 황금 (#E2A23A, 크림 위 대비가 낮아 큰 글자는 진한 갈색 외곽선, 작은 글자는 한 톤 진하게)
+	W.resFirst = UI.text({ Text = "", LayoutOrder = 3, TextSize = 16, TextColor3 = C.honey or Color3.fromRGB(226, 162, 58), Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 24), ZIndex = 23, Parent = lines })
 	W.home = UI.button({ Text = "가게로 돌아가기", Color = C.green, TextSize = 20, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(240, 48), ZIndex = 22, Parent = body })
 end
 

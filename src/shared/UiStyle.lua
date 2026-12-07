@@ -27,19 +27,22 @@ UI.C = {
 	yellow = Color3.fromRGB(255, 196, 46),
 	red = Color3.fromRGB(240, 82, 70),
 	green = Color3.fromRGB(116, 200, 66),
-	cyan = Color3.fromRGB(60, 196, 228),
-	blue = Color3.fromRGB(74, 112, 232),
-	pink = Color3.fromRGB(255, 128, 160),
+	-- 1252 콘셉트 컬러 (골목 회벽·청록·나무, 사용자 승인): 형광 사탕색을 골목 색으로 낮춤. 버튼 흰 글자는 UI.button이 진한 외곽선을 둘러 읽힘
+	cyan = Color3.fromRGB(127, 178, 164), -- 연청록 #7FB2A4 (예전 #3CC4E4)
+	blue = Color3.fromRGB(62, 92, 128), -- 기와 남색 #3E5C80 (예전 #4A70E8)
+	pink = Color3.fromRGB(200, 112, 122), -- 먼지 낀 장미 #C8707A (예전 #FF80A0)
 	grey = Color3.fromRGB(176, 164, 150),
 	-- 상태
 	good = Color3.fromRGB(70, 160, 50),
 	bad = Color3.fromRGB(214, 64, 52),
 	gold = Color3.fromRGB(255, 206, 60),
+	honey = Color3.fromRGB(226, 162, 58), -- 1252 달고나 황금 #E2A23A (출장 화면 금색 글자)
 	pill = Color3.fromRGB(60, 36, 20), -- 자원 알약 바탕 (반투명)
 	-- 1218 사용자 "섬 마을 시안": 크림 판 + 청록 띠·탭 + 사탕 색 아이콘 칸 (창·버튼·알약·HUD가 씀. 위 나무색은 다른 화면이 그대로 씀)
-	teal = Color3.fromRGB(63, 184, 164),
-	tealDark = Color3.fromRGB(42, 150, 132),
-	tealLight = Color3.fromRGB(127, 211, 195),
+	-- 1252 콘셉트 컬러: 민트에 가깝던 청록을 골목 청록 쪽으로 한 톤 내림 (흰 글자 대비 2.4 → 3.6, 진한 쪽 6.0)
+	teal = Color3.fromRGB(58, 150, 134), -- #3A9686 (예전 #3FB8A4)
+	tealDark = Color3.fromRGB(47, 110, 98), -- #2F6E62 (예전 #2A9684)
+	tealLight = Color3.fromRGB(127, 178, 164), -- 연청록 #7FB2A4 (고른 칸 바탕, 진한 갈색 글자)
 	cream2 = Color3.fromRGB(243, 234, 208),
 	softLine = Color3.fromRGB(227, 214, 176),
 }
