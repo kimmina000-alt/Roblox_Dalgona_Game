@@ -37,8 +37,10 @@ local STIR_LIFT = 1.3 -- 소다 젓기: 국자를 이 높이 넘게 들어야 �
 local TAP_PX = 110 -- 소다 통·국자 화면 위치에서 이만큼 안을 누르면 그 도구
 -- 영상 5·6번: 부푼 반죽은 밝은 땅콩버터 베이지, 젓가락이 지나간 자리에 결이 남음
 local FOAM = Color3.fromRGB(206, 152, 96)
-local FOAM_DARK = Color3.fromRGB(140, 86, 40)
-local CREAM = Color3.fromRGB(228, 190, 140)
+-- 1261 사용자 영상(3·4·8번)과 같은 화면에서 색을 재서 맞춤: 다 부푼 크림은 살짝 분홍빛(파랑 조금 더),
+-- 너무 많이 넣으면 더 진하고 붉은 밤색 (영상 8번 부풀 때 약 140,62,34)
+local FOAM_DARK = Color3.fromRGB(124, 72, 44)
+local CREAM = Color3.fromRGB(228, 194, 158)
 
 local function bubbles(S, on)
 	local att = S.Bowl:FindFirstChild("FxBubbleAtt")
@@ -125,7 +127,7 @@ local function burstFx(S, at, col)
 		local a = math.random() * 2 * math.pi
 		local up = 0.35 + math.random() * 0.9
 		local sp = 2.2 + math.random() * 3.2
-		local size = 0.08 + math.random() * 0.16
+		local size = 0.06 + math.random() * 0.12 -- 1261 영상 8번: 작은 덩이들
 		local part = Fx.ellipsoid(S:fxPart(S.Ladle, { Name = "FxBurstBit", Color = col:Lerp(Color3.new(1, 1, 1), math.random() * 0.15), Material = Enum.Material.SmoothPlastic, Size = Vector3.one * size, CFrame = CFrame.new(at) }))
 		table.insert(bits, { part = part, v = Vector3.new(math.cos(a), up, math.sin(a)).Unit * sp, size = size })
 	end
@@ -221,7 +223,8 @@ local function drawPuff(S, pf, dt, speed)
 	local Hf = 2 * R * Fx.HEIGHT.FoamPuff
 	-- 덩어리 → 둥근 돔: 높이(Y)는 많이, 지름(X/Z)은 조금. 마지막엔 국자 테두리를 살짝 넘음. 튀거나 꺼지지 않음
 	local height = Hf * (0.42 + 0.58 * h) * (1 + (pf.size - 1) * h)
-	local diam = 2 * R * (0.84 + 0.2 * h) * (1 + (pf.wide - 1) * h)
+	-- 1261 영상: 부풀기 10%쯤엔 공이 국자 테두리의 약 70% (예전 0.84는 처음부터 너무 큼), 다 부풀면 예전과 같음 (1.04)
+	local diam = 2 * R * (0.74 + 0.3 * h) * (1 + (pf.wide - 1) * h)
 	if pf.done and pf.collapse > 0 then
 		-- 너무 많이 넣음: 크게 부풀었다가 꺼짐
 		local c = math.min(pf.hold / HOLD_TIME, 1)
@@ -274,11 +277,16 @@ local function drawPuff(S, pf, dt, speed)
 		local sheet = 0.03 + 0.11 * math.min(ov, 1) * runK
 		local run = ov * runK
 		if pf.willBurst then
+			-- 1261 영상 8번: 부풀기 60%에 벌써 국자보다 약 1.2배로 커지고, 터진 뒤에도 그 크기의 둥근 돔으로 남음
+			-- (예전엔 끝에야 1.15배, 터진 뒤엔 더 작아짐)
+			local hd = math.min(1, h / 0.6)
+			local dFull = 2 * R * (0.74 + 0.3 * hd) * (1 + (pf.wide - 1) * hd)
+			domeR = math.max(Rb * 0.95, Rb + (dFull / 2 - Rb) * 0.33)
 			if not pf.burstT then
 				-- ① 터지기 전: 국자 위로 크게 부풀어 오름 (아직 안 흘러내림, 팽팽해서 살짝 떨림)
-				apex = math.clamp(rawApex * 1.15, 0.04, Rb * (1.1 + 0.4 * math.min(ov, 1)))
+				-- 1261 영상 8번: 국자 위에 동그란 공처럼 솟음 (돔 높이 ≈ 반지름의 0.9배)
+				apex = math.clamp(math.max(rawApex * 1.15, domeR * 0.9 * smooth01(h, 0.1, 0.6)), 0.04, Rb * 1.6)
 				apex *= 1 + 0.02 * math.sin((pf.t or 0) * 40) * smooth01(h, 0.7, 0.95)
-				domeR = math.max(Rb * 0.95, Rb + (diam / 2 - Rb) * 0.2)
 				sheet, run = 0.03 + 0.04 * h, 0
 				if h >= 0.97 or (pf.done and h > 0.75) then
 					-- ② 펑!
@@ -291,13 +299,23 @@ local function drawPuff(S, pf, dt, speed)
 				-- ③ 터진 뒤: 0.25초 만에 푹 꺼지고, 꺼진 거품이 테두리를 넘어 흘러내림
 				pf.burstT += dt
 				local k = smooth01(pf.burstT, 0, 0.25)
-				apex = pf.apexAtBurst + (low * 0.7 - pf.apexAtBurst) * k
+				-- 1261 영상 8번: 터진 뒤에도 둥근 돔이 크게 남음 (조금만 꺼짐)
+				apex = pf.apexAtBurst + (math.max(low * 0.7, pf.apexAtBurst * 0.8) - pf.apexAtBurst) * k
 				sheet = 0.03 + 0.11 * math.min(ov, 1) * smooth01(pf.burstT, 0.05, 0.35)
 				run = ov * smooth01(pf.burstT, 0.12, 1.5)
 			end
 		end
+		-- 돔 가장자리가 테두리 밖이면 덮은 거품 두께를 그만큼 두껍게 (1252에서 가져옴: 안 하면 국자 테두리가 돔을 뚫고 주황 줄로 보임).
+		-- 터지는 양(8번)은 빼기: 두꺼운 말림 때문에 공이 네모나게 보임 (영상은 동그란 공)
+		if not pf.willBurst then
+			sheet = math.max(sheet, (domeR - Rb + 0.03) / 0.75)
+		end
 		pf.mesh:update(Vector3.new(S.Bowl.Position.X, rimY, S.Bowl.Position.Z), Rb, S.bowlHalf * 2, apex, domeR, sheet, run)
 		pf.mesh.part.Color = col
+		if pf.burstT then
+			-- 1261 영상 8번: 펑 터진 뒤 남은 돔은 밝은 캐러멜색 (부풀 때보다 R·G가 밝아짐)
+			pf.mesh.part.Color = col:Lerp(scaleColor(col, Vector3.new(1.15, 1.25, 1.05)), smooth01(pf.burstT, 0, 0.8))
+		end
 		pf.mesh.part.Transparency = show > 0.02 and foam.Transparency or 1
 		if show > 0.02 then
 			foam.Transparency = 1
