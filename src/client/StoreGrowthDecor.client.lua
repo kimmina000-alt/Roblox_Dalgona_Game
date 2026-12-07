@@ -130,7 +130,7 @@ local curGroup = R.GROUPS[1].id
 local refreshColors
 
 for i, g in ipairs(R.GROUPS) do
-	-- 한 줄에 다 들어가게: 쪽 너비 590 ≥ 9 × 60 + 8 × 5 (1260: 5단계는 벽 대신 내벽·외벽이 보여 최대 9개)
+	-- 한 줄에 다 들어가게: 쪽 너비 590 ≥ 9 × 60 + 8 × 5 (1260: 5단계는 외벽·내벽이 따로 보여 최대 9개)
 	local b = UI.button({ Text = g.name, Color = C.grey, TextSize = 16, Size = UDim2.fromOffset(60, 42), LayoutOrder = i, ZIndex = Z, Parent = groupRow })
 	groupBtns[g.id] = b
 	b.MouseButton1Click:Connect(function()
@@ -153,35 +153,33 @@ local function groupPresent(gid)
 	return false
 end
 
--- 1260: 지금 건물에 내벽·외벽 부품이 있으면 "벽" 대신 "내벽"·"외벽" 버튼 (벽 부품도 따로 있으면 셋 다)
-local function groupShown(gid)
-	local anySplit = false
+-- 1260: 지금 건물에 안쪽 벽(wallInner) 부품이 있으면 "벽" 버튼은 "외벽", 옆에 "내벽" 버튼. 없으면 "벽" 하나
+local function hasSplit()
+	if not (folder and folder:FindFirstChild("Stage" .. tostring(st and st.stage))) then
+		return false
+	end
 	for sid in pairs(R.SPLIT_OF) do
-		if groupPresent(sid) and folder and folder:FindFirstChild("Stage" .. tostring(st and st.stage)) then
-			anySplit = true
+		if groupPresent(sid) then
+			return true
 		end
 	end
+	return false
+end
+local function groupShown(gid)
 	if R.SPLIT_OF[gid] then
-		return anySplit
-	elseif gid == "wall" and anySplit then
-		local m = folder and folder:FindFirstChild("Stage" .. tostring(st and st.stage))
-		for _, d in ipairs(m and m:GetDescendants() or {}) do
-			if d:IsA("BasePart") and d:GetAttribute("MatGroup") == "wall" then
-				return true
-			end
-		end
-		return false
+		return hasSplit()
 	end
 	return true
 end
 
 refreshColors = function()
 	if not groupShown(curGroup) then
-		curGroup = R.SPLIT_OF[curGroup] or "wallIn" -- 벽 ↔ 내벽 (단계가 바뀌어 버튼이 바뀌었을 때)
+		curGroup = R.SPLIT_OF[curGroup] or curGroup -- 내벽 버튼이 없어지면 벽으로
 	end
+	local split = hasSplit()
 	for gid, b in pairs(groupBtns) do
 		b.Visible = groupShown(gid)
-		UI.setButton(b, { Color = gid == curGroup and C.teal or C.grey })
+		UI.setButton(b, { Color = gid == curGroup and C.teal or C.grey, Text = gid == "wall" and (split and "외벽" or "벽") or nil })
 	end
 	for _, c in ipairs(swatchRow:GetChildren()) do
 		if c:IsA("GuiObject") then
