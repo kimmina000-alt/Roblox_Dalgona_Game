@@ -131,7 +131,7 @@ function Picker.run(ctx, currentId)
 	local dim = new("Frame", {
 		Name = "CutterPickerDim",
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 1, -- 1252 사용자 "도안 고르기 밑에 검은 배경 삭제" (틀만 남김, 지우기는 끝에서 그대로)
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 30,
@@ -139,9 +139,10 @@ function Picker.run(ctx, currentId)
 	})
 	local panel = new("Frame", {
 		Name = "CutterPicker",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -10),
-		Size = UDim2.new(0.94, 0, 0.8, 0),
+		-- 1252 사용자 "높이 중앙 정렬": 화면 세로 가운데. 높이 0.74 → 위 끝이 "어떤 모양으로 만들까요?" 띠 아래 (폰 기준 460에서 약 60)
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0.94, 0, 0.74, 0),
 		BackgroundColor3 = UI.C.cream,
 		BackgroundTransparency = GLASS,
 		ZIndex = 31,
