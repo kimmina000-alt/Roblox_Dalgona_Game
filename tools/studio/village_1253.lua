@@ -351,6 +351,11 @@ for i = 1, 6 do
 	spot("FactoryLot" .. i, Vector3.new(28, 0.2, 44), CFrame.new(0, 0.1, 44))
 	spot("FactoryDoor" .. i, Vector3.new(7.4, 0.2, 2), CFrame.new(0, 0.1, 22))
 	spot("DeliveryDock" .. i, Vector3.new(12, 0.2, 8), CFrame.new(0, 0.1, 72))
+	-- 1258 납품 문·롤러·상자 더미 (DeliveryService). 공장 부지는 벽 없는 열린 마당이라 셔터 문은 숨김(Hide)
+	local door = spot("DockDoor" .. i, Vector3.new(10, 10, 0.4), CFrame.new(0, 5, 66) * turn) -- 공장 부지 뒤 끝, 앞 = 트럭 쪽
+	door:SetAttribute("Hide", true)
+	spot("DockRoller" .. i, Vector3.new(4, 0.3, 10), CFrame.new(10, 0.15, 63) * turn) -- 공장 부지 안 → 납품 자리 쪽으로
+	spot("DockBoxPile" .. i, Vector3.new(4, 0.2, 4), CFrame.new(-10, 0.1, 69)) -- 납품 자리 옆 바닥
 	spot("TruckSpawn" .. i, Vector3.new(4, 0.2, 4), CFrame.new(32, 0.1, 84) * side)
 	spot("TruckExit" .. i, Vector3.new(4, 0.2, 4), CFrame.new(-32, 0.1, 84) * side)
 	for k, st in ipairs({ 2, 3, 4 }) do
