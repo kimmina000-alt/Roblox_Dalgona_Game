@@ -1095,6 +1095,98 @@ local function moveLadles(ws, dy)
 	end
 end
 
+-- ㅁ자 테이블 B (1252 사용자 "테이블 막으면서 경계선 보여서 안 예쁨. A> 연탄 화로용 ㄷ자 / B> 버너 놓는 ㅁ자"):
+-- 버너일 때는 ㄷ자 몸통 HandTable을 숨기고(Transparency 1, 속성 TableBOrigT) 처음부터 통짜인 HandTableB를 같은 자리·크기로 보임.
+-- 모양 = ServerStorage.Assets.HandTableB (tools/blender/table_b.py → 레퍼런스/table/dalgona_table_b.glb, 메시 크기 HandTable과 같음).
+-- 에셋이 없으면 같은 치수의 Part(윗판 1장 + 다리 8개, 모두 이름 HandTableB)로 세움. 색·재질·속성은 HandTable을 따름
+local TABLE_B_HALF = Vector3.new(2.34165, 0.8204, 1.576) -- HandTable 메시 공간 반 크기 (Size 16 × 3.48 × 10.2)
+local TABLE_B_LEGS = {
+	{ 1.9127, 2.2484, -1.4741, -1.1383 }, { -2.2536, -1.9178, -1.4741, -1.1383 },
+	{ 1.9127, 2.2484, 1.1632, 1.4990 }, { -2.2536, -1.9178, 1.1632, 1.4990 },
+	{ 0.8636, 1.1994, 1.1632, 1.4990 }, { -1.2251, -0.8893, 1.1632, 1.4990 },
+	{ 0.8636, 1.1994, -0.3461, -0.0103 }, { -1.2251, -0.8893, -0.3461, -0.0103 },
+}
+local function tableBAsset()
+	local a = game:GetService("ServerStorage"):FindFirstChild("Assets")
+	local t = a and a:FindFirstChild("HandTableB")
+	if t and t:IsA("Model") then
+		t = t:FindFirstChildWhichIsA("MeshPart", true)
+	end
+	return t and t:IsA("BasePart") and t or nil
+end
+local function styleLike(p, src)
+	p.Anchored = true
+	p.Color = src.Color
+	p.Material = src.Material
+	p.MaterialVariant = src.MaterialVariant
+	p.CanCollide = src.CanCollide
+	p.CanQuery = src.CanQuery
+	p.CanTouch = false
+	p.CastShadow = src.CastShadow
+	p.Transparency = 0
+	for k, v in pairs(src:GetAttributes()) do
+		if k ~= "TableBOrigT" and k ~= "Note" then
+			p:SetAttribute(k, v)
+		end
+	end
+	p:SetAttribute("OrigT", 0)
+end
+local function setTableB(ws, on)
+	local hand = ws:FindFirstChild("HandTable")
+	local old = {}
+	for _, c in ipairs(ws:GetChildren()) do
+		if c.Name == "HandTableB" then
+			table.insert(old, c)
+		end
+	end
+	if not on or not (hand and hand:IsA("BasePart")) then
+		for _, c in ipairs(old) do
+			c:Destroy()
+		end
+		if hand and hand:GetAttribute("TableBOrigT") ~= nil then
+			hand.Transparency = hand:GetAttribute("TableBOrigT")
+			hand:SetAttribute("TableBOrigT", nil)
+		end
+		return false
+	end
+	if hand:GetAttribute("TableBOrigT") == nil then
+		hand:SetAttribute("TableBOrigT", hand.Transparency)
+	end
+	if #old > 0 then
+		hand.Transparency = 1
+		return true
+	end
+	local scale = Vector3.new(hand.Size.X / (TABLE_B_HALF.X * 2), hand.Size.Y / (TABLE_B_HALF.Y * 2), hand.Size.Z / (TABLE_B_HALF.Z * 2))
+	local src = tableBAsset()
+	if src then
+		local b = src:Clone()
+		b:ClearAllChildren()
+		b.Name = "HandTableB"
+		b.Size = hand.Size
+		b.CFrame = hand.CFrame
+		styleLike(b, hand)
+		b.Parent = ws
+	else
+		local function piece(x0, x1, y0, y1, z0, z1)
+			local p = Instance.new("Part")
+			p.Name = "HandTableB"
+			p.Size = Vector3.new((x1 - x0) * scale.X, (y1 - y0) * scale.Y, (z1 - z0) * scale.Z)
+			p.CFrame = hand.CFrame * CFrame.new((x0 + x1) / 2 * scale.X, (y0 + y1) / 2 * scale.Y, (z0 + z1) / 2 * scale.Z)
+			p.TopSurface = Enum.SurfaceType.Smooth
+			p.BottomSurface = Enum.SurfaceType.Smooth
+			styleLike(p, hand)
+			p.Parent = ws
+		end
+		piece(-TABLE_B_HALF.X, TABLE_B_HALF.X, 0.456, TABLE_B_HALF.Y, -TABLE_B_HALF.Z, TABLE_B_HALF.Z)
+		for _, l in ipairs(TABLE_B_LEGS) do
+			piece(l[1], l[2], -TABLE_B_HALF.Y, 0.456, l[3], l[4])
+		end
+	end
+	hand.Transparency = 1
+	return true
+end
+Builder.setTableB = setTableB
+
 -- 버너 작업대는 ㅁ자 테이블 (1250 사용자 사진 67e062be: "2단계 화로(가스 버너) 쓸 때는 공중에 떠 있는 모습이라 ㄷ자 테이블 → 일반 ㅁ 테이블").
 -- 왼쪽·오른쪽 판 사이 화로 홈을 같은 두께 나무 판(TableTopMid, 보이는 판)으로 메움. 홈 바닥에 있던 젓가락 통은 판 위로 올림(속성 BurnerCupMove에 옮긴 양).
 -- 연탄 화로로 되돌리면 판을 지우고 젓가락 통을 내림
@@ -1105,6 +1197,7 @@ local function fillNotch(ws, on)
 	-- 홈 바닥 꾸미기(Stage1Decor 은박지 Foil)는 판 아래 땅바닥에 남아 테이블 다리 사이로 보이므로 판을 깔면 숨김 (속성 NotchT에 원래 값)
 	local decor = ws:FindFirstChild("Stage1Decor")
 	if not on then
+		setTableB(ws, false)
 		if mid then
 			mid:Destroy()
 		end
@@ -1153,10 +1246,11 @@ local function fillNotch(ws, on)
 	end
 	mid.Size = size
 	mid.CFrame = at
-	-- 보이는 테이블은 ㄷ자 메시 HandTable이고 TableTop* 판은 투명(자리·충돌용, 2026-11-23)이라 메운 판만 보이게.
-	-- 윗면은 HandTable 윗면보다 0.02 위라 겹치는 가장자리도 깜빡이지 않음. 나무판 자리(HideTable)에서는 ViewScale이 같이 숨김
-	mid.Transparency = 0
-	mid:SetAttribute("OrigT", 0)
+	-- 1252: 보이는 테이블은 통짜 ㅁ자 HandTableB(setTableB)로 바꾸고, 메운 판은 투명하게 자리·충돌·젓가락 통 높이용으로만 둠
+	-- (예전엔 이 판을 보이게 해서 ㄷ자 테이블과 경계선이 보였음). HandTableB를 못 만들면 예전처럼 판을 보임
+	local shownB = setTableB(ws, true)
+	mid.Transparency = shownB and 1 or 0
+	mid:SetAttribute("OrigT", mid.Transparency)
 	local top = at.Position.Y + size.Y / 2
 	for _, p in ipairs(decor and decor:GetDescendants() or {}) do
 		if p:IsA("BasePart") and p.Name == "Foil" and p:GetAttribute("NotchT") == nil then
@@ -1648,7 +1742,7 @@ local WORN_PLATE = Color3.fromRGB(70, 66, 62) -- 그을린 철
 local WORN_WOOD = Color3.fromRGB(150, 140, 128) -- 바랜 나무 쪽으로
 local WORN_WOOD_MIX = 0.45
 local WORN_LADLE = Color3.fromRGB(150, 96, 64) -- 국자 CopperShine (214, 132, 72) → 어둡게 (3D 세션 노트)
-local WOOD_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableTopMid = true, TableLeg = true, HandTable = true }
+local WOOD_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableTopMid = true, TableLeg = true, HandTable = true, HandTableB = true }
 
 local function setColor(p, worn, wornColor)
 	if p:GetAttribute("OrigColor") == nil then

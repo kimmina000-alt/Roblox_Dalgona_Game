@@ -426,7 +426,7 @@ end
 --   나무판: 작업대 테이블 부품(TABLE_PARTS)은 숨기고(속성 HideTable → 클라 ViewScale이 줄인 동안만 안 보이게, 서버는 충돌만 끔),
 --   테이블 윗면 = 나무판 윗면, 도구 가운데 = 나무판 가운데. ViewOrigin = 나무판 윗면 가운데라 1/2로 줄여도 판 위에 그대로.
 --   제작 중(원래 크기)에는 테이블이 다시 보여서 제작 화면은 예전과 같음.
-local TABLE_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableTopMid = true, TableLeg = true, HandTable = true }
+local TABLE_PARTS = { TableTop = true, TableTopLeft = true, TableTopRight = true, TableTopMid = true, TableLeg = true, HandTable = true, HandTableB = true }
 PlotService.TABLE_PARTS = TABLE_PARTS
 
 -- 작업대 기준 상자 (부품 하나, 작업대 기준점 공간)
