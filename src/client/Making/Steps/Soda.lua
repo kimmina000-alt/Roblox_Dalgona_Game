@@ -152,14 +152,6 @@ local function burstFx(S, at, col)
 	end)
 end
 
-local function growOf(amount)
-	local nd = amount / DIP_LAYER
-	if nd >= 3 then
-		return math.min(1.6, 1 + 0.12 * (nd - 3))
-	end
-	return math.max(0.7, 1 - 0.1 * (3 - nd))
-end
-
 local function newPuff(S, amount, baseThick, burn)
 	local cfg = Config.Soda
 	-- 넣은 소다 양에 따라 다르게 부풂 (사용자 요청 2026-11-19):
@@ -177,14 +169,18 @@ local function newPuff(S, amount, baseThick, burn)
 	end
 	local pf = {
 		u = 0, hold = 0, done = false, final = final, yaw = math.random() * 6, baseThick = baseThick,
-		-- 다 부풀었을 때 크기 배율 (1252 사용자 "소다 3번은 적당히 부풀어 오르고 4번부터 점점 더 커지도록, 3번보다 적게 넣으면 덜 부풀어
-		-- 오르도록"): 한 번 찍을 때 DIP_LAYER. 3번 = 1 (국자 테두리를 막 덮음), 4번부터 한 번에 12%씩 (최대 1.6배), 1·2번은 10%씩 작음.
-		-- 지름·높이 같이 (모양은 같은 둥근 돔). 판정(3번 알맞음, 4번부터 많음)과 색은 그대로
-		grow = growOf(amount),
+		-- 2026-11-20: 너무 많이 넣으면 훨씬 크게 부풀어 국자 밖으로 넘침
+		size = 1 - 0.45 * low + 0.9 * high + 1.4 * huge, -- 높이 배율
+		wide = 1 - 0.12 * low + 0.5 * high + 0.6 * huge, -- 지름 배율 (많으면 국자 밖으로)
 		collapse = 0.3 * high * (1 - 0.7 * huge), -- 다 부푼 뒤 꺼지는 정도 (아주 많으면 넘친 채로 남음)
 		over = math.clamp(0.7 * high + huge, 0, 1.6), -- 국자 테두리 밖으로 흘러내리는 정도
 		glossy = low > 0.3, -- 적으면 끝까지 번들번들
 	}
+	-- 1261 사용자 "소다 더 적게 넣을 때는 3번보다 덜 부풀어 오르게": 위에서 보면 높이 차이가 안 보여서 1·2번은 지름도 줄임
+	-- (3번 이상은 예전 그대로 = 사용자 영상). 2번 = 지름 85%, 1번 = 70%
+	local few = math.clamp((3 - amount / DIP_LAYER) / 2, 0, 1)
+	pf.wide *= 1 - 0.3 * few
+	pf.size *= 1 - 0.25 * few
 	local start = scaleColor(final, COLOR_RAMP[1][2])
 	-- 서서히 바뀜 (사용자 요청 2026-11-19: 소다 넣고 너무 갑자기 변함): 처음 INTRO_TIME초 동안
 	-- 맑은 갈색 설탕물에서 거품 색으로 물들고, 거품 덩이는 작고 투명하게 시작해 차오름
@@ -224,13 +220,8 @@ local function drawPuff(S, pf, dt, speed)
 	local R = S.bowlRadius - 0.08
 	local Hf = 2 * R * Fx.HEIGHT.FoamPuff
 	-- 덩어리 → 둥근 돔: 높이(Y)는 많이, 지름(X/Z)은 조금. 마지막엔 국자 테두리를 살짝 넘음. 튀거나 꺼지지 않음
-	local g = 1 + (pf.grow - 1) * h -- 소다 횟수에 따른 크기 (부풀수록 다가감)
-	local height = Hf * (0.42 + 0.58 * h) * g
-	-- 1250 #9 (사용자 영상 12-01): 36%엔 국자만 하고, 다 부풀면 테두리를 덮음. 12-02(1229)에 국자 메시를 반죽 자리에 맞춘 뒤로는
-	-- 예전 크기(0.2)가 테두리 안에 들어가 보여서 더 키움. 1252: 0.52는 3번에 국자보다 훨씬 커서(사용자 사진 5cba6da6) 0.34 = 3번에 테두리를 막 덮음
-	local diam = 2 * R * (0.84 + 0.34 * h) * g
-	-- 높이도 같은 비율로 (지름만 키우면 납작해져 국자 테두리가 돔 겉면을 뚫고 점선 고리로 보임)
-	height *= (0.84 + 0.34 * h) / (0.84 + 0.2 * h)
+	local height = Hf * (0.42 + 0.58 * h) * (1 + (pf.size - 1) * h)
+	local diam = 2 * R * (0.84 + 0.2 * h) * (1 + (pf.wide - 1) * h)
 	if pf.done and pf.collapse > 0 then
 		-- 너무 많이 넣음: 크게 부풀었다가 꺼짐
 		local c = math.min(pf.hold / HOLD_TIME, 1)
@@ -277,10 +268,9 @@ local function drawPuff(S, pf, dt, speed)
 		local ov = math.min(pf.over, 1.3)
 		local rawApex = math.max(base.Y + foam.Size.Y - rimY, 0.04)
 		-- 넘치는 거품은 위로 솟기보다 옆으로 퍼져 흘러내림: 돔 높이에 상한
-		local low = Rb * (0.7 + 0.3 * math.min(ov, 1)) * g -- 1252: 소다 많을수록 더 높이
+		local low = Rb * (0.7 + 0.3 * math.min(ov, 1))
 		local apex = math.clamp(rawApex, 0.04, low)
-		-- 1252: 넘친 거품 돔도 공 크기를 따라감 (예전엔 테두리 근처로 묶여 4번이 3번 공보다 작아 보였음)
-		local domeR = math.max(Rb * 0.92, diam / 2 * 0.97)
+		local domeR = math.max(Rb * 0.92, Rb + (diam / 2 - Rb) * 0.3)
 		local sheet = 0.03 + 0.11 * math.min(ov, 1) * runK
 		local run = ov * runK
 		if pf.willBurst then
@@ -288,7 +278,7 @@ local function drawPuff(S, pf, dt, speed)
 				-- ① 터지기 전: 국자 위로 크게 부풀어 오름 (아직 안 흘러내림, 팽팽해서 살짝 떨림)
 				apex = math.clamp(rawApex * 1.15, 0.04, Rb * (1.1 + 0.4 * math.min(ov, 1)))
 				apex *= 1 + 0.02 * math.sin((pf.t or 0) * 40) * smooth01(h, 0.7, 0.95)
-				domeR = math.max(Rb * 0.95, diam / 2 * 0.97)
+				domeR = math.max(Rb * 0.95, Rb + (diam / 2 - Rb) * 0.2)
 				sheet, run = 0.03 + 0.04 * h, 0
 				if h >= 0.97 or (pf.done and h > 0.75) then
 					-- ② 펑!
@@ -306,8 +296,6 @@ local function drawPuff(S, pf, dt, speed)
 				run = ov * smooth01(pf.burstT, 0.12, 1.5)
 			end
 		end
-		-- 돔 가장자리가 테두리 밖이면 덮은 거품 두께를 그만큼 두껍게 (테두리를 넘어 바깥으로 말려 내려가게, FoamMesh 말림 = sheet × 0.75 이상)
-		sheet = math.max(sheet, (domeR - Rb + 0.03) / 0.75)
 		pf.mesh:update(Vector3.new(S.Bowl.Position.X, rimY, S.Bowl.Position.Z), Rb, S.bowlHalf * 2, apex, domeR, sheet, run)
 		pf.mesh.part.Color = col
 		pf.mesh.part.Transparency = show > 0.02 and foam.Transparency or 1
