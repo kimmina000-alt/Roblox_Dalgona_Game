@@ -15,7 +15,9 @@ local function soundFor(part)
 	end
 	s = Instance.new("Sound")
 	s.Name = "FridgeOpen"
-	s.SoundId = part:GetAttribute("OpenSound")
+	-- 1259: 속성이 true(3D 모델 표시)면 기본 냉장고 문 소리 (글자가 아니면 SoundId 오류가 났음)
+	local id = part:GetAttribute("OpenSound")
+	s.SoundId = type(id) == "string" and id or "rbxassetid://9118124760"
 	s.Volume = 0.8
 	s.RollOffMaxDistance = 60
 	s.Parent = part

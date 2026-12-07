@@ -490,6 +490,60 @@ local function marketDims()
 	return w, d
 end
 
+-- 슈퍼 건물 모델 c(이미 m 안, 자리에 놓임)의 자리 표시 → m 바로 아래 공용 이름 (서버·UI는 이 이름만 봄).
+-- 모델 안 같은 이름 → Mk_Pt_* 순. base = 앞벽 바깥 가운데 바닥 (앞 = -Z, 주인 자리 어림에 씀)
+local function marketMarks(m, c, base, mark)
+	local pts = { MarketDoor = "Mk_Pt_Door", MarketCounter = "Mk_Pt_Customer", MarketOwner = "Mk_Pt_Owner", MarketRegister = "Mk_Pt_Register", MarketDelivery = "Mk_Pt_Delivery" }
+	for mine, theirs in pairs(pts) do
+		local p = findPart(c, mine) or findPart(c, theirs)
+		if p then
+			mark(mine, p.CFrame)
+		end
+	end
+	-- 주인 자리 표시가 없으면: 계산대에서 가까운 옆벽 쪽으로 1.8 (계산대 뒤), 가게 가운데를 봄
+	if not m:FindFirstChild("MarketOwner") and m:FindFirstChild("MarketCounter") then
+		local cp = m.MarketCounter.Position
+		local sideX = base:PointToObjectSpace(cp).X >= 0 and 1 or -1
+		local op = cp + base.RightVector * sideX * 1.8
+		mark("MarketOwner", CFrame.lookAt(op, Vector3.new(cp.X, op.Y, cp.Z)))
+	end
+	-- 진열 물건(Mk_Goods, 삼각형 많음)은 클라이언트가 멀면 숨기도록 표시
+	local goods = findPart(c, "Mk_Goods")
+	if goods then
+		goods:SetAttribute("FarHide", 80)
+	end
+end
+
+-- 1259 마을 새 슈퍼: 이미 자리에 놓인 건물 모델(building)을 골목 슈퍼와 같은 모양(공용 표시·너구리 사장님)으로 감쌈.
+-- base = 앞벽 바깥 가운데 바닥 (앞 = LookVector = 광장 쪽). 반환: 새 Model (이름 name, 부모 없음, 속성 Market)
+function A.wrapMarket(building, base, name)
+	local m = Instance.new("Model")
+	m.Name = name or "VillageMarket"
+	m:SetAttribute("Market", true)
+	local mark = function(n, cf, size)
+		return part(m, n, size or Vector3.new(2, 0.2, 2), cf, C.white, nil, { Transparency = 1, CanCollide = false, CanQuery = false })
+	end
+	building.Name = "Building"
+	building.Parent = m
+	marketMarks(m, building, base, mark)
+	-- 모델 안 같은 이름 부품(3D 세션 계산대 MarketCounter·문 MarketDoor)은 위에서 m 바로 아래 표시로 옮겼으니 이름·속성을 바꿔 둠
+	-- (MarketClient가 VillageShops 안 MarketCounter를 다 찾아 버튼을 겹쳐 달지 않게)
+	for _, d in ipairs(building:GetDescendants()) do
+		if d:IsA("BasePart") and (d.Name == "MarketCounter" or d.Name == "MarketDoor" or d.Name == "MarketSpot" or d.Name == "MarketOwner") then
+			d.Name = d.Name .. "_Model"
+		end
+		if d:GetAttribute("MarketCounter") ~= nil then
+			d:SetAttribute("MarketCounter", nil)
+		end
+	end
+	if not m:FindFirstChild("MarketDoor") then
+		mark("MarketDoor", base * CFrame.new(0, 0.1, -1.5))
+	end
+	mark("MarketSpot", base * CFrame.new(0, 0.1, 0))
+	shopkeeper(m)
+	return m
+end
+
 local function marketSpot(x0, w, target)
 	local m = model("AlleyMarket")
 	m:SetAttribute("Market", true)
@@ -506,26 +560,7 @@ local function marketSpot(x0, w, target)
 		local at = marketFront(c)
 		c:PivotTo(CFrame.new(base.Position - at) * c:GetPivot())
 		c.Parent = m
-		-- 모델 표시 → 공용 이름 (서버·UI는 AlleyMarket 바로 아래 이 이름만 봄). 모델 안 같은 이름 → Mk_Pt_* 순
-		local pts = { MarketDoor = "Mk_Pt_Door", MarketCounter = "Mk_Pt_Customer", MarketOwner = "Mk_Pt_Owner", MarketRegister = "Mk_Pt_Register", MarketDelivery = "Mk_Pt_Delivery" }
-		for mine, theirs in pairs(pts) do
-			local p = findPart(c, mine) or findPart(c, theirs)
-			if p then
-				mark(mine, p.CFrame)
-			end
-		end
-		-- 주인 자리 표시가 없으면: 계산대에서 가까운 옆벽 쪽으로 1.8 (계산대 뒤), 가게 가운데를 봄
-		if not m:FindFirstChild("MarketOwner") and m:FindFirstChild("MarketCounter") then
-			local cp = m.MarketCounter.Position
-			local sideX = cp.X >= base.Position.X and 1 or -1
-			local op = cp + Vector3.new(sideX * 1.8, 0, 0)
-			mark("MarketOwner", CFrame.lookAt(op, Vector3.new(cp.X, op.Y, cp.Z)))
-		end
-		-- 진열 물건(Mk_Goods, 삼각형 많음)은 클라이언트가 멀면 숨기도록 표시
-		local goods = findPart(c, "Mk_Goods")
-		if goods then
-			goods:SetAttribute("FarHide", 80)
-		end
+		marketMarks(m, c, base, mark)
 	else
 		marketShell(m, cx, MARKET_W)
 		mark("MarketDoor", base * CFrame.new(0, 0.1, -1.5))

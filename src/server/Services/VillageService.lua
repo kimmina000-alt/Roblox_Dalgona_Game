@@ -90,6 +90,73 @@ local function setShelfRoot(m)
 	m:SetAttribute("Village", true)
 end
 
+-- 1259 사용자 "마을 공용 슈퍼를 새 모델로 (선반 설탕·소다 진열·구매, 아이스크림 냉장고 구매)". 골목 슈퍼는 그대로.
+-- 새 슈퍼 건물 (3D 세션이 넣음), 먼저 찾는 순서:
+--   ① 편집 화면 틀 Workspace.VillageMarketTemplate (Model): 편집 화면에 놓인 자리 그대로 씀 (게임 시작 때 원본은 ServerStorage로 옮기고 복제)
+--   ② ServerStorage.Assets.VillageMarket1259 (예전 이름 VillageMarket도 찾음, Model): 기준점 = 바닥 가운데, 앞(-Z) = 문 = 광장 쪽
+--      → 마을 Spots.MarketSpot 바닥에 그대로 PivotTo (3D 세션 약속 1259)
+-- 모델 안 표시 (이름·속성, 자세한 것은 docs/VILLAGE_MARKET_1259.md):
+--   문 MarketDoor (또는 Mk_Pt_Door) · 계산대 MarketCounter (또는 Mk_Pt_Customer) · 사장님 Mk_Pt_Owner (없으면 계산대 옆으로 어림)
+--   선반 물건 = 속성 ItemId "sugar"|"soda" 부품 (투명한 누르는 판, 예: Shelf_Sugar1·Shelf_Sugar2·Shelf_Soda1) · AlwaysStock = true면 사도 안 사라짐
+--   냉장고 = 속성 ItemId "iceCream", AlwaysStock, Fridge = 냉장고 이름 (예: IceFreezer), OpenSound (소리 id, true면 기본 문 소리)
+--     뚜껑 부품 FridgeLid = 같은 이름, LidSlideLocal = 모델 기준점 기준 밀 거리 (놓은 뒤 월드 LidSlide로 바꿔 넣음), 또는 LidSlide = 월드 거리
+--   Mk_Goods (진열 묶음, 멀면 클라이언트가 숨김)
+local AlleyBuilder = require(script.Parent:WaitForChild("AlleyBuilder"))
+local FRIDGE_SOUND = "rbxassetid://9118124760" -- 골목 슈퍼 아이스크림 냉장고와 같은 문 소리
+local function newVillageMarket(mSpot)
+	local building
+	local base -- 앞벽 바깥 가운데 바닥 (앞 = LookVector = 밖)
+	local t = workspace:FindFirstChild("VillageMarketTemplate")
+	local sa = ServerStorage:FindFirstChild("Assets")
+	local src = sa and (sa:FindFirstChild("VillageMarket1259") or sa:FindFirstChild("VillageMarket"))
+	if t and t:IsA("Model") then
+		t.Parent = ServerStorage -- 게임에서 두 번 보이지 않게 (편집 화면 원본은 장소에 그대로)
+		building = t:Clone()
+	elseif src and src:IsA("Model") and mSpot then
+		building = src:Clone()
+		building:PivotTo(bottomCF(mSpot))
+	else
+		return nil
+	end
+	local pivot = building:GetPivot()
+	for _, d in ipairs(building:GetDescendants()) do
+		if d:IsA("Script") or d:IsA("LocalScript") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			-- 1259 시험: 가져온 모델에 안 고정된 부품(100개)이 있어 Play 때 벽이 쓰러짐 → 건물은 모두 고정
+			d.Anchored = true
+			-- 뚜껑 미는 거리: 모델 기준 → 놓인 방향의 월드 거리 (ShelfShopService는 월드 LidSlide를 씀)
+			local ls = d:GetAttribute("LidSlideLocal")
+			if typeof(ls) == "Vector3" then
+				d:SetAttribute("LidSlide", pivot:VectorToWorldSpace(ls))
+			end
+			-- 1259 사용자: 백설탕·황설탕 칸은 둘 다 재료 "설탕", 이름표만 다르게 (3D 세션 Shelf_Sugar1 = 백, Shelf_Sugar2 = 황)
+			if d:GetAttribute("ShelfName") == nil and d:GetAttribute("ItemId") == "sugar" then
+				local n = d.Name:lower()
+				if n:find("sugar2") or n:find("brown") then
+					d:SetAttribute("ShelfName", "황설탕")
+				elseif n:find("sugar1") or n:find("white") then
+					d:SetAttribute("ShelfName", "백설탕")
+				end
+			end
+			if d:GetAttribute("OpenSound") == true then
+				d:SetAttribute("OpenSound", FRIDGE_SOUND) -- FridgeSoundClient는 소리 id 문자열을 씀
+			end
+		end
+	end
+	local marker = building:FindFirstChild("Mk_Pt_Door", true)
+	if marker and marker:IsA("BasePart") then
+		base = marker.CFrame * CFrame.new(0, -marker.Size.Y / 2, 1.5) -- 문 바깥 1.5 표시 → 앞벽
+	else
+		-- 기준점(바닥 가운데, 앞 -Z)에서 모델 상자 앞면까지
+		local cf, size = building:GetBoundingBox()
+		local front = pivot:PointToObjectSpace(cf.Position).Z - size.Z / 2
+		base = pivot * CFrame.new(0, 0, front)
+	end
+	print("[Village] 새 마을 슈퍼: " .. ((t and t:IsA("Model")) and "편집 화면 틀 VillageMarketTemplate" or ("Assets." .. src.Name)))
+	return AlleyBuilder.wrapMarket(building, base, "VillageMarket")
+end
+
 local function teleportTo(player, cf)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -140,8 +207,10 @@ function Village.init(PlotService)
 	local sSpot = spots and spots:FindFirstChild("StationerySpot")
 	local market = alley and alley:FindFirstChild("AlleyMarket")
 	local stat = alley and alley:FindFirstChild("AlleyStationery")
-	if market and mSpot then
-		local m = placeCopy(market, bottomCF(mSpot), { "MarketDoor", "Mk_Pt_Door", "MarketSpot", "MarketCounter" })
+	-- 1259: 새 슈퍼 모델이 있으면 그것, 없으면 예전처럼 골목 슈퍼 복제
+	local newM = newVillageMarket(mSpot)
+	if newM or (market and mSpot) then
+		local m = newM or placeCopy(market, bottomCF(mSpot), { "MarketDoor", "Mk_Pt_Door", "MarketSpot", "MarketCounter" })
 		m.Name = "VillageMarket"
 		setShelfRoot(m)
 		local counter = m:FindFirstChild("MarketCounter", true)

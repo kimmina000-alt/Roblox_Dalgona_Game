@@ -62,10 +62,20 @@ local function hook(cd)
 	end)
 end
 
-local alley = workspace:WaitForChild("Alley", 60)
-if alley then
-	for _, d in ipairs(alley:GetDescendants()) do
+-- 1259: 마을 슈퍼·문방구(Workspace.VillageShops)도 이름·값을 띄움 (예전엔 골목만)
+local function watchRoot(root)
+	for _, d in ipairs(root:GetDescendants()) do
 		hook(d)
 	end
-	alley.DescendantAdded:Connect(hook)
+	root.DescendantAdded:Connect(hook)
+end
+task.spawn(function()
+	local village = workspace:WaitForChild("VillageShops", 60)
+	if village then
+		watchRoot(village)
+	end
+end)
+local alley = workspace:WaitForChild("Alley", 60)
+if alley then
+	watchRoot(alley)
 end
