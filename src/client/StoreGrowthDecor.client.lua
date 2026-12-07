@@ -237,6 +237,9 @@ local function refreshFurn()
 	end
 	local n = st and #st.furn or 0
 	furnCount.Text = string.format("놓은 가구 %d / %d", n, R.MAX_FURNITURE)
+	if st and st.store and #(st.catalog or {}) == 0 then
+		furnCount.Text ..= " · 보관함이 비었어요 (가구 상점에서 사요)" -- 1258
+	end
 	for i, key in ipairs(st and st.catalog or {}) do
 		local card = new("TextButton", {
 			Name = key,
@@ -260,7 +263,8 @@ local function refreshFurn()
 			ZIndex = Z + 2,
 			Parent = card,
 		})
-		UI.text({ Text = "놓기", TextSize = 15, TextColor3 = C.tealDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 1, -24), Size = UDim2.new(1, 0, 0, 20), ZIndex = Z + 2, Parent = card })
+		local stock = st and st.store and st.store[key] -- 1258: 마을 자리 = 보관함 개수
+		UI.text({ Text = stock and string.format("보관함 %d · 놓기", stock) or "놓기", TextSize = 15, TextColor3 = C.tealDark, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.new(0, 0, 1, -24), Size = UDim2.new(1, 0, 0, 20), ZIndex = Z + 2, Parent = card })
 		card.MouseButton1Click:Connect(function()
 			local res = call("add", key)
 			if not res then
@@ -578,6 +582,13 @@ local oldBuildBtn = UI.button({
 	ZIndex = Z,
 	Parent = body,
 })
+-- 1258 (Q10 꾸미기 하나로): 마을 부지에서는 가구를 이 창에서 놓으므로 예전 가게 꾸미기 버튼은 숨김
+task.spawn(function()
+	while true do
+		oldBuildBtn.Visible = not (folder and folder:GetAttribute("PlotIndex") ~= nil)
+		task.wait(1)
+	end
+end)
 oldBuildBtn.MouseButton1Click:Connect(function()
 	local bc = script.Parent:FindFirstChild("BuildClient")
 	local ev = bc and bc:FindFirstChild("Enter")

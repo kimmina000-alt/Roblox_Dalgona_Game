@@ -291,7 +291,7 @@ local function render()
 	end
 	local SH = G.Shop
 	local shop = gr.shop or { state = "stall" }
-	local shopOpen = shop.state == "owned" or (shop.state == "rented" and not shop.closed)
+	local shopOpen = G.Plots.villageSites == true or shop.state == "owned" or (shop.state == "rented" and not shop.closed) -- 1258 마을: 항상 열림
 	local lockText = shop.state == "stall" and "가게 임대 필요" or "문 닫힘"
 	local order = 0
 	local function nextOrder()
@@ -302,15 +302,29 @@ local function render()
 	---------------------------------------------------------------- 1. 가게·기계 (D50)
 	local page = pages.shop
 	-- 1236 사용자 "'현재: 월세 가게' 줄을 단계별 성장으로": 가게 성장 시험(workspace.StoreGrowth)이 있으면 그 줄 = 가게 단계 1→5
-	-- 다음 단계 버튼 = 예전 세상 안 [성장] 버튼과 같은 동작 (Remotes.StoreGrowthAction "grow", 시험용이라 돈·레벨 조건 없음)
+	-- 다음 단계 버튼 = 예전 세상 안 [성장] 버튼과 같은 동작 (Remotes.StoreGrowthAction "grow"). 1258부터 마을 자리는 레벨·돈 조건·저장
 	local sg = SGR.folderFor(player.UserId)
 	local sgFn = Remotes:FindFirstChild("StoreGrowthAction")
 	if sg and sgFn then
 		local n = tonumber(sg:GetAttribute("Stage")) or 1
 		local nextName = STORE_STAGE_NAMES[n + 1]
-		row(page, nextOrder(), string.format("현재: %d단계 %s", n, STORE_STAGE_NAMES[n] or ""), nextName and ("다음: " .. (n + 1) .. "단계 " .. nextName) or "가장 큰 가게예요",
-			nextName and ((n + 1) .. "단계로 키우기") or "최고 단계",
-			nextName ~= nil, function()
+		-- 1258 정식: 마을 자리(속성 PlotIndex)면 레벨·돈 조건 (G.StoreGrowth.stages)
+		local need = sg:GetAttribute("PlotIndex") and G.StoreGrowth and G.StoreGrowth.stages[n + 1] or nil
+		local sub = nextName and ("다음: " .. (n + 1) .. "단계 " .. nextName) or "가장 큰 가게예요"
+		local btn = nextName and ((n + 1) .. "단계로 키우기") or "최고 단계"
+		local can = nextName ~= nil
+		if nextName and need then
+			sub = string.format("%s · Lv%d · %s", sub, need.level, UI.won(need.price))
+			if state.level < need.level then
+				btn, can = "Lv" .. need.level .. "부터", false
+			else
+				btn = UI.won(need.price)
+				can = state.coins >= need.price
+			end
+		end
+		row(page, nextOrder(), string.format("현재: %d단계 %s", n, STORE_STAGE_NAMES[n] or ""), sub,
+			btn,
+			can, function()
 				local ok, res = pcall(function()
 					return sgFn:InvokeServer("grow")
 				end)
@@ -323,7 +337,9 @@ local function render()
 			end)
 	end
 	-- 1236 사용자 "임대·매입은 단계 줄 아래에 따로": 가게 성장 시험 중에도 월세 가게 임대·매입 줄은 그대로 씀
-	if shop.state == "stall" then
+	if G.Plots.villageSites then
+		-- 1258 사용자: 마을 가게는 월세 없이 항상 열림 → 임대·월세·매입 줄 없음 (가게 크기는 위 단계 줄)
+	elseif shop.state == "stall" then
 		-- 1218 사용자 "야외 노점 앞 아이콘 삭제하고 '현재:' 추가": 지금 가게 단계라는 걸 알림
 		row(page, nextOrder(), "현재: 야외 노점", string.format("가게 임대: Lv%d + 보증금 %s · 월세 %d분마다 %s", SH.rentLevel, UI.won(SH.deposit), SH.rentEvery // 60, UI.won(SH.rentAmount)),
 			state.level < SH.rentLevel and ("Lv" .. SH.rentLevel .. "부터") or UI.won(SH.deposit),
@@ -364,7 +380,7 @@ local function render()
 		{ name = "선반 진열대 2", level = 15, cost = 12000, slots = 50 },
 		{ name = "벽면 진열장", level = 20, cost = 30000, slots = 70 },
 	}
-	do
+	if not G.Plots.villageSites then -- 1258 사용자: 마을 가게 진열 칸 = 가게 성장 단계 (예전 진열장 업그레이드 줄 없음)
 		local tier = state.displayTier or 0
 		local now, nxt = DISPLAY[tier + 1], DISPLAY[tier + 2]
 		local title = string.format("🧺 %s · 진열 %d칸", now and now.name or "진열장", state.shelfSlots or (now and now.slots) or 0)

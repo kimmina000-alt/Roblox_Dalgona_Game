@@ -27,8 +27,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local R = require(Shared:WaitForChild("StoreGrowthRules"))
 local UI = require(Shared:WaitForChild("UiStyle"))
 local PlotService = require(script.Parent:WaitForChild("PlotService"))
+local G = require(Shared:WaitForChild("GrowthConfig"))
 
 local StoreGrowth = {}
+-- 1258 정식화 (사용자 Q3-A): 마을 자리(부지 i)면 주인 저장 storeStage·storeDecor를 불러와 놓고, 바뀔 때마다 저장.
+-- 성장 조건 = G.StoreGrowth.stages[n] (레벨·돈). 예전 한 곳(Workspace.StoreGrowth)은 그대로 시험용(조건·저장 없음)
+local Data, Economy
 
 local DEFAULT_SITE = CFrame.new(260, 0, -60)
 local LEAVE_TIME = 0.7 -- 예전 단계가 가라앉는 시간 (클라 연출과 맞춤)
@@ -324,7 +328,9 @@ local function setSign(m, ownerName)
 end
 
 ---------------------------------------------------------------- 시작
-function StoreGrowth.init()
+function StoreGrowth.init(dataService, economyService)
+	Data = dataService
+	Economy = economyService
 	-- 작업대 틀이 Workspace → ServerStorage로 옮겨지는 동안 기다릴 수 있어서 따로 돌림 (ServerMain을 막지 않게)
 	task.spawn(StoreGrowth.start)
 end
@@ -419,8 +425,39 @@ function StoreGrowth.start()
 			folder:SetAttribute("Version", version)
 		end
 
+		-- 1258: 주인 저장에 지금 단계·꾸미기 적기 (마을 자리만)
+		local loading = false
+		local function persist()
+			if loading or not (Data and plotIndex and owner and owner.Parent) then
+				return
+			end
+			local furn = {}
+			for _, f in ipairs(items) do
+				table.insert(furn, { key = f.key, x = f.x, z = f.z, r = f.r, hx = f.hx, hz = f.hz, fid = f.fid })
+			end
+			local cols = {}
+			for g, v in pairs(colors) do
+				cols[g] = v
+			end
+			local n = stage
+			pcall(Data.update, owner, function(d)
+				d.storeStage = n
+				d.storeDecor = { colors = cols, furn = furn }
+			end)
+		end
+
 		local function furnCFrame(f)
 			return site * CFrame.new(f.x, info.floor, f.z) * CFrame.Angles(0, f.r * math.pi / 2, 0)
+		end
+
+		local spawnItem -- 아래 (가구 모델 만들기)
+		local function clearItems()
+			for _, f in ipairs(items) do
+				if f.model then
+					f.model:Destroy()
+				end
+			end
+			table.clear(items)
 		end
 
 		local function placeFurniture()
@@ -489,6 +526,54 @@ function StoreGrowth.start()
 			end)
 		end
 
+		local place -- 아래
+		-- 1258: 주인 저장(storeStage·storeDecor)대로 놓기. 저장을 아직 못 불러왔으면 잠시 기다림
+		local function loadOwner(p)
+			task.spawn(function()
+				local d
+				for _ = 1, 60 do
+					if owner ~= p or not p.Parent then
+						return
+					end
+					d = Data.get(p)
+					if d then
+						break
+					end
+					task.wait(0.5)
+				end
+				if not d or owner ~= p then
+					return
+				end
+				loading = true
+				clearItems()
+				table.clear(colors)
+				local dec = type(d.storeDecor) == "table" and d.storeDecor or {}
+				for g, v in pairs(type(dec.colors) == "table" and dec.colors or {}) do
+					if type(g) == "string" and R.PALETTE[g] and tonumber(v) then
+						colors[g] = math.floor(tonumber(v))
+					end
+				end
+				busy = false
+				info = nil -- 예전 단계 가구를 옮기지 않게 (저장된 자리 그대로)
+				place(math.clamp(math.floor(tonumber(d.storeStage) or 1), 1, MAX_STAGE), false)
+				-- 놓은 가구 = 산 가구(furniture) 중 하나 (fid). 팔았거나 없는 가구면 빼고, 같은 가구를 두 번 놓지 않음
+				local owned, used = {}, {}
+				for _, of in ipairs(type(d.furniture) == "table" and d.furniture or {}) do
+					if type(of) == "table" and of.id ~= nil then
+						owned[of.id] = of.k
+					end
+				end
+				for _, e in ipairs(type(dec.furn) == "table" and dec.furn or {}) do
+					if type(e) == "table" and #items < R.MAX_FURNITURE and e.fid ~= nil and owned[e.fid] == e.key and not used[e.fid] then
+						used[e.fid] = true
+						spawnItem(e.key, tonumber(e.x), tonumber(e.z), tonumber(e.r), tonumber(e.hx), tonumber(e.hz), e.fid)
+					end
+				end
+				loading = false
+				bump()
+			end)
+		end
+
 		function S.setOwner(p)
 			if owner == p then
 				return
@@ -496,6 +581,7 @@ function StoreGrowth.start()
 			if owner and owner.Parent then
 				PlotService.setGrowthPlace(owner, nil) -- 원래 가게 자리로
 			end
+			local hadOwner = owner ~= nil
 			owner = p
 			folder:SetAttribute("OwnerUserId", p and p.UserId or nil)
 			-- 간판 이름 = 지금 주인 (예전엔 성장 버튼을 누를 때만 넣어서, 단계를 SetStage로 바꾸거나 주인이 바뀌면 간판 글이 없었음, 1251)
@@ -507,12 +593,24 @@ function StoreGrowth.start()
 				showLook(current, true)
 			end
 			syncTools()
+			if plotIndex and Data then
+				if p then
+					loadOwner(p)
+				elseif hadOwner then
+					-- 주인이 나감: 빈 1단계로 (저장은 주인 데이터에 남음)
+					clearItems()
+					table.clear(colors)
+					busy = false
+					place(1, false)
+					bump()
+				end
+			end
 		end
 		function S.owner()
 			return owner
 		end
 
-		local function place(n, animate)
+		function place(n, animate)
 			n = math.clamp(n, 1, MAX_STAGE)
 			local old = current
 			if old then
@@ -575,10 +673,36 @@ function StoreGrowth.start()
 			if busy then
 				return false, "가게가 크는 중이에요"
 			end
+			-- 1258: 마을 자리 = 정식 (레벨·돈 조건, 돈 빼고 저장)
+			local need = plotIndex and Data and G.StoreGrowth and G.StoreGrowth.stages[stage + 1]
+			if plotIndex and Data then
+				if owner ~= player then
+					return false, "내 가게 자리가 아니에요"
+				end
+				local d = Data.get(player)
+				if not d then
+					return false, "저장을 불러오는 중이에요"
+				end
+				if need then
+					if (d.level or 1) < need.level then
+						return false, string.format("Lv%d부터 키울 수 있어요", need.level)
+					end
+					if (d.coins or 0) < need.price then
+						return false, string.format("%s이 필요해요", G.won(need.price))
+					end
+					Data.update(player, function(dd)
+						dd.coins -= need.price
+					end)
+					if Economy and Economy.push then
+						pcall(Economy.push, player)
+					end
+				end
+			end
 			busy = true
 			ownerName = player.DisplayName
 			S.setOwner(player)
 			place(stage + 1, true)
+			persist()
 			task.delay(NEW_DELAY + GROW_TIME, function()
 				busy = false
 			end)
@@ -596,18 +720,47 @@ function StoreGrowth.start()
 				folder:SetAttribute("SetStage", nil)
 				busy = false
 				place(n, true)
+				persist()
 			end
 		end)
 
 		---------------------------------------------------------------- 꾸미기 요청
+		-- 1258 (Q10 꾸미기 하나로): 마을 자리 = 산 가구 중 아직 안 놓은 것(보관함)만 놓을 수 있음. 반환: { [fid] = key }
+		local function storageOf()
+			local d = owner and Data and Data.get(owner)
+			if not d then
+				return {}
+			end
+			local used = {}
+			for _, f in ipairs(items) do
+				if f.fid ~= nil then
+					used[f.fid] = true
+				end
+			end
+			local out = {}
+			for _, of in ipairs(type(d.furniture) == "table" and d.furniture or {}) do
+				if type(of) == "table" and of.id ~= nil and not used[of.id] then
+					out[of.id] = of.k
+				end
+			end
+			return out
+		end
+
 		function S.state()
 			local list = {}
 			for _, f in ipairs(items) do
 				table.insert(list, { id = f.id, key = f.key, x = f.x, z = f.z, r = f.r, hx = f.hx, hz = f.hz })
 			end
 			local catalog = {}
+			local store = nil
+			if plotIndex and Data then
+				store = {} -- [key] = 보관함 개수
+				for _, key in pairs(storageOf()) do
+					store[key] = (store[key] or 0) + 1
+				end
+			end
 			for _, c in ipairs(R.FURNITURE) do
-				if furnAssets and furnAssets:FindFirstChild(c.key) then
+				if furnAssets and furnAssets:FindFirstChild(c.key) and (not store or (store[c.key] or 0) > 0) then
 					table.insert(catalog, c.key)
 				end
 			end
@@ -620,6 +773,8 @@ function StoreGrowth.start()
 				colors = colors,
 				furn = list,
 				catalog = catalog,
+				store = store, -- 1258: 마을 자리면 { [가구 key] = 보관함 개수 } (가구는 가구 상점에서 삼)
+				need = plotIndex and Data and G.StoreGrowth and G.StoreGrowth.stages[stage + 1] or nil, -- 1258: 다음 단계 조건 { level, price }
 			}
 		end
 		local state = S.state
@@ -639,6 +794,39 @@ function StoreGrowth.start()
 			return s
 		end
 		S.fail = fail
+
+		-- 가구 하나 놓기 (꾸미기 "add"·저장 불러오기 같이 씀). 자리 x, z = 자리 기준 로컬, r = 0~3
+		function spawnItem(key, x, z, r, hx, hz, fid)
+			local tpl = type(key) == "string" and furnAssets and furnAssets:FindFirstChild(key)
+			if not (tpl and x and z and info) then
+				return nil
+			end
+			local f = {
+				id = nextId,
+				key = key,
+				x = x,
+				z = z,
+				r = math.floor(r or 0) % 4,
+				hx = hx or R.SNAP,
+				hz = hz or R.SNAP,
+				fid = fid, -- 1258: 산 가구 번호 (d.furniture[].id)
+			}
+			nextId += 1
+			local m = tpl:Clone()
+			m.Name = "F" .. f.id
+			m:SetAttribute("FurnId", f.id)
+			m:SetAttribute("FurnKey", key)
+			for _, p in ipairs(m:GetDescendants()) do
+				if p:IsA("BasePart") then
+					p.Anchored = true
+				end
+			end
+			f.model = m
+			table.insert(items, f)
+			m:PivotTo(furnCFrame(f))
+			m.Parent = furnFolder
+			return f
+		end
 
 		function S.handle(player, what, a, b, c, d)
 			if not info then
@@ -668,6 +856,7 @@ function StoreGrowth.start()
 					paint(current, colors)
 				end
 				bump()
+				persist()
 				return state()
 			elseif what == "add" then
 				local key = a
@@ -683,33 +872,34 @@ function StoreGrowth.start()
 					return fail("가구는 " .. R.MAX_FURNITURE .. "개까지")
 				end
 				local _, size = tpl:GetBoundingBox()
-				local f = {
-					id = nextId,
+				local probe = {
+					id = 0,
 					key = key,
 					r = 0,
 					hx = math.ceil(size.X / 2 / R.SNAP) * R.SNAP,
 					hz = math.ceil(size.Z / 2 / R.SNAP) * R.SNAP,
 				}
-				local x, z = R.findSpot(info, items, f, info.cx, info.cz, 0)
+				local fid = nil
+				if plotIndex and Data then
+					for id, k in pairs(storageOf()) do
+						if k == key and (fid == nil or id < fid) then
+							fid = id
+						end
+					end
+					if fid == nil then
+						return fail("보관함에 없는 가구예요 (가구 상점에서 사요)")
+					end
+				end
+				local x, z = R.findSpot(info, items, probe, info.cx, info.cz, 0)
 				if not x then
 					return fail("놓을 빈자리가 없어요")
 				end
-				nextId += 1
-				f.x, f.z = x, z
-				local m = tpl:Clone()
-				m.Name = "F" .. f.id
-				m:SetAttribute("FurnId", f.id)
-				m:SetAttribute("FurnKey", key)
-				for _, p in ipairs(m:GetDescendants()) do
-					if p:IsA("BasePart") then
-						p.Anchored = true
-					end
+				local f = spawnItem(key, x, z, 0, probe.hx, probe.hz, fid)
+				if not f then
+					return fail("없는 가구")
 				end
-				f.model = m
-				table.insert(items, f)
-				m:PivotTo(furnCFrame(f))
-				m.Parent = furnFolder
 				bump()
+				persist()
 				local s = state()
 				s.id = f.id
 				return s
@@ -728,6 +918,7 @@ function StoreGrowth.start()
 				f.x, f.z, f.r = x, z, r
 				f.model:PivotTo(furnCFrame(f))
 				bump()
+				persist()
 				return state()
 			elseif what == "remove" then
 				local f, i = findItem(tonumber(a))
@@ -737,6 +928,7 @@ function StoreGrowth.start()
 				table.remove(items, i)
 				f.model:Destroy()
 				bump()
+				persist()
 				return state()
 			end
 			return fail("모르는 요청")
@@ -869,8 +1061,10 @@ function StoreGrowth.start()
 		last[p] = nil
 		for _, s in ipairs(sites) do
 			if s.owner() == p then
-				s.setOwner(nil)
-				s.place(1, false) -- 시험용: 나가면 1단계로 (저장 안 함)
+				s.setOwner(nil) -- 1258: 빈 1단계로 (단계·꾸미기는 그 사람 저장에 남음)
+				if not Data then
+					s.place(1, false)
+				end
 			end
 		end
 	end)

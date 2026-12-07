@@ -323,6 +323,14 @@ local function buildShutter(rec)
 	local ref = f:FindFirstChild("BackShutter")
 	local back = ref and ref:IsA("ObjectValue") and ref.Value
 	local sh = { parts = {} }
+	if door and door:GetAttribute("Hide") then
+		-- 1258 마을: 공장 부지가 벽 없는 열린 마당이라 셔터를 안 세움 (DockDoor 자리 = 소리·연출 기준만)
+		sh.height = 1
+		sh.topY = door.Position.Y
+		sh.at = door.Position
+		rec.shutter = sh
+		return sh
+	end
 	if door then
 		-- 셔터 = DockDoor(트럭 문, 10 × 10) 자리. 원점 = 문 아래 가운데 벽면, 모델 앞 -Z = 바깥(뒷길 쪽) (3D 세션 최종)
 		local out = flat(door.CFrame.LookVector)

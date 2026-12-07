@@ -439,6 +439,8 @@ function GrowthService.action(player, what, a, b)
 			ok, msg = actionTrain(dd, a)
 		elseif what == "factorySkill" and type(a) == "string" then
 			ok, msg = Factory.buySkill(dd, a) -- 공장 손재주 한 단계 (D49, 공정 key)
+		elseif what == "displayUp" and G.Plots.villageSites then
+			ok, msg = false, "마을 가게 진열 칸은 가게를 키우면 늘어나요" -- 1258 사용자: 진열 칸 = 가게 성장 단계
 		elseif what == "displayUp" then
 			ok, msg = actionDisplayUp(player, dd) -- 진열장 단계 (D57)
 		elseif what == "storageUp" and type(a) == "string" then
@@ -503,8 +505,40 @@ end
 
 -- 알바생이 설 자리 (D34): 화로 알바는 화로 옆, 기계 알바는 그 기계 옆, 대기는 화로 옆 빈자리.
 -- 기계 옆 자리는 가게 틀(PlotLayout)에 HelperSpot<단계> 부품을 넣으면 그 자리 (없으면 기계 자리 오른쪽)
+-- 1258 마을 부지: 지금 성장 단계 모델 안 자리 부품 (3D 세션 store_spots_1258.lua). 계산 알바 = Spot_Cashier, 그 밖(기계 알바 빼고) = Spot_Helper1~3
+local function villageHelperFoot(plot, p, i)
+	if not plot.model:GetAttribute("Village") or (p and (p.stage or 0) >= 2) then
+		return nil
+	end
+	local sg = workspace:FindFirstChild("StoreGrowthSites")
+	local f = sg and sg:FindFirstChild("StoreGrowth" .. (plot.index or 0))
+	local n = f and f:GetAttribute("Stage")
+	local m = n and f:FindFirstChild("Stage" .. n)
+	if not m then
+		return nil
+	end
+	local mark = nil
+	if p and p.kind == "cashier" then
+		mark = m:FindFirstChild("Spot_Cashier", true)
+	end
+	if not mark then
+		mark = m:FindFirstChild("Spot_Helper" .. math.clamp(tonumber(i) or 1, 1, 3), true)
+	end
+	if not (mark and mark:IsA("BasePart")) then
+		return nil
+	end
+	local base = (mark.CFrame * CFrame.new(0, -mark.Size.Y / 2, 0)).Position
+	local lv = Vector3.new(mark.CFrame.LookVector.X, 0, mark.CFrame.LookVector.Z)
+	lv = lv.Magnitude > 1e-3 and lv.Unit or Vector3.new(0, 0, -1)
+	return CFrame.lookAt(base, base + lv)
+end
+
 local function helperFoot(plot, post, i)
 	local p = post and G.helperPost(post)
+	local vf = villageHelperFoot(plot, p, i)
+	if vf then
+		return vf
+	end
 	if p and (p.stage or 0) >= 2 then
 		local y = G.Plots.size.Y
 		local mark = plot.model:FindFirstChild("HelperSpot" .. p.stage, true)
@@ -1100,12 +1134,53 @@ local function offlineHelper(dd, i, st, dt, rep)
 	return true
 end
 
+local villageWatch = {} -- [player] = { folder, conn, stage } (1258 마을: 성장 단계가 바뀌면 알바 자리도 바뀜)
+
 local function syncHelpers(player, d)
 	local plot = Plots.get(player)
 	local states = helperState[player]
 	if not states then
 		states = {}
 		helperState[player] = states
+	end
+	-- 1258 마을: 알바 자리 = 지금 성장 단계 모델의 Spot_Helper·Spot_Cashier. 단계가 바뀌면(들어올 때 저장 단계로 바뀌는 것 포함) 미니미를 새 자리에 다시 세움
+	if plot and plot.model:GetAttribute("Village") then
+		local sg = workspace:FindFirstChild("StoreGrowthSites")
+		local f = sg and sg:FindFirstChild("StoreGrowth" .. (plot.index or 0))
+		local w = villageWatch[player]
+		if f and not (w and w.folder == f) then
+			if w and w.conn then
+				w.conn:Disconnect()
+			end
+			w = { folder = f, stage = f:GetAttribute("Stage") }
+			w.conn = f:GetAttributeChangedSignal("Stage"):Connect(function()
+				-- StoreGrowthService.place는 속성 Stage를 먼저 바꾸고 단계 모델을 넣음(연출이면 NEW_DELAY 뒤) → 모델(자리 부품)이 들어온 뒤에
+				task.spawn(function()
+					for _ = 1, 50 do
+						local n = f:GetAttribute("Stage")
+						if n and f:FindFirstChild("Stage" .. n) then
+							break
+						end
+						task.wait(0.2)
+					end
+					local now = player.Parent and Data.get(player)
+					if now and helperState[player] == states then
+						syncHelpers(player, now)
+					end
+				end)
+			end)
+			villageWatch[player] = w
+		end
+		local stage = f and f:GetAttribute("Stage")
+		if w and stage ~= w.stage then
+			w.stage = stage
+			for _, st in pairs(states) do
+				if st.model then
+					st.model:Destroy()
+					st.model = nil
+				end
+			end
+		end
 	end
 	for i, h in ipairs(d.partTimers) do
 		if not states[i] then
@@ -1129,6 +1204,20 @@ local function syncHelpers(player, d)
 			local post = h.post
 			st.post = post
 			task.spawn(function()
+				-- 1258 마을: 단계가 바뀌는 중(모델이 아직 안 들어옴)이면 들어올 때까지 (아니면 골목 자리로 감)
+				local vf = nil
+				if plot.model:GetAttribute("Village") then
+					local sg = workspace:FindFirstChild("StoreGrowthSites")
+					vf = sg and sg:FindFirstChild("StoreGrowth" .. (plot.index or 0))
+					for _ = 1, 50 do
+						local n = vf and vf:GetAttribute("Stage")
+						if not vf or (n and vf:FindFirstChild("Stage" .. n)) then
+							break
+						end
+						task.wait(0.2)
+					end
+				end
+				local footStage = vf and vf:GetAttribute("Stage")
 				local okFoot, foot = pcall(helperFoot, plot, post, i)
 				if not okFoot then
 					warn("[Helper] stand spot failed", post, foot)
@@ -1136,7 +1225,9 @@ local function syncHelpers(player, d)
 				end
 				local m = Minime.build(player, plot.model, foot, i, h.skill or 0)
 				local now = Data.get(player) or d
-				if not player.Parent or helperState[player] ~= states or (now.partTimers[i] or {}).post ~= post then
+				-- 만드는 동안 마을 단계가 바뀌었으면(들어올 때 저장 단계로) 새 자리로 다시
+				local moved = vf ~= nil and vf:GetAttribute("Stage") ~= footStage
+				if not player.Parent or helperState[player] ~= states or (now.partTimers[i] or {}).post ~= post or moved then
 					if m then
 						m:Destroy()
 					end
@@ -1232,6 +1323,11 @@ local function clearHelpers(player)
 		end
 	end
 	helperState[player] = nil
+	local w = villageWatch[player]
+	if w and w.conn then
+		w.conn:Disconnect()
+	end
+	villageWatch[player] = nil
 end
 
 ---------------------------------------------------------------- HUD에 보낼 성장 정보
@@ -1469,7 +1565,8 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 			for _, player in ipairs(Players:GetPlayers()) do
 				local d = Data.get(player)
 				local shop = d and d.shop
-				if shop and shop.state == "rented" then
+				-- 1258 사용자: 마을 가게는 월세 없이 항상 열림 → 마을이면 월세를 아예 안 받음
+				if shop and shop.state == "rented" and not G.Plots.villageSites then
 					local msg = nil
 					if shop.closed then
 						if d.coins >= G.Shop.rentAmount then

@@ -48,7 +48,7 @@ G.Save = {
 }
 
 -- 스키마 버전. 데이터 모양을 바꾸면 올리고 PlayerDataService.MIGRATIONS[새 버전]에 옮기는 함수를 넣는다.
-G.SchemaVersion = 23 -- v23 (2026-12-05 묶음 1244 D80): 리어카 출장 cart = { owned, tier, stars = { [장소] = { 난이도별 0~3 } }, load = 실은 달고나 } / v22 (2026-12-02 묶음 1222): builtinDisplay — 예전 가게(빌렸거나 진열장 단계·35~73칸 진열이 있던 저장)는 true, 새 가게는 작은 탁자·벽면 진열장 없이 G.DisplayCompact / v21 (2026-12-14 D77·D78, 묶음 1214): 돈 단위 = 원 (가진 돈·저장 안 돈 값 × G.MoneyScale), 도구 d.tools (이전 저장 = 둘 다 가짐), 인트로·새 안내 안 봄 / v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
+G.SchemaVersion = 24 -- v24 (2026-12-08 묶음 1258): 마을 성장 가게 정식 storeStage(1~5)·storeDecor = { colors = { [MatGroup] = 팔레트 번호 }, furn = { { key, x, z, r, hx, hz } } }, 처음 단계 = 지금까지 진행(노점 1~2, 월세 가게 3, 기계 3단계+ 4, 공장 5), 골목 꾸미기에 놓았던 가구 자리(layout f<id>)는 비움 = 보관함 / v23 (2026-12-05 묶음 1244 D80): 리어카 출장 cart = { owned, tier, stars = { [장소] = { 난이도별 0~3 } }, load = 실은 달고나 } / v22 (2026-12-02 묶음 1222): builtinDisplay — 예전 가게(빌렸거나 진열장 단계·35~73칸 진열이 있던 저장)는 true, 새 가게는 작은 탁자·벽면 진열장 없이 G.DisplayCompact / v21 (2026-12-14 D77·D78, 묶음 1214): 돈 단위 = 원 (가진 돈·저장 안 돈 값 × G.MoneyScale), 도구 d.tools (이전 저장 = 둘 다 가짐), 인트로·새 안내 안 봄 / v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
 
 -- 새 플레이어 기본 데이터 (빠진 칸은 불러올 때 여기서 채움)
 G.DefaultData = {
@@ -89,6 +89,8 @@ G.DefaultData = {
 	titles = { owned = {} }, -- 칭호 (D38): owned = 얻은 이름들, equipped = 단 칭호
 	signGold = false, -- 간판 금테 (D38: 도안 23종 모두 Perfect)
 	custFav = {}, -- 단골 손님이 좋아하는 도안 (D37): [손님 id] = 도안 id (처음 올 때 열린 도안 중 무작위로 정함)
+	storeStage = 1, -- 마을 성장 가게 단계 1~5 (1258 v24, StoreGrowthService). 조건은 G.StoreGrowth
+	storeDecor = { colors = {}, furn = {} }, -- 성장 가게 꾸미기 (1258 v24): 칠한 색 · 놓은 가구
 	machineStage = 1, -- 설비 단계 1 연탄 화로 ~ 5 공장 (SHOP_GROWTH_PLAN 1장)
 	machine = { shapes = {}, t = 0, ts = {} }, -- 기계 (20번): shapes[기계 id] = 만들 도안 id, ts[기계 id] = 이번 판 진행 초 (D32 기계 여러 대, t는 예전 값 → 처음 읽을 때 ts로 옮김)
 	-- 가게 뒤 공장 (D11, 5단계): on = 생산 켬, shape·qty·mode = 제어대 설정, lines = 라인별 진행 중인 판 { s, n, m, t, sec } 또는 false,
@@ -947,7 +949,46 @@ G.Plots = {
 	-- 접속하면 서는 곳: 내 가게 앞 골목 (틀 Entry도 같은 자리). 2026-11-30 노점 작업대를 가게 밖 길 위로 빼면서 그 오른쪽 옆으로 (예전 (-10, 0, -28))
 	entry = Vector3.new(-16, 0, -30),
 	teleportOnSpawn = true, -- 스폰을 내 가게 앞으로 (사용자 2026-11-21)
+	-- 1258 사용자 "새로 지은 마을로 모든 기능 옮기기": 부지 i = 마을 Workspace.DalgonaVillage.Sites.Site<i> 자리·방향 (매번 읽음, 없으면 골목).
+	-- 마을에서는 골목 가게 몸체(ShopModel·ShopBuilding·바닥·울타리·간판)는 안 쓰고 성장 가게 단계 모델이 가게. 리어카·간판 = 마을 Spots.Cart<i>·Sign<i>
+	villageSites = true,
+	-- 마을 Spots.Entry<i>가 없을 때 서는 자리: 부지 앞 가장자리에서 광장 쪽으로 이만큼 (부지 로컬 -Z)
+	villageEntryOut = 6,
 }
+
+---------------------------------------------------------------- 마을 성장 가게 (1258 사용자 "성장 정식으로: 저장 + 레벨·돈 조건")
+-- stages[n] = n단계로 클 때 조건 (지금 단계 n-1에서). 1258 사용자: 기획 제안값 (노트 1258-growth-costs.md). 단계는 진열 칸·겉모습만 바꿈 (기계·공장은 따로 레벨·구매)
+G.StoreGrowth = {
+	-- 1258 마을 부지 진열 칸 수 = 그 단계 모델 안 Spot_Display 수 (3D 세션 tools/studio/store_spots_1258.lua). 칸 1~n이 Spot_Display1~n 자리
+	displaySlots = { 6, 6, 10, 14, 18 }, -- 1258 사용자: 5단계 18칸 (3D 세션 Stage5 Spot_Display1~18)
+	stages = {
+		[2] = { level = 2, price = 5000 },
+		[3] = { level = 4, price = 20000 },
+		[4] = { level = 10, price = 125000 },
+		[5] = { level = 20, price = 1000000 },
+	},
+}
+
+-- 지금까지 진행으로 성장 가게 처음 단계 (v24 MIGRATION, 1258 사용자 결정): 공장 5, 기계 3단계+ 4, 월세·매입 가게 3, 노점 파라솔 2, 그 밖 1
+function G.storeStageFromProgress(d)
+	if type(d) ~= "table" then
+		return 1
+	end
+	if type(d.factory) == "table" and d.factory.unlocked == true then
+		return 5
+	end
+	if (tonumber(d.machineStage) or 1) >= 3 then
+		return 4
+	end
+	local shop = type(d.shop) == "table" and d.shop or nil
+	if shop and (shop.state == "rented" or shop.state == "owned") then
+		return 3
+	end
+	if (tonumber(d.stallDecor) or 0) >= 2 then
+		return 2
+	end
+	return 1
+end
 
 ---------------------------------------------------------------- 야외 노점 → 월세 가게 → 기계 (D21, 2026-11-21, GDD 4-0장, 금액은 기획안)
 G.Shop = {
@@ -1075,6 +1116,10 @@ G.Machine = {
 
 -- 가게 문이 열려 있나 (임대 중이고 월세 밀리지 않음, 또는 매입)
 function G.shopOpen(d)
+	-- 1258 마을 (사용자 결정): 마을 가게는 월세·임대와 상관없이 항상 열림
+	if G.Plots.villageSites then
+		return d ~= nil
+	end
 	local s = d and d.shop
 	if not s then
 		return false
@@ -1152,9 +1197,18 @@ function G.isWorkbenchSlot(i)
 	return type(i) == "number" and i >= W.first and i < W.first + W.slots
 end
 
+-- 1258 마을: 지금 성장 단계의 진열 칸 수
+function G.villageDisplaySlots(d)
+	local st = math.clamp(tonumber(d and d.storeStage) or 1, 1, 5)
+	return math.min(G.StoreGrowth.displaySlots[st] or 0, G.Sales.shelfSlots)
+end
+
 -- 진열 칸 수: 작업대 앞 6칸 + (가게가 열려 있으면) 산 진열장 단계만큼 + 진열 가구
 function G.shelfSlots(d)
 	local n = G.WorkbenchDisplay.slots
+	if G.Plots.villageSites then -- 1258 마을: 작업대 앞 + 성장 단계 진열 자리 (월세·진열장 단계·골목 진열 가구와 상관없음)
+		return n + G.villageDisplaySlots(d)
+	end
 	if not G.shopOpen(d) then
 		return n
 	end
@@ -1207,6 +1261,12 @@ end
 -- 지금 열린 칸 번호 목록 (채우는 순서): 작업대 앞 81~86 먼저, 가게가 열려 있으면 진열장 단계 칸 → 진열 가구 칸
 function G.openSlots(d)
 	local out = G.workbenchSlots()
+	if G.Plots.villageSites then
+		for k = 1, G.villageDisplaySlots(d) do
+			table.insert(out, k)
+		end
+		return out
+	end
 	if not G.shopOpen(d) then
 		return out
 	end
@@ -1329,6 +1389,8 @@ G.Sales = {
 		-- 손님 NPC 모델 (CustomerRig): 원판 가운데 = 손(hand) + modelHold (+ 막대 길이만큼 위), 입 앞 = mouth + modelMouth
 		modelHold = Vector3.new(-0.1, 0, -0.45),
 		modelMouth = Vector3.new(0, -0.05, -0.35),
+		chestGap = 0.2, -- 1258: 모델 손님은 가슴 높이에 듦 (원판 윗끝 = 입 높이 - chestGap)
+		biteLift = 0.12, -- 한 입 먹을 때 들어 올리는 높이
 		cycle = 2.4, -- 한 입 주기(초)
 		bites = 4, -- 몇 입에 다 먹나
 		biteScale = 0.85, -- 한 입마다 크기
