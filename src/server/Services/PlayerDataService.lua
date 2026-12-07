@@ -383,6 +383,19 @@ PlayerDataService.MIGRATIONS = {
 			data.cart = nil
 		end
 	end,
+	[24] = function(data)
+		-- v23 → v24 (2026-12-08 묶음 1258 마을로 옮기기): 마을 성장 가게를 정식으로. 처음 단계 = 지금까지 진행 (G.storeStageFromProgress),
+		-- 꾸미기는 하나로(성장 가게) → 골목 가게에 놓았던 가구 자리(layout "f<id>")는 비움 = 가구는 보관함에 그대로 (산 목록 furniture는 안 건드림)
+		data.storeStage = G.storeStageFromProgress(data)
+		data.storeDecor = { colors = {}, furn = {} }
+		if type(data.layout) == "table" then
+			for k in pairs(data.layout) do
+				if type(k) == "string" and k:match("^f%d+$") then
+					data.layout[k] = nil
+				end
+			end
+		end
+	end,
 }
 
 local JOB_ID = (game.JobId ~= "" and game.JobId) or ("studio-" .. HttpService:GenerateGUID(false))

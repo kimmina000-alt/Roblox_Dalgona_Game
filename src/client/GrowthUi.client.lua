@@ -302,15 +302,29 @@ local function render()
 	---------------------------------------------------------------- 1. 가게·기계 (D50)
 	local page = pages.shop
 	-- 1236 사용자 "'현재: 월세 가게' 줄을 단계별 성장으로": 가게 성장 시험(workspace.StoreGrowth)이 있으면 그 줄 = 가게 단계 1→5
-	-- 다음 단계 버튼 = 예전 세상 안 [성장] 버튼과 같은 동작 (Remotes.StoreGrowthAction "grow", 시험용이라 돈·레벨 조건 없음)
+	-- 다음 단계 버튼 = 예전 세상 안 [성장] 버튼과 같은 동작 (Remotes.StoreGrowthAction "grow"). 1258부터 마을 자리는 레벨·돈 조건·저장
 	local sg = SGR.folderFor(player.UserId)
 	local sgFn = Remotes:FindFirstChild("StoreGrowthAction")
 	if sg and sgFn then
 		local n = tonumber(sg:GetAttribute("Stage")) or 1
 		local nextName = STORE_STAGE_NAMES[n + 1]
-		row(page, nextOrder(), string.format("현재: %d단계 %s", n, STORE_STAGE_NAMES[n] or ""), nextName and ("다음: " .. (n + 1) .. "단계 " .. nextName) or "가장 큰 가게예요",
-			nextName and ((n + 1) .. "단계로 키우기") or "최고 단계",
-			nextName ~= nil, function()
+		-- 1258 정식: 마을 자리(속성 PlotIndex)면 레벨·돈 조건 (G.StoreGrowth.stages)
+		local need = sg:GetAttribute("PlotIndex") and G.StoreGrowth and G.StoreGrowth.stages[n + 1] or nil
+		local sub = nextName and ("다음: " .. (n + 1) .. "단계 " .. nextName) or "가장 큰 가게예요"
+		local btn = nextName and ((n + 1) .. "단계로 키우기") or "최고 단계"
+		local can = nextName ~= nil
+		if nextName and need then
+			sub = string.format("%s · Lv%d · %s", sub, need.level, UI.won(need.price))
+			if state.level < need.level then
+				btn, can = "Lv" .. need.level .. "부터", false
+			else
+				btn = UI.won(need.price)
+				can = state.coins >= need.price
+			end
+		end
+		row(page, nextOrder(), string.format("현재: %d단계 %s", n, STORE_STAGE_NAMES[n] or ""), sub,
+			btn,
+			can, function()
 				local ok, res = pcall(function()
 					return sgFn:InvokeServer("grow")
 				end)

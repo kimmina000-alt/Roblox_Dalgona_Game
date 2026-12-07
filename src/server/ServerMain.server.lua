@@ -125,7 +125,7 @@ require(Services:WaitForChild("AlleyBuilder")).build()
 require(Services:WaitForChild("VillageService")).init(PlotService) -- 달고나 마을 (1253): 마을 슈퍼·문방구 복제는 선반 훑기(ShelfShop) 전에
 require(Services:WaitForChild("ShelfShopService")).init(PlayerDataService, EconomyService)
 require(Services:WaitForChild("AutoDoorService")).init() -- 새 슈퍼 미닫이 자동문 (2026-12-01)
-require(Services:WaitForChild("StoreGrowthService")).init() -- 노점→작은 가게→큰 가게 성장 시험 (1229, 단독·저장 안 함)
+require(Services:WaitForChild("StoreGrowthService")).init(PlayerDataService, EconomyService) -- 노점→작은 가게→큰 가게 성장 (1229, 1258부터 마을 자리는 저장·조건)
 require(Services:WaitForChild("GrowthCaseService")).init(PlotService) -- 성장 4단계 유리 진열장 = 작업대 앞 진열 칸 (1243)
 ProductionService.hooks.mods = GrowthService.mods
 ProductionService.hooks.canStart = EconomyService.canMake
