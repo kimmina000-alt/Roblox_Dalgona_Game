@@ -4,6 +4,7 @@
 --   마을 기준 ORIGIN = 광장 가운데 바닥, 앞(-Z) = 마을 입구. 골목 부지·성장 시험 자리는 건드리지 않음 (골목 남쪽 z 500~1000 빈 땅).
 --   그림 배치: 왼쪽 부지 1·2·3(위→아래), 오른쪽 4·5·6, 가운데 광장(벚나무·둥근 벤치), 위쪽 슈퍼·문방구(공용) 사이 계단 → 학교,
 --   왼쪽 위 제작/업그레이드 구역, 오른쪽 위 확장 구역(잠김), 아래 입구 아치(스폰).
+--   1255 좌우 뒤집기: 아래 좌표(부지 1~3 = -x 등)는 그대로 두고 맨 끝 mirror()가 x를 뒤집음 → 입구에서 보면 그림과 같은 쪽.
 --   1255 3층 (사용자 그림 박스): 1층(y0) = 개인 부지·슈퍼·문방구·광장, 2층(y F2) = 제작/업그레이드 구역·확장 구역,
 --   3층(y F3) = 학교. 계단은 광장 → 2층, 2층 → 3층 (가운데 한 줄).
 --   색 = 1252 콘셉트 팔레트 (크림 회벽·낡은 베이지·골목 청록·벽돌 빨강·달고나 황금·나무 3종·콘크리트) + 그림의 벚꽃.
@@ -557,6 +558,31 @@ for i = 1, 6 do
 		m.Parent = root
 	end
 end
+
+---------------------------------------------------------------- 1255 좌우 뒤집기 (사용자 "그림대로 뒤집기")
+-- 위 좌표는 1253 그대로 두고, 마지막에 마을 가운데 줄(x = ORIGIN.X)을 거울로 뒤집음:
+-- 입구에서 볼 때 부지 1~3·슈퍼·제작/업그레이드 구역이 왼쪽, 4~6·문방구·확장 구역이 오른쪽.
+-- 부품은 자리·방향을 거울로(글씨 면은 그대로 읽힘), 복제 모델(학교·공장·미리보기)은 통째로 기준점만 옮김. 골목 쪽 AlleyPortal은 그대로.
+local function mirrorCF(cf)
+	local l = ORIGIN:ToObjectSpace(cf)
+	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = l:GetComponents()
+	return ORIGIN * CFrame.new(-x, y, z, r00, -r01, -r02, -r10, r11, r12, -r20, r21, r22)
+end
+local function mirror(container)
+	for _, c in ipairs(container:GetChildren()) do
+		if c:IsA("BasePart") then
+			if not c.Name:match("^AlleyPortal") then
+				c.CFrame = mirrorCF(c.CFrame)
+			end
+		elseif c:IsA("Model") and (c.Name == "School" or c.Name == "UpgradeFactory" or c:GetAttribute("EditPreview")) then
+			c:PivotTo(mirrorCF(c:GetPivot()))
+		else
+			mirror(c)
+		end
+	end
+end
+mirror(root)
+root:SetAttribute("Mirrored", true)
 
 root.WorldPivot = ORIGIN
 root.Parent = workspace
