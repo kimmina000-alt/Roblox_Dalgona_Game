@@ -1273,6 +1273,18 @@ function G.ingredientMax(d, id)
 	return tier.max
 end
 
+-- 보관 한도 때문에 못 살 때 알림 (1252 사용자 "설탕 100개까지 (지금 180개)"가 이상해 보임).
+-- 한도는 지금 냉장고·서랍장 단계 값이고, 예전에 더 모아 둔 건 안 없앰(D57) → 이미 넘었으면 "다 써야 더 사요"로 말함
+function G.storageFullText(ing, cap, have)
+	local key = G.storageGroupOf(ing.id)
+	local where = key == "fridge" and "냉장고" or "서랍장"
+	local name = G.josa and G.josa(ing.name, "은", "는") or (ing.name .. "은(는)")
+	if have >= cap then
+		return string.format("%s 지금 %d개예요. %s에는 %d개까지라 더 못 사요 · %s 키우면 더 넣어요", name, have, where, cap, G.josa and G.josa(where, "을", "를") or where .. "를")
+	end
+	return string.format("%s 지금 %d개예요. %s에는 %d개까지라 %d개만 더 넣을 수 있어요 (%d개 묶음)", name, have, where, cap, cap - have, ing.pack)
+end
+
 ---------------------------------------------------------------- 판매: 진열대 + 손님 NPC (Phase 3, D12)
 G.Sales = {
 	shelfSlots = 73, -- 진열 칸 (2026-11-24 격자: 유리 진열장 4 + 걸이판 6×5 + 작은 탁자 3×3 ×3 = 61, 2026-11-26 D57 벽면 진열장 4×3 = 62~73)

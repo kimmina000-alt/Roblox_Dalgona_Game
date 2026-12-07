@@ -175,7 +175,7 @@ local function phone(player, id, packs)
 	local have = (d.ingredients[id] or 0) + pending(player, id)
 	local cap = G.ingredientMax(d, id) -- 냉장고·서랍장 한도 (D57)
 	if have + n > cap then
-		return { ok = false, reason = string.format("%s은(는) %d개까지 보관해요 (지금 %d개)", ing.name, cap, have) }
+		return { ok = false, reason = G.storageFullText(ing, cap, have) }
 	end
 	if d.coins < cost then
 		return { ok = false, reason = string.format("돈이 모자라요 (%s 필요)", G.won(cost)) }

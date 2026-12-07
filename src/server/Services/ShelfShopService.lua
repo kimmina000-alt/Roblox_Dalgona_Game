@@ -4,6 +4,7 @@
 --     문방구 모양틀 ItemId = "cutter", 속성 ShapeId (AlleyStationery.St_Goods.Cutter_<id>) → 아직 안 열린 도안을 미리 삼
 --   재고는 서버 공용: 물건 하나 = 재고 하나. 사면 그 물건이 안 보이고(속성 InStock = false) 못 누름. restockSeconds마다 빈 자리를 다 채움.
 --   누르기 = 물건마다 ClickDetector (컴퓨터 마우스·폰 터치 둘 다). 가까이(clickDistance) 있어야 눌림, 서버에서도 거리를 다시 확인.
+--     1252: 다른 3D가 앞을 가려 ClickDetector가 못 받으면 클라이언트 ShelfTapClient → Remotes.ShelfTap(부품)으로 같은 onClick
 --   화면에 보이는 것: 물건에 마우스를 올리면 이름·값 (ClickDetector 커서), 사면 알림(Remotes.Notify)
 --   Workspace.Alley 속성 ShelfRestockAt = 다음 채우는 서버 시각 (workspace:GetServerTimeNow 기준)
 --   1216: 선반 상자(속성 ItemId 부품)가 투명한 누르는 판이고 그 안에 3D(SugarBowlMesh·SodaCanMesh 등)가 있으면 사고 채울 때 3D도 같이 숨기고 보임.
@@ -179,12 +180,15 @@ local function onClick(player, p)
 	busy[player] = nil
 end
 
+local itemSet = {} -- [부품] = true (Remotes.ShelfTap 검사)
+
 local function hook(p)
 	if p:GetAttribute("ShelfHooked") then
 		return
 	end
 	p:SetAttribute("ShelfHooked", true)
 	table.insert(items, p)
+	itemSet[p] = true
 	p.CanQuery = true -- 눌리려면 광선에 맞아야 함
 	local cd = Instance.new("ClickDetector")
 	cd.MaxActivationDistance = C.clickDistance
@@ -387,7 +391,30 @@ function ShelfShop.init(dataService, economyService)
 	Data, Economy = dataService, economyService
 	local n = scan()
 	print(string.format("[ShelfShop] 선반 물건 %d개, %d초마다 채움", n, C.restockSeconds))
+	-- 1252 (사용자 "식소다 클릭 잘 안 됨"): 새 슈퍼 천장 3D(Mk_Look.천장.001)의 충돌 모양이 맨 윗줄 식소다 앞을 덮어서
+	-- ClickDetector 광선이 식소다까지 못 감 (아래 줄 설탕은 눌림). 클라이언트 ShelfTapClient가 물건만 맞히는 광선을 다시 쏴서
+	-- 맞으면 이 이벤트로 알림 → 거리·재고 검사는 onClick 그대로
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local tapEvent = remotes:FindFirstChild("ShelfTap")
+	if not tapEvent then
+		tapEvent = Instance.new("RemoteEvent")
+		tapEvent.Name = "ShelfTap"
+		tapEvent.Parent = remotes
+	end
+	local lastTap = {}
+	tapEvent.OnServerEvent:Connect(function(player, p)
+		if typeof(p) ~= "Instance" or not itemSet[p] or not p.Parent then
+			return
+		end
+		local now = os.clock()
+		if lastTap[player] and now - lastTap[player] < 0.3 then
+			return
+		end
+		lastTap[player] = now
+		onClick(player, p)
+	end)
 	Players.PlayerRemoving:Connect(function(player)
+		lastTap[player] = nil
 		busy[player] = nil
 		lastNotified[player] = nil
 		broadcasting[player] = nil
