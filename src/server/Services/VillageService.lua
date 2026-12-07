@@ -65,6 +65,13 @@ local function placeCopy(src, spotCF, frontPartNames)
 	if front.Magnitude < 1e-3 then
 		front = Vector3.new(0, 0, -1)
 	end
+	-- 1255: 문 위치 - 상자 가운데는 어림이라 비스듬함(슈퍼 23°, 문방구 62°) → 모델 기준점 축 4방향 중 가장 가까운 쪽으로 맞춤
+	local pv = m:GetPivot()
+	local lf = pv:VectorToObjectSpace(front)
+	local la = math.atan2(lf.X, lf.Z)
+	la = math.floor(la / (math.pi / 2) + 0.5) * (math.pi / 2)
+	front = pv:VectorToWorldSpace(Vector3.new(math.sin(la), 0, math.cos(la)))
+	front = Vector3.new(front.X, 0, front.Z)
 	local want = Vector3.new(spotCF.LookVector.X, 0, spotCF.LookVector.Z).Unit
 	local a1 = math.atan2(front.X, front.Z)
 	local a2 = math.atan2(want.X, want.Z)
@@ -128,7 +135,7 @@ function Village.init(PlotService)
 	local market = alley and alley:FindFirstChild("AlleyMarket")
 	local stat = alley and alley:FindFirstChild("AlleyStationery")
 	if market and mSpot then
-		local m = placeCopy(market, bottomCF(mSpot), { "MarketDoor", "MarketSpot", "MarketCounter" })
+		local m = placeCopy(market, bottomCF(mSpot), { "MarketDoor", "Mk_Pt_Door", "MarketSpot", "MarketCounter" })
 		m.Name = "VillageMarket"
 		setShelfRoot(m)
 		local counter = m:FindFirstChild("MarketCounter", true)
@@ -144,7 +151,7 @@ function Village.init(PlotService)
 		warn("[Village] 골목 슈퍼(Workspace.Alley.AlleyMarket)가 없어 마을 슈퍼를 못 놓음")
 	end
 	if stat and sSpot then
-		local m = placeCopy(stat, bottomCF(sSpot), { "StationeryDoor", "StationerySpot", "St_Door", "St_Counter" })
+		local m = placeCopy(stat, bottomCF(sSpot), { "StationeryDoor", "St_Door", "Mk_Pt_Door", "StationerySpot", "St_Counter" })
 		m.Name = "VillageStationery"
 		setShelfRoot(m)
 		m.Parent = shops

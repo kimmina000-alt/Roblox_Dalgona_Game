@@ -527,6 +527,10 @@ local function preview(src, name, spotName, frontNames)
 		end
 	end
 	front = front and Vector3.new(front.X, 0, front.Z) or m:GetPivot().LookVector
+	-- 1255: 기준점 축 4방향 중 가장 가까운 쪽으로 (VillageService.placeCopy와 같게)
+	local lf = m:GetPivot():VectorToObjectSpace(front)
+	local la = math.floor(math.atan2(lf.X, lf.Z) / (math.pi / 2) + 0.5) * (math.pi / 2)
+	front = m:GetPivot():VectorToWorldSpace(Vector3.new(math.sin(la), 0, math.cos(la)))
 	local spotCF = spot.CFrame - spot.CFrame.UpVector * (spot.Size.Y / 2)
 	local want = Vector3.new(spotCF.LookVector.X, 0, spotCF.LookVector.Z).Unit
 	local rot = CFrame.Angles(0, math.atan2(want.X, want.Z) - math.atan2(front.X, front.Z), 0)
