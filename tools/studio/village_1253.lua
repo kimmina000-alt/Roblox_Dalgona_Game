@@ -124,7 +124,7 @@ local function marker(g, name, size, lcf, color)
 end
 
 ---------------------------------------------------------------- 땅
-local W, ZS, ZN = 330, -205, 320 -- 마을 폭, 남·북 끝
+local W, ZS, ZN = 420, -205, 320 -- 마을 폭(1258: 부지 뒤 공장 부지·납품 길까지 330 → 420), 남·북 끝
 local F2, F3 = 14, 28 -- 2층·3층 바닥 높이
 local Z2, Z3 = 180, 244 -- 2층·3층 축대 앞면 z
 part("Ground", "Grass", Vector3.new(W, 1, ZN - ZS), CFrame.new(0, -0.45, (ZS + ZN) / 2), C.grass, Enum.Material.Grass)
@@ -303,9 +303,9 @@ for i = 1, 6 do
 			part(g, "FencePost", Vector3.new(0.6, 3.4, 0.6), pcf * lcf * CFrame.new(-len / 2 + k * len / math.max(n, 1), 1.7, 0), C.walnut, Enum.Material.Wood)
 		end
 	end
-	fence(CFrame.new(0, 0, PAD_DEPTH / 2 - 0.5), PAD_WIDTH)
-	fence(CFrame.new(-PAD_WIDTH / 2 + 0.5, 0, 4) * CFrame.Angles(0, math.pi / 2, 0), PAD_DEPTH - 8)
-	fence(CFrame.new(PAD_WIDTH / 2 - 0.5, 0, 4) * CFrame.Angles(0, math.pi / 2, 0), PAD_DEPTH - 8)
+	-- 1258: 뒤 울타리 없앰(가게 뒤 공장 부지로 이어짐), 옆 울타리는 납품 길 앞(로컬 z 78)까지
+	fence(CFrame.new(-PAD_WIDTH / 2 + 0.5, 0, 30) * CFrame.Angles(0, math.pi / 2, 0), 96)
+	fence(CFrame.new(PAD_WIDTH / 2 - 0.5, 0, 30) * CFrame.Angles(0, math.pi / 2, 0), 96)
 	-- 가게 자리 (5단계 땅 크기, 바닥 = 이 부품 아래면, 앞 -Z = 광장)
 	local siteCF = pcf * CFrame.new(0, 0, (SITE_X - PAD_X) * 1 + 3)
 	local site = part(sites, "Site" .. i, Vector3.new(61, 0.4, 33), siteCF * CFrame.new(0, 0.6, 0), hex("FF5AA0"), Enum.Material.SmoothPlastic, { Transparency = 0.75, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
@@ -327,6 +327,40 @@ for i = 1, 6 do
 	o.Size = UDim2.fromScale(1, 0.5)
 	ball(g, "NumberBadge", 2, (signCF * CFrame.new(-3.3, 7.6, -0.3)).Position, C.red)
 	local _ = sx, z
+	-------------------------------------------------- 1258 가게 뒤: 공장 부지·납품 자리·트럭 길 + 자리 표시 (노트 1258-spots.md A)
+	-- pcf 로컬: -Z = 광장, +Z = 마을 바깥. 가게 자리 뒷면 = 로컬 z 20.5
+	part(g, "BackYard", Vector3.new(PAD_WIDTH, 0.36, 52), pcf * CFrame.new(0, 0.18, 52), C.concrete, Enum.Material.Concrete)
+	part(g, "TruckRoad", Vector3.new(82, 0.3, 12), pcf * CFrame.new(0, 0.15, 84), hex("5E5A55"), Enum.Material.Asphalt)
+	for k = -3, 3 do
+		part(g, "RoadLine", Vector3.new(4, 0.32, 0.4), pcf * CFrame.new(k * 11, 0.17, 84), C.gold, Enum.Material.SmoothPlastic)
+	end
+	part(g, "DockPad", Vector3.new(12, 0.4, 8), pcf * CFrame.new(0, 0.2, 72), hex("B9A27E"), Enum.Material.Concrete)
+	for _, dx in ipairs({ -6, 6 }) do
+		part(g, "DockStripe", Vector3.new(0.6, 0.42, 8), pcf * CFrame.new(dx, 0.21, 72), C.gold, Enum.Material.SmoothPlastic)
+	end
+	local hidden = { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
+	local function spot(name, size, lcf)
+		local p = part("Spots", name, size, pcf * lcf, hex("FF5AA0"), Enum.Material.SmoothPlastic, hidden)
+		return p
+	end
+	local turn = CFrame.Angles(0, math.pi, 0) -- 가게(+Z 로컬)를 봄
+	local side = CFrame.Angles(0, math.pi / 2, 0) -- 로컬 -X를 봄
+	spot("Entry" .. i, Vector3.new(4, 0.2, 4), CFrame.new(0, 0.1, -22) * turn)
+	spot("CustomerSpawn" .. i, Vector3.new(4, 0.2, 4), CFrame.new(30, 0.1, -40) * turn)
+	spot("CustomerExit" .. i, Vector3.new(4, 0.2, 4), CFrame.new(-30, 0.1, -40) * turn)
+	spot("FactoryLot" .. i, Vector3.new(28, 0.2, 44), CFrame.new(0, 0.1, 44))
+	spot("FactoryDoor" .. i, Vector3.new(7.4, 0.2, 2), CFrame.new(0, 0.1, 22))
+	spot("DeliveryDock" .. i, Vector3.new(12, 0.2, 8), CFrame.new(0, 0.1, 72))
+	-- 1258 납품 문·롤러·상자 더미 (DeliveryService). 공장 부지는 벽 없는 열린 마당이라 셔터 문은 숨김(Hide)
+	local door = spot("DockDoor" .. i, Vector3.new(10, 10, 0.4), CFrame.new(0, 5, 66) * turn) -- 공장 부지 뒤 끝, 앞 = 트럭 쪽
+	door:SetAttribute("Hide", true)
+	spot("DockRoller" .. i, Vector3.new(4, 0.3, 10), CFrame.new(10, 0.15, 63) * turn) -- 공장 부지 안 → 납품 자리 쪽으로
+	spot("DockBoxPile" .. i, Vector3.new(4, 0.2, 4), CFrame.new(-10, 0.1, 69)) -- 납품 자리 옆 바닥
+	spot("TruckSpawn" .. i, Vector3.new(4, 0.2, 4), CFrame.new(32, 0.1, 84) * side)
+	spot("TruckExit" .. i, Vector3.new(4, 0.2, 4), CFrame.new(-32, 0.1, 84) * side)
+	for k, st in ipairs({ 2, 3, 4 }) do
+		spot("MachineSlot" .. i .. "_" .. st, Vector3.new(9, 0.2, 9), CFrame.new(27, 0.1, 18 + k * 12) * side)
+	end
 	-- 부지 앞 작은 파라솔 테이블 (그림처럼)
 	local tcf = pcf * CFrame.new(-PAD_WIDTH / 2 + 7, 0, -PAD_DEPTH / 2 + 6)
 	-- 세운 원기둥 (cyl은 높이가 위로): 탁자 윗판·다리·파라솔 기둥·갓
@@ -475,7 +509,7 @@ local function tree(x, z, pink, s)
 	ball("Trees", "Crown", 6 * s, Vector3.new(x - 2.5 * s, y + 12 * s, z - 1.5 * s), col1)
 end
 for _, t in ipairs({
-	{ -150, -140, true }, { 150, -140, true }, { -150, 40, false }, { 150, 40, false }, { -150, -40, true }, { 150, -40, true },
+	{ -150, -140, true }, { 150, -140, true }, { -80, 40, false }, { 80, 40, false }, { -80, -40, true }, { 80, -40, true },
 	{ -152, 130, true }, { 152, 130, false }, { -70, 270, true }, { 70, 270, true }, { -150, 228, false }, { 150, 228, false },
 	{ -150, 290, true }, { 150, 290, true }, { -45, 196, true }, { 45, 196, false }, { -110, 300, false }, { 110, 300, false },
 	{ -60, -140, false }, { 60, -140, false }, { -42, -160, true }, { 42, -160, true }, { -75, 100, true }, { 75, 100, true },
