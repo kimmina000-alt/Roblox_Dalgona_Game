@@ -1132,12 +1132,43 @@ local function offlineHelper(dd, i, st, dt, rep)
 	return true
 end
 
+local villageWatch = {} -- [player] = { folder, conn, stage } (1258 마을: 성장 단계가 바뀌면 알바 자리도 바뀜)
+
 local function syncHelpers(player, d)
 	local plot = Plots.get(player)
 	local states = helperState[player]
 	if not states then
 		states = {}
 		helperState[player] = states
+	end
+	-- 1258 마을: 알바 자리 = 지금 성장 단계 모델의 Spot_Helper·Spot_Cashier. 단계가 바뀌면(들어올 때 저장 단계로 바뀌는 것 포함) 미니미를 새 자리에 다시 세움
+	if plot and plot.model:GetAttribute("Village") then
+		local sg = workspace:FindFirstChild("StoreGrowthSites")
+		local f = sg and sg:FindFirstChild("StoreGrowth" .. (plot.index or 0))
+		local w = villageWatch[player]
+		if f and not (w and w.folder == f) then
+			if w and w.conn then
+				w.conn:Disconnect()
+			end
+			w = { folder = f, stage = f:GetAttribute("Stage") }
+			w.conn = f:GetAttributeChangedSignal("Stage"):Connect(function()
+				local now = player.Parent and Data.get(player)
+				if now and helperState[player] == states then
+					syncHelpers(player, now)
+				end
+			end)
+			villageWatch[player] = w
+		end
+		local stage = f and f:GetAttribute("Stage")
+		if w and stage ~= w.stage then
+			w.stage = stage
+			for _, st in pairs(states) do
+				if st.model then
+					st.model:Destroy()
+					st.model = nil
+				end
+			end
+		end
 	end
 	for i, h in ipairs(d.partTimers) do
 		if not states[i] then
@@ -1264,6 +1295,11 @@ local function clearHelpers(player)
 		end
 	end
 	helperState[player] = nil
+	local w = villageWatch[player]
+	if w and w.conn then
+		w.conn:Disconnect()
+	end
+	villageWatch[player] = nil
 end
 
 ---------------------------------------------------------------- HUD에 보낼 성장 정보
