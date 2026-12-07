@@ -957,15 +957,15 @@ G.Plots = {
 }
 
 ---------------------------------------------------------------- 마을 성장 가게 (1258 사용자 "성장 정식으로: 저장 + 레벨·돈 조건")
--- stages[n] = n단계로 클 때 조건 (지금 단계 n-1에서). 값은 임시 (2단계 = 파라솔 값, 3단계 = 임대 레벨·보증금 근처, 4·5 = 기계·공장 무렵)
+-- stages[n] = n단계로 클 때 조건 (지금 단계 n-1에서). 1258 사용자: 기획 제안값 (노트 1258-growth-costs.md). 단계는 진열 칸·겉모습만 바꿈 (기계·공장은 따로 레벨·구매)
 G.StoreGrowth = {
 	-- 1258 마을 부지 진열 칸 수 = 그 단계 모델 안 Spot_Display 수 (3D 세션 tools/studio/store_spots_1258.lua). 칸 1~n이 Spot_Display1~n 자리
-	displaySlots = { 6, 6, 10, 14, 14 }, -- 1258 사용자: 5단계도 4단계보다 줄지 않게 (3D 세션 Stage5 Spot_Display 14칸)
+	displaySlots = { 6, 6, 10, 14, 18 }, -- 1258 사용자: 5단계 18칸 (3D 세션 Stage5 Spot_Display1~18)
 	stages = {
-		[2] = { level = 2, price = 7500 },
-		[3] = { level = 3, price = 25000 },
-		[4] = { level = 15, price = 300000 },
-		[5] = { level = 25, price = 1500000 },
+		[2] = { level = 2, price = 5000 },
+		[3] = { level = 4, price = 20000 },
+		[4] = { level = 10, price = 125000 },
+		[5] = { level = 20, price = 1000000 },
 	},
 }
 

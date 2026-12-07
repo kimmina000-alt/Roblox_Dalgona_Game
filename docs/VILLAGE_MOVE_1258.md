@@ -13,7 +13,7 @@
 | 기계 2·3·4단계 | `Spots.MachineSlot<i>_2/_3/_4` | PlotService.fitVillage |
 | 공장 문·공장 부지 | `Spots.FactoryDoor<i>`, `Spots.FactoryLot<i>` | PlotService, FactoryDisplay |
 | 납품 트럭 | `Spots.DeliveryDock<i>`(멈춤)·`TruckSpawn<i>`·`TruckExit<i>`, 칠판은 납품 자리 옆. 셔터 문·롤러·상자 더미는 `Spots.DockDoor<i>` 등이 있으면 그 자리 | DeliveryService.buildDock |
-| 진열 칸 | 지금 단계 모델 안 `Spot_Display1..n` (칸 수 = `G.StoreGrowth.displaySlots[단계]` = 6·6·10·14·14), 작업대 칸은 그대로 | SalesService.villageDisplay, G.villageDisplaySlots |
+| 진열 칸 | 지금 단계 모델 안 `Spot_Display1..n` (칸 수 = `G.StoreGrowth.displaySlots[단계]` = 6·6·10·14·18), 작업대 칸은 그대로 | SalesService.villageDisplay, G.villageDisplaySlots |
 | 손님 | 광장 `Spots.CustomerSpawn<i>` → (`CustomerPath<i>_k`) → 단계 모델 `Spot_Customer` 줄 → `CustomerExit<i>`. 주문 손님 = `Spot_OrderSeat` | SalesService |
 | 알바생 | 단계 모델 `Spot_Helper1..3`, 계산 = `Spot_Cashier`. 단계가 바뀌면 다시 세움 | GrowthService.villageHelperFoot·syncHelpers |
 | 처음 나타나는 자리 | 마을 입구(`Spots.VillageSpawn`), 부지를 받으면 내 부지 앞 | VillageService |
@@ -24,11 +24,12 @@
 ## 저장 (v24)
 - `storeStage` 1~5, `storeDecor = { colors = { [MatGroup] = 색 번호 }, furn = { { key, x, z, r, hx, hz, fid } } }`.
 - v23 → v24 처음 단계 = 지금까지 진행 (`G.storeStageFromProgress`): 공장 5, 기계 3단계+ 4, 월세·매입 가게 3, 노점 파라솔 2, 그 밖 1. 골목 꾸미기에 놓았던 가구 자리는 비워 보관함으로.
-- 성장 조건 `G.StoreGrowth.stages[n] = { level, price }` (숫자만 바꾸면 됨, 값은 기획 세션 제안 대기).
+- 성장 조건 `G.StoreGrowth.stages[n] = { level, price }` (숫자만 바꾸면 됨): 2단계 Lv2·5,000원, 3단계 Lv4·20,000원, 4단계 Lv10·125,000원, 5단계 Lv20·1,000,000원 (기획 제안, 노트 1258-growth-costs.md).
 
 ## 사용자 결정
 - 꾸미기는 하나(성장 가게): 가구 상점에서 산 가구(보관함)만 놓음, 같은 가구 두 번 못 놓음.
-- 마을 가게는 월세와 상관없이 항상 열림 (`G.shopOpen` = true). 월세는 돈이 있을 때 내고, 모자라도 문을 닫지 않음.
-- 진열 칸: 5단계도 4단계(14칸)보다 줄지 않게.
+- 마을 가게는 월세 없이 항상 열림 (`G.shopOpen` = true, 월세 안 받음, 성장 화면 임대·월세·매입 줄 없음).
+- 가게 단계는 진열 칸·겉모습만 바꿈. 기계·공장 등은 지금처럼 따로(레벨·구매) 열림.
+- 진열 칸: 6·6·10·14·18 (5단계 18칸).
 - 손님이 든 달고나: 모양 면이 밖, 가슴 높이 (`SALES.eat.chestGap`·`biteLift`).
 - 골목 빈 부지 6칸 = 장식 거리 (`Workspace.Alley.Fill1258`, 3D 세션 `tools/studio/alley_fill_1258.lua`).

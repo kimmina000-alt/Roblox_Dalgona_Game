@@ -1563,7 +1563,8 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 			for _, player in ipairs(Players:GetPlayers()) do
 				local d = Data.get(player)
 				local shop = d and d.shop
-				if shop and shop.state == "rented" then
+				-- 1258 사용자: 마을 가게는 월세 없이 항상 열림 → 마을이면 월세를 아예 안 받음
+				if shop and shop.state == "rented" and not G.Plots.villageSites then
 					local msg = nil
 					if shop.closed then
 						if d.coins >= G.Shop.rentAmount then
@@ -1583,9 +1584,6 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 									dd.shop.rentTimer -= G.Shop.rentEvery
 								end)
 								msg = string.format("월세 %s을 냈어요", G.won(G.Shop.rentAmount))
-							elseif G.Plots.villageSites then
-								-- 1258 마을: 가게는 항상 열림 → 문을 닫지 않고, 돈이 생기면 그때 냄
-								shop.rentTimer = G.Shop.rentEvery
 							else
 								Data.update(player, function(dd)
 									dd.shop.closed = true
