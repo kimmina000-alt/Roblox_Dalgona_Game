@@ -1036,6 +1036,15 @@ function A.lighting()
 	if old then
 		old:Destroy()
 	end
+	-- 1264 눈부심 (사용자 폰 사진: 흰 종이·설탕 그릇·소다 통·젓가락 통·캐릭터 털이 하얗게 번짐). 원인 = 장소의 Bloom
+	--   (Threshold 2, Size 24, Intensity 1): 해 밝기 2.6이라 흰 물건 밝기가 2를 넘어 폰에서 번짐. 천장 전구·화로 불빛은 거의 무관.
+	--   Threshold를 해 밝기보다 높여 흰 물건은 안 번지고 네온(불씨·간판 불빛)만 살짝 번지게
+	local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+	if bloom then
+		bloom.Threshold = 3.2
+		bloom.Intensity = 0.4
+		bloom.Size = 16
+	end
 end
 
 ---------------------------------------------------------------- 만들기
