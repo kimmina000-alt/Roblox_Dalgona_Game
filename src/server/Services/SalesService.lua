@@ -2099,6 +2099,117 @@ local function placeByTouch(player, area, hit)
 	return { ok = ok, reason = not ok and msg or nil, slot = ok and slot or nil }
 end
 
+-- 1262 사용자 "진열장 근처 가면 달고나만들기처럼 진열하기 버튼 떠서 그 버튼 누르면 빈 공간에 알아서 진열되게 하자"
+-- (ShelfClient [진열하기] → Remotes.ShelfAuto). 열린 칸(G.openSlots: 작업대 앞·진열장 단계·진열 가구·마을 단계 진열 자리) 중 빈 칸을 서버가 고름:
+--   ① 나에게 가장 가까운 빈 칸과 이어진 칸들(이웃 칸 사이 AUTO_LINK 스터드 안) = 내가 서 있는 진열장
+--   ② 그 안에서 앞줄(나와 가까운 줄)부터, 위 칸부터, 왼쪽(내가 볼 때)부터
+-- 빈 칸이 없으면 "진열장이 꽉 찼어요"
+local AUTO_LINK = 2.5
+local lastAuto = {}
+local function placeAuto(player)
+	if lastAuto[player] and os.clock() - lastAuto[player] < 0.25 then
+		return { ok = false, reason = "천천히!" }
+	end
+	lastAuto[player] = os.clock()
+	local _, index = Plots.get(player)
+	local shop = index and shops[index]
+	local data = Data.get(player)
+	if not shop or shop.owner ~= player or not data then
+		return { ok = false, reason = "내 가게 진열대만 쓸 수 있어요" }
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return { ok = false, reason = "잘못된 요청" }
+	end
+	local used = {}
+	for _, it in ipairs(data.stock) do
+		if it.sl then
+			used[it.sl] = true
+		end
+	end
+	local cands, seen = {}, {}
+	for _, i in ipairs(G.openSlots(data)) do
+		if not seen[i] and not used[i] and not Economy.isReserved(data, i) then
+			seen[i] = true
+			local ok, cf = pcall(slotCFrame, shop, i)
+			if ok and cf then
+				table.insert(cands, { i = i, p = cf.Position, cf = cf, d = (cf.Position - root.Position).Magnitude })
+			end
+		end
+	end
+	if #cands == 0 then
+		Economy.notify(player, "진열장이 꽉 찼어요")
+		return { ok = false, reason = "진열장이 꽉 찼어요" }
+	end
+	table.sort(cands, function(a, b)
+		return a.d < b.d
+	end)
+	local nearest = cands[1]
+	if nearest.d > 40 then
+		return { ok = false, reason = "진열장 가까이에서 눌러요" }
+	end
+	-- 나 → 가장 가까운 칸 방향을 앞으로 본 축 (위아래는 빼고)
+	local fwd = Vector3.new(nearest.p.X - root.Position.X, 0, nearest.p.Z - root.Position.Z)
+	fwd = fwd.Magnitude > 0.05 and fwd.Unit or Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
+	-- 1262 시험: 비스듬히 서면 앞줄 먼 칸과 뒷줄 가까운 칸이 같은 줄로 셈 → 앞 축을 칸(가구) 방향 축 중 가장 가까운 것으로 맞춤
+	local bestAxis, bestDot = nil, 0.5
+	for _, v in ipairs({ nearest.cf.RightVector, nearest.cf.UpVector, nearest.cf.LookVector }) do
+		local h = Vector3.new(v.X, 0, v.Z)
+		if h.Magnitude > 0.7 then
+			h = h.Unit
+			local dot = h:Dot(fwd)
+			if math.abs(dot) > bestDot then
+				bestAxis, bestDot = (dot < 0 and -h or h), math.abs(dot)
+			end
+		end
+	end
+	fwd = bestAxis or fwd
+	local right = fwd:Cross(Vector3.yAxis)
+	-- 같은 진열장 = 가장 가까운 빈 칸에서 이웃 칸(놓인 칸도 다리로 씀)끼리 AUTO_LINK 안으로 이어진 칸들
+	local pts = {}
+	for _, i in ipairs(G.openSlots(data)) do
+		local ok, cf = pcall(slotCFrame, shop, i)
+		if ok and cf then
+			pts[i] = cf.Position
+		end
+	end
+	local inGroup, queue = { [nearest.i] = true }, { nearest.i }
+	while #queue > 0 do
+		local a = table.remove(queue)
+		for j, pj in pairs(pts) do
+			if not inGroup[j] and (pj - pts[a]).Magnitude <= AUTO_LINK then
+				inGroup[j] = true
+				table.insert(queue, j)
+			end
+		end
+	end
+	local group = {}
+	for _, c in ipairs(cands) do
+		if inGroup[c.i] then
+			local rel = c.p - root.Position
+			c.depth = math.floor(rel:Dot(fwd) / 0.6 + 0.5) -- 0.6 스터드 단위로 같은 줄
+			c.up = math.floor(rel.Y / 0.6 + 0.5)
+			c.side = rel:Dot(right)
+			table.insert(group, c)
+		end
+	end
+	table.sort(group, function(a, b)
+		if a.depth ~= b.depth then
+			return a.depth < b.depth -- 앞줄부터
+		elseif a.up ~= b.up then
+			return a.up > b.up -- 위 칸부터
+		end
+		return a.side < b.side -- 왼쪽부터
+	end)
+	local slot = group[1].i
+	local ok, msg = Economy.place(player, slot, nil)
+	if not ok then
+		Economy.notify(player, msg)
+	end
+	return { ok = ok, reason = not ok and msg or nil, slot = ok and slot or nil }
+end
+SalesService.placeAuto = placeAuto
+
 -- 진열 칸 i의 세계 좌표 (알바가 들고 걸어갈 곳, 2026-11-24). 없으면 nil
 function SalesService.slotPosition(player, i)
 	local _, index = Plots.get(player)
@@ -2332,6 +2443,17 @@ function SalesService.init(dataService, economyService, plotService)
 		shelfPlace.Parent = remotes
 	end
 	shelfPlace.OnServerInvoke = placeByTouch
+	-- 1262 [진열하기] 버튼: 빈 칸을 서버가 골라 놓음
+	local shelfAuto = remotes:FindFirstChild("ShelfAuto")
+	if not shelfAuto then
+		shelfAuto = Instance.new("RemoteFunction")
+		shelfAuto.Name = "ShelfAuto"
+		shelfAuto.Parent = remotes
+	end
+	shelfAuto.OnServerInvoke = placeAuto
+	Players.PlayerRemoving:Connect(function(p)
+		lastAuto[p] = nil
+	end)
 	-- 계산 (D56): 내 가게 맨 앞 손님. 남의 가게는 못 함
 	local checkoutFn = remotes:FindFirstChild("Checkout")
 	if not checkoutFn then

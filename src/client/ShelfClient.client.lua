@@ -268,6 +268,81 @@ UserInputService.TouchTapInWorld:Connect(function(pos, processedByUI)
 	end
 end)
 
+-- 1262 사용자 "진열장 근처 가면 달고나만들기처럼 진열하기 버튼 떠서 그 버튼 누르면 빈 공간에 알아서 진열되게 하자":
+-- 내 화면에만 있는 ProximityPrompt "DisplayPrompt"(PromptStyle이 [달고나 만들기]와 같은 화면 아래 가운데 그림 버튼으로 그림)를
+-- 가장 가까운 내 진열 가구(위 furniture: 유리 진열장·걸이판·탁자·진열 가구·작업대 앞 진열·성장 단계 진열 자리)에 붙임.
+-- 들고 있거나 안 놓은 달고나가 있을 때만 켬. 누르면 Remotes.ShelfAuto → 서버가 빈 칸을 골라 놓음 (꽉 차면 서버 알림).
+-- 가구를 눌러 놓기(위 tryPlace)는 그대로 둠: 버튼은 화면 GUI라 누르면 processed여서 둘이 겹치지 않음.
+-- 키는 F (달고나 만들기 E와 같이 떠도 서로 안 가림, Exclusivity AlwaysShow)
+local PROMPT_RANGE = 10
+local anchor = Instance.new("Attachment")
+anchor.Name = "DisplayPromptAnchor"
+local prompt = Instance.new("ProximityPrompt")
+prompt.Name = "DisplayPrompt"
+prompt.ActionText = "진열하기"
+prompt.ObjectText = ""
+prompt.KeyboardKeyCode = Enum.KeyCode.F
+prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+prompt.HoldDuration = 0
+prompt.MaxActivationDistance = PROMPT_RANGE + 2
+prompt.RequiresLineOfSight = false
+prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+prompt.Enabled = false
+prompt.Parent = anchor
+local autoBusy = false
+prompt.Triggered:Connect(function()
+	if autoBusy or not canPlace() or making() then
+		return
+	end
+	autoBusy = true
+	task.spawn(function()
+		pcall(function()
+			Remotes:WaitForChild("ShelfAuto"):InvokeServer()
+		end)
+		autoBusy = false
+	end)
+end)
+local furnPlot, furnAt, furnList = nil, -math.huge, {}
+local function syncPrompt()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local plot = myPlot()
+	local best, bestD = nil, PROMPT_RANGE
+	if root and plot and canPlace() and not making() then
+		if furnPlot ~= plot or os.clock() - furnAt > 1 then -- 가게 부품 훑기는 1초에 한 번
+			furnPlot, furnAt, furnList = plot, os.clock(), furniture(plot)
+		end
+		for _, p in ipairs(furnList) do
+			local cf, size = p.CFrame, p.Size
+			-- 부품 상자 겉면까지 거리 (큰 진열장 가운데가 멀어도 옆에 서 있으면 뜸)
+			local l = cf:PointToObjectSpace(root.Position)
+			local c = Vector3.new(math.clamp(l.X, -size.X / 2, size.X / 2), math.clamp(l.Y, -size.Y / 2, size.Y / 2), math.clamp(l.Z, -size.Z / 2, size.Z / 2))
+			local d = (Vector3.new(l.X, 0, l.Z) - Vector3.new(c.X, 0, c.Z)).Magnitude
+			if d < bestD and math.abs(l.Y - c.Y) < 8 then
+				best, bestD = p, d
+			end
+		end
+	end
+	if best then
+		local l = best.CFrame:PointToObjectSpace(root.Position)
+		local s = best.Size
+		-- 버튼 자리 = 가구 겉면에서 나와 가장 가까운 점 (ProximityPrompt 거리 셈이 맞게)
+		anchor.Position = Vector3.new(math.clamp(l.X, -s.X / 2, s.X / 2), math.clamp(l.Y, -s.Y / 2, s.Y / 2), math.clamp(l.Z, -s.Z / 2, s.Z / 2))
+		if anchor.Parent ~= best then
+			anchor.Parent = best
+		end
+		prompt.Enabled = true
+	else
+		prompt.Enabled = false
+	end
+end
+task.spawn(function()
+	while true do
+		pcall(syncPrompt)
+		task.wait(0.25)
+	end
+end)
+
 player:GetAttributeChangedSignal("Carrying"):Connect(refresh)
 player:GetAttributeChangedSignal("Unshelved"):Connect(refresh)
 player:GetAttributeChangedSignal("PlotIndex"):Connect(refresh)

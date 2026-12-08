@@ -125,6 +125,8 @@ end
 local IMAGE_PROMPT = {
 	-- 1251 사용자 "달고나 만들기 버튼 가운데 정렬": side 0 = 화면 가운데 (다른 그림 버튼과 같이 뜨면 왼쪽으로 비킴, restack)
 	MakePrompt = { image = "rbxassetid://99173947296365", w = 640, h = 429, side = 0, text = "달고나 만들기", txt = { 0.1, 0.56, 0.9, 0.9 } },
+	-- 1262 사용자 "진열장 근처 가면 달고나만들기처럼 진열하기 버튼": ShelfClient가 내 화면에만 만드는 프롬프트. [달고나 만들기]와 같은 그림·자리(가운데)
+	DisplayPrompt = { image = "rbxassetid://99173947296365", w = 640, h = 429, side = 0, text = "진열하기", txt = { 0.1, 0.56, 0.9, 0.9 } },
 	CheckoutPrompt = { image = "rbxassetid://106874868710457", w = 640, h = 354, side = 1, text = "계산하기", txt = { 0.47, 0.3, 0.93, 0.84 } },
 	-- 1250 주문 손님 [계산하기] (OrderClient가 손님 몫이 있을 때 주문 손님에 붙임). 같은 그림, 줄 선 손님 [계산하기]와 같이 뜨면 위로 쌓임 (restack)
 	OrderCheckoutPrompt = { image = "rbxassetid://106874868710457", w = 640, h = 354, side = 1, text = "주문 계산하기", txt = { 0.47, 0.3, 0.93, 0.84 } },
