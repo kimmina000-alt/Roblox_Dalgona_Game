@@ -93,13 +93,18 @@ end
 local function furniture(plot)
 	local stall = plot:GetAttribute("ShopOpen") == false
 	local list = {}
+	-- 1269 사용자 "진열하기 버튼 뜨는 위치 오류" (폰 사진: 판이 진열장이 아니라 작업대 가운데 위):
+	-- 마을 성장 가게에 진열장(DisplayCase)이 있으면 그게 작업대 앞 진열("wb")이고, 부지의 예전 작업대 앞 진열(WorkbenchDisplay)은
+	-- 작업대 앞 카운터 속에 남아 안 보이는데 작업대 앞에 서면 더 가까워서 버튼이 거기 붙었음 → 성장 진열장이 있으면 WorkbenchDisplay는 뺌
+	local cases = growthCases()
+	local hasCase = #cases > 0
 	for _, d in ipairs(plot:GetDescendants()) do
 		local area = d:IsA("BasePart") and areaOf(d)
-		if area and (not stall or area == "wb") then -- 노점이면 작업대 앞 진열장만 (D70)
+		if area and (not stall or area == "wb") and not (hasCase and workbenchArea(d)) then -- 노점이면 작업대 앞 진열장만 (D70)
 			table.insert(list, d)
 		end
 	end
-	for _, d in ipairs(growthCases()) do
+	for _, d in ipairs(cases) do
 		table.insert(list, d)
 	end
 	return list
