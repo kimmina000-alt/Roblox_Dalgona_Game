@@ -58,14 +58,15 @@ local function attach(model)
 		Text = "",
 		AutoButtonColor = false,
 		Size = UDim2.fromOffset(BUBBLE_W, BUBBLE_H),
-		BackgroundColor3 = C.cream,
+		-- 1268 사용자 "손님 말풍선 배경도 없애": 크림 둥근 판·꼬리 없음 (누르는 자리는 그대로), 글씨는 흰 글씨 + 진한 갈색 외곽선.
+		-- 예전 판 색(기쁨 연두·화남 분홍)은 글씨 색으로 (아래 sync)
+		BackgroundTransparency = 1,
 		Parent = bb,
-	}, { UI.corner(20) })
-	local tail = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(14, 14), Rotation = 45, BackgroundColor3 = C.cream, ZIndex = 0, Parent = bubble })
+	})
 	local icon = UI.text({ Text = "🍪", TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(28, 28), ZIndex = 2, Parent = bubble })
-	local label = UI.text({ Text = "", TextScaled = true, TextColor3 = C.ink, Position = UDim2.fromOffset(40, 6), Size = UDim2.new(1, -48, 0, 22), ZIndex = 2, Parent = bubble })
+	local label = UI.text({ Text = "", TextScaled = true, TextColor3 = C.white, Outline = C.woodDark, Position = UDim2.fromOffset(40, 6), Size = UDim2.new(1, -48, 0, 22), ZIndex = 2, Parent = bubble })
 	new("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 9, Parent = label })
-	local sub = UI.text({ Text = "", TextSize = 11, TextColor3 = C.soft, Position = UDim2.fromOffset(40, 28), Size = UDim2.new(1, -48, 0, 16), ZIndex = 2, Parent = bubble })
+	local sub = UI.text({ Text = "", TextSize = 12, TextColor3 = C.white, Outline = C.woodDark, Position = UDim2.fromOffset(40, 28), Size = UDim2.new(1, -48, 0, 16), ZIndex = 2, Parent = bubble })
 	local back, fill = UI.bar({ Name = "Patience", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(110, 12), Color = C.green, Parent = bb })
 	local scale = new("UIScale", { Scale = 0.6, Parent = bubble })
 	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -82,20 +83,19 @@ local function attach(model)
 			icon.Text = "😋"
 			label.Text = "고마워요!"
 			sub.Text = ""
-			bubble.BackgroundColor3 = Color3.fromRGB(226, 246, 214)
+			label.TextColor3 = Color3.fromRGB(190, 240, 150)
 		elseif st == "angry" then
 			icon.Text = "💢"
 			label.Text = "너무 늦어요…"
 			sub.Text = ""
-			bubble.BackgroundColor3 = Color3.fromRGB(252, 222, 214)
+			label.TextColor3 = Color3.fromRGB(255, 170, 160)
 		else
 			icon.Text = (want == nil or want == "any") and "🍪" or "⭐"
 			label.Text = wantText(want)
 			local q = model:GetAttribute("MinQ")
 			sub.Text = (q and q ~= "" and q ~= "Poor") and (q .. " 이상 · 눌러서 팔기") or "눌러서 팔기"
-			bubble.BackgroundColor3 = C.cream
+			label.TextColor3 = C.white
 		end
-		tail.BackgroundColor3 = bubble.BackgroundColor3
 		fill.Size = UDim2.fromScale(ratio, 1)
 		fill.BackgroundColor3 = ratio > 0.5 and C.green or (ratio > 0.25 and C.yellow or C.red)
 	end

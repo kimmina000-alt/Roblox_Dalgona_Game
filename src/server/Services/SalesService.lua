@@ -1284,6 +1284,29 @@ local function buildModelCustomer(cf, want)
 	return m
 end
 
+-- 손님 머리 위 말 (say): 1268 사용자 "손님 말풍선 배경도 없애" → 크림 둥근 판 없이 흰 글씨 + 진한 갈색 외곽선 (1267 주문 말풍선과 같은 방식)
+local function sayLabel(bb)
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.Font = Enum.Font.GothamBold
+	t.TextScaled = true
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(78, 46, 26) -- UiStyle C.woodDark
+	stroke.Thickness = 2
+	stroke.LineJoinMode = Enum.LineJoinMode.Round
+	stroke.Parent = t
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingBottom = UDim.new(0, 4)
+	pad.Parent = t
+	t.Parent = bb
+	return t
+end
+
 local function buildCustomer(cf, want)
 	local m = buildModelCustomer(cf, want)
 	if m then
@@ -1294,22 +1317,7 @@ local function buildCustomer(cf, want)
 		bb.StudsOffset = Vector3.new(0, head.Size.Y / 2 + 0.95, 0)
 		bb.MaxDistance = 80
 		bb.Enabled = false
-		local t = Instance.new("TextLabel")
-		t.Size = UDim2.fromScale(1, 1)
-		t.BackgroundColor3 = Color3.fromRGB(255, 252, 245)
-		t.TextColor3 = Color3.fromRGB(92, 58, 36)
-		t.Font = Enum.Font.GothamBold
-		t.TextScaled = true
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0.4, 0)
-		c.Parent = t
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 8)
-		pad.PaddingRight = UDim.new(0, 8)
-		pad.PaddingTop = UDim.new(0, 4)
-		pad.PaddingBottom = UDim.new(0, 4)
-		pad.Parent = t
-		t.Parent = bb
+		sayLabel(bb)
 		bb.Parent = head
 		return m
 	end
@@ -1340,22 +1348,7 @@ local function buildCustomer(cf, want)
 	bb.StudsOffset = Vector3.new(0, 1.6, 0)
 	bb.MaxDistance = 80
 	bb.Enabled = false
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundColor3 = Color3.fromRGB(255, 252, 245)
-	t.TextColor3 = Color3.fromRGB(92, 58, 36)
-	t.Font = Enum.Font.GothamBold
-	t.TextScaled = true
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0.4, 0)
-	c.Parent = t
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 8)
-	pad.PaddingRight = UDim.new(0, 8)
-	pad.PaddingTop = UDim.new(0, 4)
-	pad.PaddingBottom = UDim.new(0, 4)
-	pad.Parent = t
-	t.Parent = bb
+	sayLabel(bb)
 	bb.Parent = head
 	rigs[m] = FALLBACK
 	return m

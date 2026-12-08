@@ -227,10 +227,10 @@ local function dessertBubble(m, id)
 	end
 	local bb = new("BillboardGui", { Name = "DessertBubble", Adornee = head, Size = UDim2.fromOffset(150, 64), StudsOffsetWorldSpace = Vector3.new(0, 3, 0), LightInfluence = 0, MaxDistance = 70, ResetOnSpawn = false, Parent = guiFolder() })
 	bb:SetAttribute("Dessert", id)
-	local card = new("Frame", { Size = UDim2.new(1, 0, 1, -10), BackgroundColor3 = C.cream, Parent = bb }, { UI.corner(14), UI.stroke(C.woodDark, 3) })
-	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(14, 14), Rotation = 45, BackgroundColor3 = C.cream, ZIndex = 0, Parent = bb }, { UI.stroke(C.woodDark, 3) })
+	-- 1268 사용자 "손님 말풍선 배경도 없애": 크림 카드·갈색 테두리·꼬리 없이 아이콘 + 흰 글씨(진한 갈색 외곽선)만 (1267 주문 말풍선과 같은 방식)
+	local card = new("Frame", { Size = UDim2.new(1, 0, 1, -10), BackgroundTransparency = 1, Parent = bb })
 	UI.text({ Text = icon, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(0, 34, 1, 0), Parent = card })
-	UI.text({ Text = name, TextSize = 15, TextWrapped = true, Position = UDim2.fromOffset(38, 2), Size = UDim2.new(1, -42, 1, -4), Parent = card })
+	UI.text({ Text = name, TextSize = 15, TextWrapped = true, TextColor3 = C.white, Outline = C.woodDark, Position = UDim2.fromOffset(38, 2), Size = UDim2.new(1, -42, 1, -4), Parent = card })
 	return bb
 end
 
