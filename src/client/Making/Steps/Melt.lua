@@ -65,6 +65,7 @@ function Melt.run(ctx)
 	st.burn = 0
 	st.melt = 0
 	st.gas = S.Burner ~= nil -- 가스화로(화로 Lv5, 1262-2): 온도 자동 유지 · 빨리 녹음 (Heat.fireTemp)
+	rec.gas = st.gas -- 1265-4: 결과 화면 도움말(Scoring.tip)이 "국자를 초록 높이로" 대신 가스화로 문구를 씀
 	local tTotal, tGreen, tOkCount, tOkAll = 0, 0, 0, 0
 	local hotSeen = false
 	local started = false
