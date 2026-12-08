@@ -234,10 +234,21 @@ task.spawn(function()
 end)
 
 -- 계산대에 [장보기] 프롬프트가 없으면 내 화면에만 붙임 (스트리밍으로 늦게 들어와도)
+-- 1264 사용자: 마을 슈퍼(Workspace.VillageShops)는 가운데 [장보기] 없이 선반·냉장고를 직접 눌러 삼 → 버튼을 달지 않고 있던 것도 지움
+local function inVillage(part)
+	local vs = workspace:FindFirstChild("VillageShops")
+	return vs ~= nil and part:IsDescendantOf(vs)
+end
 task.spawn(function()
 	while true do
 		for _, counter in ipairs(findCounters()) do
-		if not counter:FindFirstChildWhichIsA("ProximityPrompt") then
+		if inVillage(counter) then
+			for _, pp in ipairs(counter:GetChildren()) do
+				if pp:IsA("ProximityPrompt") and isMarketPrompt(pp) then
+					pp:Destroy()
+				end
+			end
+		elseif not counter:FindFirstChildWhichIsA("ProximityPrompt") then
 			local pp = Instance.new("ProximityPrompt")
 			pp.Name = "ShopPrompt"
 			pp.ActionText = "장보기"

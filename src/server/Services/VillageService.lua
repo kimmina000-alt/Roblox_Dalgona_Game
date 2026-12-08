@@ -103,6 +103,26 @@ end
 --   Mk_Goods (진열 묶음, 멀면 클라이언트가 숨김)
 local AlleyBuilder = require(script.Parent:WaitForChild("AlleyBuilder"))
 local FRIDGE_SOUND = "rbxassetid://9118124760" -- 골목 슈퍼 아이스크림 냉장고와 같은 문 소리
+
+-- 1264 사용자 "슈퍼랑 문방구 문 미닫이로 구현. 효과음 넣기": 문짝 Model(또는 부품)에 속성 DoorSlideLocal (Vector3, 건물 기준점 기준 미는 거리)이 있으면
+-- 놓인 방향의 월드 거리 DoorSlide로 바꾸고 AutoDoor = true → 서버 AutoDoorService가 사람이 다가오면 옆으로 밀어 열고 멀어지면 닫음.
+-- SlideSfx = true → DoorBellClient가 문종에 더해 미닫이 여닫는 소리. DoorRange 없으면 8
+local function markSlideDoors(building, pivot)
+	local n = 0
+	for _, d in ipairs(building:GetDescendants()) do
+		local ds = d:GetAttribute("DoorSlideLocal")
+		if typeof(ds) == "Vector3" and (d:IsA("Model") or d:IsA("Folder") or d:IsA("BasePart")) then
+			d:SetAttribute("DoorSlide", pivot:VectorToWorldSpace(ds))
+			d:SetAttribute("AutoDoor", true)
+			d:SetAttribute("SlideSfx", true)
+			if d:GetAttribute("DoorRange") == nil then
+				d:SetAttribute("DoorRange", 8)
+			end
+			n += 1
+		end
+	end
+	return n
+end
 local function newVillageMarket(mSpot)
 	local building
 	local base -- 앞벽 바깥 가운데 바닥 (앞 = LookVector = 밖)
@@ -144,6 +164,7 @@ local function newVillageMarket(mSpot)
 			end
 		end
 	end
+	markSlideDoors(building, pivot)
 	local marker = building:FindFirstChild("Mk_Pt_Door", true)
 	if marker and marker:IsA("BasePart") then
 		base = marker.CFrame * CFrame.new(0, -marker.Size.Y / 2, 1.5) -- 문 바깥 1.5 표시 → 앞벽
@@ -188,6 +209,7 @@ local function newVillageStationery(sSpot)
 			end
 		end
 	end
+	markSlideDoors(building, building:GetPivot())
 	local m = Instance.new("Model")
 	m.Name = "VillageStationery"
 	m:SetAttribute("Stationery", true)

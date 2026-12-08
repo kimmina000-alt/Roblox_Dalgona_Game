@@ -9,6 +9,10 @@ local SWING_OPEN_ID = "rbxassetid://9120839581" -- Wood Door Open Soft Close 1 (
 local SWING_CLOSE_ID = "rbxassetid://8981398719" -- Door Shut/Close (검증 제작자): 여닫이 문 닫힘
 local WINDOW_OPEN_ID = "rbxassetid://9114748697" -- Half Glass Door 5 (ProSoundEffects): 창문 열림 (앞 1초)
 local WINDOW_CLOSE_ID = "rbxassetid://9114129140" -- Door Bang Rattle 1 (ProSoundEffects, 작게): 창문 닫힘
+-- 1264 사용자 "슈퍼랑 문방구 문 미닫이로 구현. 효과음 넣기": 마을 슈퍼·문방구 미닫이(속성 SlideSfx = true, VillageService)는 문종 + 미닫이 소리
+--   Door Slide Open Close 1 (ProSoundEffects, 1.7초, 나무 미닫이 열고 닫고 탁): 열릴 때 앞부분, 닫힐 때 뒷부분
+local SLIDE_ID = "rbxassetid://9114153584"
+local SLIDE_SPLIT = 0.8 -- 이 시각 앞 = 여는 소리, 뒤 = 닫는 소리
 
 local hooked = setmetatable({}, { __mode = "k" })
 
@@ -66,6 +70,7 @@ local function hook(m)
 	local bell = not window and newSound(part, "DoorBell", BELL_ID, BELL_VOLUME) or nil
 	local openS = (window and newSound(part, "WindowOpen", WINDOW_OPEN_ID, 0.5)) or (swing and newSound(part, "DoorOpenSfx", SWING_OPEN_ID, 0.55)) or nil
 	local closeS = (window and newSound(part, "WindowClose", WINDOW_CLOSE_ID, 0.3)) or (swing and newSound(part, "DoorCloseSfx", SWING_CLOSE_ID, 0.45)) or nil
+	local slideS = m:GetAttribute("SlideSfx") == true and newSound(part, "DoorSlideSfx", SLIDE_ID, 0.55) or nil
 	-- 양쪽 창문(같은 DoorGroup)은 짝마다 소리가 나면 겹치므로 그룹에서 처음 걸린 짝만
 	if window then
 		local g = m:GetAttribute("DoorGroup")
@@ -93,8 +98,18 @@ local function hook(m)
 			if openS then
 				playFor(openS, window and 1.0 or 0.9)
 			end
-		elseif closeS then
-			playFor(closeS, nil)
+			if slideS then
+				playFor(slideS, SLIDE_SPLIT)
+			end
+		else
+			if closeS then
+				playFor(closeS, nil)
+			end
+			if slideS then
+				slideS:SetAttribute("PlayToken", nil) -- 여는 소리 멈춤 예약 취소
+				slideS.TimePosition = SLIDE_SPLIT
+				slideS:Play()
+			end
 		end
 	end)
 end
