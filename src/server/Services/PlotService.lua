@@ -612,7 +612,9 @@ end
 -- 화로: 나무판에는 구멍이 없어 연탄 윗부분이 판 아래에 묻힘 → 올려서 연탄 윗부분이 판 위로 보이게 (1236 사용자 "연탄 화로 조금 더
 -- 위로 올려서 연탄 윗부분까지 테이블 위로 보이도록"). WorkstationBuilder.lowerBrazier(국자·알바 국자·GrillTopY·연탄 BottomY 같이,
 -- 클라 CameraRig 녹이기 화면도 BrazierDrop을 따름). 원래 내린 양은 속성 GrowDropHome
-local BRAZIER_RAISE = 0.9 -- 원래 크기 기준: 새 연탄 윗면이 테이블 윗면보다 약 0.4 위 (원래는 0.48 아래)
+-- 1264 사용자 "연탄 화로 조금 더 올려서 연탄 보이도록": 0.9면 연탄이 타서 낮아지면(남은 양 0.5 아래) 윗면이 판 아래로 묻힘
+--   → 2.1: 새 연탄 윗면 약 1.6 위, 다 탄 연탄(연탄2)도 약 0.3 위 (1264 시험 화면으로 확인)
+local BRAZIER_RAISE = 2.1 -- 원래 크기 기준 (예전 0.9: 새 연탄 윗면이 테이블 윗면보다 약 0.4 위)
 local function raiseBrazier(ws, on)
 	local home = ws:GetAttribute("GrowDropHome")
 	if on then
