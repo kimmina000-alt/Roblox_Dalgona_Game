@@ -288,6 +288,21 @@ function Picker.run(ctx, currentId)
 		end)
 	end
 
+	-- 1264: 골라 둔 도안(주문 창 [만들기]의 주문 도안 등)이 아래 줄이라 안 보이면 그 카드가 보이게 내림 (CanvasPosition = 화면 픽셀)
+	local pickedCard = currentId and scroll:FindFirstChild(currentId)
+	if pickedCard then
+		task.defer(function()
+			task.wait()
+			if not pickedCard.Parent then
+				return
+			end
+			local over = (pickedCard.AbsolutePosition.Y + pickedCard.AbsoluteSize.Y + 8) - (scroll.AbsolutePosition.Y + scroll.AbsoluteWindowSize.Y)
+			if over > 0 then
+				scroll.CanvasPosition = Vector2.new(0, scroll.CanvasPosition.Y + over)
+			end
+		end)
+	end
+
 	while not chosen do
 		local dt = ctx.frame()
 		if not dt then
