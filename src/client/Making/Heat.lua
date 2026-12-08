@@ -17,40 +17,19 @@ function Heat.sourceTemp(h)
 	return 235 - 95 * (h - cfg.hMin) / (cfg.hMax - cfg.hMin)
 end
 
--- 가스화로(1262-2) 온도 자동 유지: 높이로 정한 불 온도를 적정 가운데 쪽으로 당김.
--- 조금 틀리면(가운데 ± gasHold도) 적정 구간 안, 많이 틀리면 다시 멀어져 탈 수 있음
-local function gasTemp(src)
+-- 가스화로(화로 Lv5): 온도 자동 유지 (1265-4 사용자 "온도 자동 유지 효과 확실하게 하자. 높이 조절 안 해도 되는 걸로 하자.")
+-- 국자 높이와 상관없이 불 온도 = 적정 구간 가운데. 높이 막대·안내도 안 띄움 (Heat.control). 1262의 "많이 틀리면 탐"은 없앰
+function Heat.gasMid()
 	local cfg = Config.Melt
-	local mid = (cfg.tempLow + cfg.tempHigh) / 2
-	local dev = src - mid
-	local a = math.abs(dev)
-	if a <= cfg.gasHold then
-		return mid + dev * cfg.gasKeep
-	end
-	return mid + math.sign(dev) * (cfg.gasHold * cfg.gasKeep + (a - cfg.gasHold) * cfg.gasOver)
+	return (cfg.tempLow + cfg.tempHigh) / 2
 end
 
 -- 국자 높이 h에서 실제로 국자에 닿는 불 온도 (st.gas = 가스화로)
 function Heat.fireTemp(st, h)
-	local src = Heat.sourceTemp(h)
 	if st and st.gas then
-		return gasTemp(src)
+		return Heat.gasMid()
 	end
-	return src
-end
-
--- 국자 높이 비율(0 아래 ~ 1 위)에서 불 온도가 lo~hi 안인 구간 (높이 안내 칸)
-local function bandFor(st, lo, hi)
-	local a, b = nil, nil
-	for i = 0, 100 do
-		local h01 = i / 100
-		local t = Heat.fireTemp(st, Config.Melt.hMin + h01 * (Config.Melt.hMax - Config.Melt.hMin))
-		if t >= lo and t <= hi then
-			a = a or h01
-			b = h01
-		end
-	end
-	return { a or 0, b or 1 }
+	return Heat.sourceTemp(h)
 end
 
 -- 국자 높이 조작 (사용자 요청 2026-11-18): 화면 왼쪽 구역을 위로 끌면 국자가 올라가고(불에서 멀어짐),
@@ -95,6 +74,17 @@ local coached = false -- 이번 접속에서 국자 높이를 한 번이라도 �
 
 function Heat.control(st, P, ui, S)
 	local cfg = Config.Melt
+	if st.gas then
+		-- 가스화로 (1265-4): 높이 조절 없음 — 높이 막대·국자 들기 안내·온도 화살표를 숨기고 손잡이 끌기도 안 받음
+		P.takeSideDelta()
+		Heat.handleScreen = nil
+		ui:setCoach(false, nil)
+		if ui.setTempTrend then
+			ui:setTempTrend(0)
+		end
+		ui:setHeight(false)
+		return false
+	end
 	local d = P.takeSideDelta()
 	if P.side.down then
 		coached = true
@@ -137,14 +127,9 @@ function Heat.control(st, P, ui, S)
 			ui:setTempTrend(kUp and -1 or 1)
 		end
 	end
-	local danger = Heat.fireTemp(st, st.h) > cfg.burnTemp or st.temp > cfg.burnTemp - 3
-	-- 알맞은 높이 칸: 불 온도가 tempLow ~ tempHigh가 되는 높이 (연탄: sourceTemp = 235 - 95 × h01, 가스화로는 더 넓음)
-	local band
-	if st.gas then
-		band = bandFor(st, cfg.tempLow, cfg.tempHigh)
-	else
-		band = { math.clamp((235 - cfg.tempHigh) / 95, 0, 1), math.clamp((235 - cfg.tempLow) / 95, 0, 1) }
-	end
+	local danger = Heat.sourceTemp(st.h) > cfg.burnTemp or st.temp > cfg.burnTemp - 3
+	-- 알맞은 높이 칸: 불 온도가 tempLow ~ tempHigh가 되는 높이 (sourceTemp = 235 - 95 × h01)
+	local band = { math.clamp((235 - cfg.tempHigh) / 95, 0, 1), math.clamp((235 - cfg.tempLow) / 95, 0, 1) }
 	local anchor = nil
 	if S and S.Bowl then
 		local v, on = workspace.CurrentCamera:WorldToScreenPoint(S.Bowl.Position)

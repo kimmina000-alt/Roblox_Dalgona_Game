@@ -433,7 +433,7 @@ function Soda.run(ctx)
 
 	ui:say("나무젓가락 끝에 소다를 묻혀 국자에 톡!", "소다통을 눌러 찍어요")
 	-- 소다 넣는 동안 왼쪽 구역(국자 높이)은 소다 통·젓가락 근처를 빼고 (2026-11-20: 그 근처 클릭은 젓가락 쪽)
-	P.sideZone = Heat.sideZoneExcept(function(pos)
+	P.sideZone = not st.gas and Heat.sideZoneExcept(function(pos)
 		local cam = workspace.CurrentCamera
 		local function near(w, px)
 			local v = cam:WorldToScreenPoint(w)
@@ -451,7 +451,7 @@ function Soda.run(ctx)
 			end
 		end
 		return false
-	end)
+	end) or nil -- 가스화로(1265-4)는 높이 조절 없음
 	-- 소다통 바로 위 안내 (2026-11-20 사용자 요청): 화면 글씨를 통 위에 붙임 (소다를 털어 넣을 때까지)
 	local function tubTip(on)
 		if on then
@@ -470,14 +470,14 @@ function Soda.run(ctx)
 		rec.delay = firstDrop - (st.meltDoneAt or firstDrop)
 		st.sodaPreset, st.sodaAt = nil, nil
 		phase = "stir"
-		P.sideZone = Heat.sideZoneFor(ui)
+		P.sideZone = not st.gas and Heat.sideZoneFor(ui) or nil
 		local bowl = S.Bowl.Position
 		local spot = Fx.mesh("SodaMound", S.Ladle, { Name = "FxSoda", Color = Color3.fromRGB(252, 252, 252), Material = Enum.Material.Sand })
 		if spot and spot:IsA("MeshPart") then
 			Fx.placeDome(spot, Vector3.new(bowl.X, S:contentsTopY() - 0.01, bowl.Z), 0.45, 0.45 * Fx.HEIGHT.SodaMound * 0.6, 0)
 			table.insert(spots, spot)
 		end
-		ui:say("빠르게 저어요!", "FAST 쪽이 정답 · 불에서 떼고 저어요")
+		ui:say("빠르게 저어요!", st.gas and "FAST 쪽이 정답" or "FAST 쪽이 정답 · 불에서 떼고 저어요")
 	end
 
 	while true do
@@ -492,7 +492,8 @@ function Soda.run(ctx)
 		-- 국자는 아직 불 위: 오래 끌면 탐 (너무 늦게 넣음). 높이는 왼쪽 막대로
 		local danger = Heat.control(st, P, ui, S)
 		-- 소다 넣고 저을 때는 플레이어가 국자를 더 높이 들어야 함 (2026-11-20: 저절로 들리지 않게, 화살표·글씨로 안내)
-		st.wantLift = puffed and st.h < STIR_LIFT
+		-- 가스화로(1265-4)는 높이를 안 들어도 됨
+		st.wantLift = not st.gas and puffed and st.h < STIR_LIFT
 		S.Ladle:PivotTo(S:ladleAt(st.h))
 		Heat.flame(S, st.h)
 		Heat.step(st, dt)
@@ -697,11 +698,11 @@ function Soda.run(ctx)
 				local spd = stir:update(dt)
 				if load <= 0.005 and dips > 0 and overLadle(stickTip) and spd > 2.5 then
 					phase = "stir"
-					P.sideZone = Heat.sideZoneFor(ui)
+					P.sideZone = not st.gas and Heat.sideZoneFor(ui) or nil
 					tubTip(false)
 					carrying = false
 					press0 = nil
-					ui:say("빠르게 저어요!", "FAST 쪽이 정답 · 불에서 떼고 저어요")
+					ui:say("빠르게 저어요!", st.gas and "FAST 쪽이 정답" or "FAST 쪽이 정답 · 불에서 떼고 저어요")
 				end
 			else
 				Stir.placeChopsticksAt(S, tip, tip + STICK_LEAN_NOW() * 2.75)
@@ -791,7 +792,7 @@ function Soda.run(ctx)
 					ui:hint("더 빠르게! 쉬지 말고 저어요")
 				end
 				-- 소다 넣은 뒤엔 불에서 떼고 저어야 함: 불 가까이 저으면 금방 탐 (실제 영상 1:31)
-				if puffed and st.h < 0.8 then
+				if puffed and st.h < 0.8 and not st.gas then -- 가스화로(1265-4)는 불 온도가 늘 적정이라 안 탐
 					st.burn = math.min(1, st.burn + dt * 0.2 * (0.8 - st.h) / 0.65)
 					ui:hint("불에서 떼고 저어요! 손잡이를 위로 끌어 국자를 올려요")
 				end

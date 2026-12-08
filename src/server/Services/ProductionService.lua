@@ -21,6 +21,7 @@ local ProductionService = {}
 -- onResult(player, shape, result) -> 보상 / mods(player) -> { stove = 화로 Lv, presser = 누르개 Lv } (장비 업그레이드, Phase 4)
 ProductionService.hooks = {}
 local STOVE_BAND = 0.08 -- GrowthConfig.StoveBandPerLevel 과 같은 값 (서버만 씀)
+local STOVE_MAX = 5 -- 화로 최고 단계 = 가스화로 (GrowthConfig: #Upgrades.stove.costs + 1)
 local PRESSER_BAND = 0.08
 
 local sessions = {} -- [player] = { id, t0, lastStart }
@@ -174,6 +175,10 @@ local function sanitize(session, raw, mods)
 			rec.burnt = r.burnt == true or rec.burn >= 1
 			burnt = rec.burnt
 			recomputeMelt(rec, r.samples, 1 + STOVE_BAND * ((mods.stove or 1) - 1))
+			-- 가스화로(화로 Lv5 = 최고 단계, 1265-4): 온도를 화로가 맞추니 "온도 유지"는 만점 (높이 조절 없음)
+			if (mods.stove or 1) >= STOVE_MAX then
+				rec.tempOk = 1
+			end
 		elseif step.key == "soda" then
 			recomputeSoda(rec, r.samples)
 		elseif step.key == "press" then

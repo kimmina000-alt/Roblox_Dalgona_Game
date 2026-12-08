@@ -290,7 +290,8 @@ function Scoring.tip(key, r)
 		add("딱 맞게 넣었어요")
 	elseif key == "melt" then
 		if (r.burn or 0) > 0.05 then
-			add("불에 너무 가까워 탔어요 · 국자를 초록 높이로")
+			-- 가스화로(1265-4)는 높이와 상관없이 적정 온도라, 탔으면 가만히 둔 탓
+			add(r.gas and "가만히 두어서 탔어요 · 쉬지 말고 저어요" or "불에 너무 가까워 탔어요 · 국자를 초록 높이로")
 		end
 		if (r.scorch or 0) > 0.05 then
 			add("젓다 멈춰서 바닥이 눌어붙었어요")
