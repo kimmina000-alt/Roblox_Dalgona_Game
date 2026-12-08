@@ -914,7 +914,15 @@ end)
 local bindable = Instance.new("BindableEvent")
 bindable.Name = "StartMaking"
 bindable.Parent = script
-bindable.Event:Connect(function()
+-- 1264: Fire(shapeId) = 그 도안을 골라 둔 채 시작 (주문 창 [만들기]). 도안 고르기 화면은 그대로 뜸 (잠긴 도안이면 화면이 막음)
+bindable.Event:Connect(function(shapeId)
+	if running then
+		return
+	end
+	local want = type(shapeId) == "string" and ShapeCatalog.get(shapeId)
+	if want and not want.bread then
+		shape = want
+	end
 	task.spawn(startMaking, false)
 end)
 
