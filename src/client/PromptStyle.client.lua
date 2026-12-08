@@ -152,8 +152,7 @@ end
 local IMAGE_PROMPT = {
 	-- 1251 사용자 "달고나 만들기 버튼 가운데 정렬": side 0 = 화면 가운데 (다른 그림 버튼과 같이 뜨면 왼쪽으로 비킴, restack)
 	MakePrompt = { image = "rbxassetid://99173947296365", w = 640, h = 429, side = 0, text = "달고나 만들기", txt = { 0.1, 0.56, 0.9, 0.9 } },
-	-- 1262 사용자 "진열장 근처 가면 달고나만들기처럼 진열하기 버튼": ShelfClient가 내 화면에만 만드는 프롬프트. [달고나 만들기]와 같은 그림·자리(가운데)
-	DisplayPrompt = { image = "rbxassetid://99173947296365", w = 640, h = 429, side = 0, text = "진열하기", txt = { 0.1, 0.56, 0.9, 0.9 } },
+	-- (1262 진열하기 화면 아래 그림 버튼 → 1265 진열장 위에 뜨는 버튼으로 바꿈, 아래 buildFloat)
 	CheckoutPrompt = { image = "rbxassetid://106874868710457", w = 640, h = 354, side = 1, text = "계산하기", txt = { 0.47, 0.3, 0.93, 0.84 } },
 	-- 1250 주문 손님 [계산하기] (OrderClient가 손님 몫이 있을 때 주문 손님에 붙임). 같은 그림, 줄 선 손님 [계산하기]와 같이 뜨면 위로 쌓임 (restack)
 	OrderCheckoutPrompt = { image = "rbxassetid://106874868710457", w = 640, h = 354, side = 1, text = "주문 계산하기", txt = { 0.47, 0.3, 0.93, 0.84 } },
@@ -321,7 +320,92 @@ local function buildImage(prompt, inputType, spec)
 	end
 end
 
+-- 1265 사용자 "진열하기 버튼이랑 진열장 테두리 사진 참고해서 구현 … 사진 속 손가락 버튼 네모는 동그라미로":
+-- 진열장 위(ShelfClient가 앵커를 진열장 윗면 가운데에 둠)에 뜨는 판 = 크림 둥근 판 + 왼쪽 청록 동그라미 손가락 + "진열하기" (불투명, 테두리 없음)
+-- 폰은 판을 누르면 되고, PC·패드는 동그라미 왼쪽 위 작은 노란 동그라미에 키(F/Y)
+local FLOAT = { DisplayPrompt = true }
+local FLOAT_H = 58
+local FLOAT_ICON = 46
+local function buildFloat(prompt, inputType)
+	local action = prompt.ActionText ~= "" and prompt.ActionText or "누르기"
+	local W = math.floor(6 + FLOAT_ICON + 10 + textWidth(action, 24) + 20)
+	local bb = new("BillboardGui", {
+		Name = "Prompt",
+		Adornee = prompt.Parent,
+		AlwaysOnTop = false, -- true는 이 게임 화면에 안 그려짐 (위 build 참고)
+		StudsOffsetWorldSpace = Vector3.new(0, 1.9, 0),
+		LightInfluence = 0,
+		ResetOnSpawn = false,
+		Active = true,
+		Size = UDim2.fromOffset(W + 16, FLOAT_H + 16),
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = folder(),
+	})
+	local plate = new("TextButton", {
+		Name = "Plate",
+		Text = "",
+		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(W, FLOAT_H),
+		BackgroundColor3 = C.cream,
+		BackgroundTransparency = 0,
+		Parent = bb,
+	}, { UI.corner("round") })
+	local icon = new("Frame", {
+		Name = "Finger",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 6, 0.5, 0),
+		Size = UDim2.fromOffset(FLOAT_ICON, FLOAT_ICON),
+		BackgroundColor3 = C.teal,
+		ZIndex = 2,
+		Parent = plate,
+	}, { UI.corner("round") })
+	UI.text({ Text = "👆", TextSize = 28, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = icon })
+	if inputType ~= Enum.ProximityPromptInputType.Touch then
+		local key = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = C.yellow, ZIndex = 4, Parent = icon }, { UI.corner("round") })
+		UI.text({ Text = keyText(prompt, inputType), FontFace = UI.F.round, TextSize = 14, TextColor3 = C.white, Outline = UI.darker(C.yellow, 0.45), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = key })
+	end
+	local tx = 6 + FLOAT_ICON + 10
+	UI.text({ Text = action, TextSize = 24, TextColor3 = C.ink, Position = UDim2.fromOffset(tx, 0), Size = UDim2.new(1, -tx - 12, 1, 0), ZIndex = 2, Parent = plate })
+	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
+	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	local conns = {}
+	local born, pressed = os.clock(), {}
+	table.insert(conns, plate.InputBegan:Connect(function(input)
+		if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) and freshPress(input, plate, born) then
+			pressed[input] = true
+			prompt:InputHoldBegin()
+			scale.Scale = 0.94
+		end
+	end))
+	table.insert(conns, plate.InputEnded:Connect(function(input)
+		if pressed[input] then
+			pressed[input] = nil
+			prompt:InputHoldEnd()
+			scale.Scale = 1
+		end
+	end))
+	table.insert(conns, prompt.Triggered:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 0.9 }):Play()
+		task.delay(0.08, function()
+			if scale.Parent then
+				TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+			end
+		end)
+	end))
+	return function()
+		for _, c in ipairs(conns) do
+			c:Disconnect()
+		end
+		bb:Destroy()
+	end
+end
+
 local function build(prompt, inputType)
+	if FLOAT[prompt.Name] then
+		return buildFloat(prompt, inputType)
+	end
 	if IMAGE_PROMPT[prompt.Name] then
 		return buildImage(prompt, inputType, IMAGE_PROMPT[prompt.Name])
 	end

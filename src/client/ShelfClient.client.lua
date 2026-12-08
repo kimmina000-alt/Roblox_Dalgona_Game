@@ -1,7 +1,7 @@
 -- 진열하기: 가구를 눌러서 (2026-11-24 사용자 "진열대 3종에서 버튼 없애기", 판매 세션)
 --  - 유리 진열장을 누르면 누른 곳에 가까운 빈 칸, 벽 걸이판을 누르면 누른 자리에 걸고, 작은 탁자를 누르면 그 탁자 위
 --  - 내 가게이고, 들고 있는 달고나(속성 Carrying)나 보관함에 안 놓은 것(속성 Unshelved)이 있을 때만
---  - 놓을 수 있는 동안 그 가구들에 은은한 테두리(Highlight)를 내 화면에만 보여 줌
+--  - 놓을 수 있는 동안 그 가구들에 제작대 도구와 같은 갈색 외곽선(Highlight)을 내 화면에만 보여 줌 (1265)
 --  - 서버: Remotes.ShelfPlace:InvokeServer(area, 세계 좌표) → SalesService가 칸을 고르고 Economy.place
 --  - 가구는 가게 3D 부품 속성 Role로 찾음 (SalesService.AREA_ROLES와 같은 이름)
 
@@ -112,51 +112,87 @@ local function making()
 end
 
 -- 놓을 수 있을 때 가구 테두리
+-- 1265 사용자 "진열장 테두리 사진 참고 … 테두리 색은 달고나 제작대에 쓴 테두리 선이랑 같은 컬러":
+-- 진열 가구 전체(유리 진열장·받침·이름표 띠·걸이판·탁자·진열 가구·성장 단계 진열장)에 Highlight 외곽선만 (채움 없음), 색 = Making/Toon OUTLINE.
+-- 투명한 진열 자리(2·3·5단계 DisplaySpot, Highlight가 안 그려짐)는 그 자리에 겹친 보이는 진열장 부품에 테두리.
+-- (예전 노란 채움·마우스 올리면 보이는 노란 상자는 없앰)
+local OUTLINE = Color3.fromRGB(92, 52, 34) -- Making/Toon.lua OUTLINE과 같은 색
+local MAX_GLOWS = 28 -- Highlight는 한 화면에 31개까지 (제작 화면 Toon은 만드는 중에만, 그땐 테두리 끔)
 local glows = {}
-local hovered = nil -- 마우스가 올라간 진열 자리 (아래 setHover)
+-- 투명 진열 자리에 겹친 보이는 부품 (같은 성장 단계 모델 안, 진열 자리 상자 근처이고 진열 자리보다 크게 넘치지 않는 것: 기둥·바닥판 빼기)
+local visualCache = setmetatable({}, { __mode = "k" })
+local function visualsFor(spot)
+	if visualCache[spot] then
+		return visualCache[spot]
+	end
+	local top = spot:FindFirstAncestorWhichIsA("Model")
+	while top and top.Parent and top.Parent:IsA("Model") do
+		top = top.Parent
+	end
+	local list = {}
+	if not top then
+		return list
+	end
+	local half = spot.Size / 2 + Vector3.new(1, 2.5, 1)
+	local maxDim = math.max(spot.Size.X, spot.Size.Y, spot.Size.Z) + 1.5
+	for _, p in ipairs(top:GetDescendants()) do
+		if p:IsA("BasePart") and p ~= spot and p.Transparency < 0.95 and math.max(p.Size.X, p.Size.Y, p.Size.Z) <= maxDim then
+			local l = spot.CFrame:PointToObjectSpace(p.Position)
+			if math.abs(l.X) < half.X and math.abs(l.Y) < half.Y and math.abs(l.Z) < half.Z then
+				table.insert(list, p)
+			end
+		end
+	end
+	visualCache[spot] = list
+	return list
+end
 local function setGlow(on)
 	local plot = on and myPlot() or nil
 	local want = {}
 	if plot then
-		for _, p in ipairs(furniture(plot)) do
-			local role = p:GetAttribute("Role")
-			if role ~= "진열장 받침 (금속)" and role ~= "진열 이름표 띠" then
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local order = {}
+		local function add(p)
+			if not want[p] then
 				want[p] = true
+				table.insert(order, p)
+			end
+		end
+		for _, p in ipairs(furniture(plot)) do
+			if p.Transparency > 0.95 then
+				for _, v in ipairs(visualsFor(p)) do
+					add(v)
+				end
+			else
+				add(p)
+			end
+		end
+		if #order > MAX_GLOWS then -- 너무 많으면 나와 가까운 것부터
+			if root then
+				table.sort(order, function(a, b)
+					return (a.Position - root.Position).Magnitude < (b.Position - root.Position).Magnitude
+				end)
+			end
+			for k = MAX_GLOWS + 1, #order do
+				want[order[k]] = nil
 			end
 		end
 	end
 	for p, h in pairs(glows) do
-		if not want[p] then
+		if not want[p] or not p.Parent then
 			h:Destroy()
 			glows[p] = nil
-			if hovered == p then
-				hovered = nil
-			end
 		end
 	end
 	for p in pairs(want) do
-		if not glows[p] and (p.Transparency > 0.95 or p:GetAttribute("DisplayCase") == true) then
-			-- 성장 단계 진열 자리(DisplayCase): 투명한 2·3단계 DisplaySpot에는 Highlight가 안 그려짐(1248 시험) → 4·5단계까지 모두 상자 테두리(SelectionBox)
-			local h = Instance.new("SelectionBox")
-			h.Name = "ShelfGlow"
-			h.Adornee = p
-			h.LineThickness = 0.06
-			h.Color3 = Color3.fromRGB(255, 206, 60)
-			h.SurfaceColor3 = Color3.fromRGB(255, 226, 120)
-			h.SurfaceTransparency = 0.88
-			h.Transparency = 0.15
-			-- 1250 사용자 "진열대 노란 박스 안 보이게": 평소엔 숨기고, 마우스를 그 자리에 올렸을 때만 보임 (누르기는 그대로)
-			h.Visible = false
-			h.Parent = workspace.CurrentCamera -- 내 화면에만
-			glows[p] = h
-		elseif not glows[p] then
+		if not glows[p] then
 			local h = Instance.new("Highlight")
 			h.Name = "ShelfGlow"
 			h.Adornee = p
-			h.FillTransparency = 0.85
-			h.FillColor = Color3.fromRGB(255, 226, 120)
-			h.OutlineColor = Color3.fromRGB(255, 206, 60)
-			h.OutlineTransparency = 0.2
+			h.FillTransparency = 1
+			h.OutlineColor = OUTLINE
+			h.OutlineTransparency = 0
 			h.DepthMode = Enum.HighlightDepthMode.Occluded
 			h.Parent = workspace.CurrentCamera -- 내 화면에만
 			glows[p] = h
@@ -167,42 +203,6 @@ end
 local function refresh()
 	setGlow(canPlace() and not making())
 end
-
--- 마우스가 올라간 진열 자리의 상자 테두리만 보이기 (터치 화면은 늘 숨김)
-local function setHover(p)
-	if hovered == p then
-		return
-	end
-	local old = hovered and glows[hovered]
-	if old and old:IsA("SelectionBox") then
-		old.Visible = false
-	end
-	hovered = p
-	local h = p and glows[p]
-	if h and h:IsA("SelectionBox") then
-		h.Visible = true
-	end
-end
-UserInputService.InputChanged:Connect(function(input)
-	if input.UserInputType ~= Enum.UserInputType.MouseMovement then
-		return
-	end
-	if not next(glows) then
-		setHover(nil)
-		return
-	end
-	local cam = workspace.CurrentCamera
-	local ray = cam:ScreenPointToRay(input.Position.X, input.Position.Y)
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	local list = {}
-	for p in pairs(glows) do
-		table.insert(list, p)
-	end
-	params.FilterDescendantsInstances = list
-	local hit = workspace:Raycast(ray.Origin, ray.Direction * 300, params)
-	setHover(hit and hit.Instance or nil)
-end)
 
 local busy = false
 local function tryPlace(screenPos)
@@ -269,7 +269,7 @@ UserInputService.TouchTapInWorld:Connect(function(pos, processedByUI)
 end)
 
 -- 1262 사용자 "진열장 근처 가면 달고나만들기처럼 진열하기 버튼 떠서 그 버튼 누르면 빈 공간에 알아서 진열되게 하자":
--- 내 화면에만 있는 ProximityPrompt "DisplayPrompt"(PromptStyle이 [달고나 만들기]와 같은 화면 아래 가운데 그림 버튼으로 그림)를
+-- 내 화면에만 있는 ProximityPrompt "DisplayPrompt"(1265부터 PromptStyle.buildFloat가 진열장 위 손가락 동그라미 + "진열하기" 판으로 그림)를
 -- 가장 가까운 내 진열 가구(위 furniture: 유리 진열장·걸이판·탁자·진열 가구·작업대 앞 진열·성장 단계 진열 자리)에 붙임.
 -- 들고 있거나 안 놓은 달고나가 있을 때만 켬. 누르면 Remotes.ShelfAuto → 서버가 빈 칸을 골라 놓음 (꽉 차면 서버 알림).
 -- 가구를 눌러 놓기(위 tryPlace)는 그대로 둠: 버튼은 화면 GUI라 누르면 processed여서 둘이 겹치지 않음.
@@ -324,13 +324,24 @@ local function syncPrompt()
 		end
 	end
 	if best then
-		local l = best.CFrame:PointToObjectSpace(root.Position)
-		local s = best.Size
-		-- 버튼 자리 = 가구 겉면에서 나와 가장 가까운 점 (ProximityPrompt 거리 셈이 맞게)
-		anchor.Position = Vector3.new(math.clamp(l.X, -s.X / 2, s.X / 2), math.clamp(l.Y, -s.Y / 2, s.Y / 2), math.clamp(l.Z, -s.Z / 2, s.Z / 2))
+		-- 1265: 버튼 자리 = 진열장 윗면 가운데 (사진처럼 진열장 위에 뜸). 투명 진열 자리면 겹친 진열장 부품까지 넣은 윗면
+		local function topOf(q) -- 돌아간 부품의 세계 윗면 높이
+			local r = q.CFrame
+			return q.Position.Y + math.abs(r.RightVector.Y) * q.Size.X / 2 + math.abs(r.UpVector.Y) * q.Size.Y / 2 + math.abs(r.LookVector.Y) * q.Size.Z / 2
+		end
+		local top = topOf(best)
+		if best.Transparency > 0.95 then
+			for _, v in ipairs(visualsFor(best)) do
+				top = math.max(top, topOf(v))
+			end
+		end
+		local at = Vector3.new(best.Position.X, top + 0.2, best.Position.Z)
+		anchor.Position = best.CFrame:PointToObjectSpace(at)
 		if anchor.Parent ~= best then
 			anchor.Parent = best
 		end
+		-- 진열장 가운데까지 거리 + 여유 (큰 진열장 옆에 서도 버튼이 뜨게)
+		prompt.MaxActivationDistance = (at - root.Position).Magnitude + 6
 		prompt.Enabled = true
 	else
 		prompt.Enabled = false
