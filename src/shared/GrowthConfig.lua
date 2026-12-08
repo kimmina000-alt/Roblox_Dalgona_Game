@@ -295,7 +295,8 @@ end
 
 G.UpgradeUnlockLevel = 2
 G.Upgrades = {
-	stove = { name = "화로", costs = { 3750, 12500, 37500, 125000 }, desc = "적정 온도 구간 +8%/Lv" }, -- Lv2~5 값
+	-- descMax (1262-2): 마지막 단계(Lv5 가스화로)를 살 차례이거나 이미 Lv5일 때 보이는 설명
+	stove = { name = "화로", costs = { 3750, 12500, 37500, 125000 }, desc = "적정 온도 구간 +8%/Lv", descMax = "가스화로: 연탄 필요 없음 · 온도 자동 유지 · 빨리 녹음" }, -- Lv2~5 값
 	presser = { name = "누르개", costs = { 5000, 17500, 50000 }, desc = "누르기 두께 판정 +8%/Lv" }, -- Lv2~4
 	table = { name = "작업대", costs = { 12500, 50000, 175000 }, desc = "달고나 보관함 +10/Lv" }, -- Lv2~4
 }

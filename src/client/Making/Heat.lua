@@ -17,6 +17,42 @@ function Heat.sourceTemp(h)
 	return 235 - 95 * (h - cfg.hMin) / (cfg.hMax - cfg.hMin)
 end
 
+-- 가스화로(1262-2) 온도 자동 유지: 높이로 정한 불 온도를 적정 가운데 쪽으로 당김.
+-- 조금 틀리면(가운데 ± gasHold도) 적정 구간 안, 많이 틀리면 다시 멀어져 탈 수 있음
+local function gasTemp(src)
+	local cfg = Config.Melt
+	local mid = (cfg.tempLow + cfg.tempHigh) / 2
+	local dev = src - mid
+	local a = math.abs(dev)
+	if a <= cfg.gasHold then
+		return mid + dev * cfg.gasKeep
+	end
+	return mid + math.sign(dev) * (cfg.gasHold * cfg.gasKeep + (a - cfg.gasHold) * cfg.gasOver)
+end
+
+-- 국자 높이 h에서 실제로 국자에 닿는 불 온도 (st.gas = 가스화로)
+function Heat.fireTemp(st, h)
+	local src = Heat.sourceTemp(h)
+	if st and st.gas then
+		return gasTemp(src)
+	end
+	return src
+end
+
+-- 국자 높이 비율(0 아래 ~ 1 위)에서 불 온도가 lo~hi 안인 구간 (높이 안내 칸)
+local function bandFor(st, lo, hi)
+	local a, b = nil, nil
+	for i = 0, 100 do
+		local h01 = i / 100
+		local t = Heat.fireTemp(st, Config.Melt.hMin + h01 * (Config.Melt.hMax - Config.Melt.hMin))
+		if t >= lo and t <= hi then
+			a = a or h01
+			b = h01
+		end
+	end
+	return { a or 0, b or 1 }
+end
+
 -- 국자 높이 조작 (사용자 요청 2026-11-18): 화면 왼쪽 구역을 위로 끌면 국자가 올라가고(불에서 멀어짐),
 -- 아래로 끌면 불 가까이 내려감. 젓는 원은 높이와 상관없음. 왼쪽 막대에 높이 표시, 탈 만큼 가까우면 빨강
 Heat.handleScreen = nil -- 국자 손잡이 화면 위치 (Heat.control이 매 프레임 갱신)
@@ -101,9 +137,14 @@ function Heat.control(st, P, ui, S)
 			ui:setTempTrend(kUp and -1 or 1)
 		end
 	end
-	local danger = Heat.sourceTemp(st.h) > cfg.burnTemp or st.temp > cfg.burnTemp - 3
-	-- 알맞은 높이 칸: 불 온도가 tempLow ~ tempHigh가 되는 높이 (sourceTemp = 235 - 95 × h01)
-	local band = { math.clamp((235 - cfg.tempHigh) / 95, 0, 1), math.clamp((235 - cfg.tempLow) / 95, 0, 1) }
+	local danger = Heat.fireTemp(st, st.h) > cfg.burnTemp or st.temp > cfg.burnTemp - 3
+	-- 알맞은 높이 칸: 불 온도가 tempLow ~ tempHigh가 되는 높이 (연탄: sourceTemp = 235 - 95 × h01, 가스화로는 더 넓음)
+	local band
+	if st.gas then
+		band = bandFor(st, cfg.tempLow, cfg.tempHigh)
+	else
+		band = { math.clamp((235 - cfg.tempHigh) / 95, 0, 1), math.clamp((235 - cfg.tempLow) / 95, 0, 1) }
+	end
 	local anchor = nil
 	if S and S.Bowl then
 		local v, on = workspace.CurrentCamera:WorldToScreenPoint(S.Bowl.Position)
@@ -123,7 +164,7 @@ function Heat.heightFromScreen(y01)
 end
 
 function Heat.step(st, dt)
-	local src = Heat.sourceTemp(st.h)
+	local src = Heat.fireTemp(st, st.h)
 	st.temp += (src - st.temp) * (1 - math.exp(-0.6 * dt))
 	-- 시작 유예 (사용자 요청 2026-11-19): 국자가 연탄 위에 놓인 채 녹이기를 시작해도 처음 몇 초는 타지 않음.
 	-- 그 사이 국자를 들어 올리는 게 정식 방법이고, 유예가 끝난 뒤에도 계속 가까이 있으면 탐

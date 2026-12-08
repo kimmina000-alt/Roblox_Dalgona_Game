@@ -366,7 +366,14 @@ local function render()
 		local locked = SH.lockedWhenStall[kind] and not shopOpen
 		local can = cost and not locked and state.level >= G.UpgradeUnlockLevel and state.coins >= cost
 		local btn = not cost and "최고 단계" or (locked and lockText) or (state.level < G.UpgradeUnlockLevel and ("Lv" .. G.UpgradeUnlockLevel .. "부터")) or UI.won(cost)
-		row(page, nextOrder(), string.format("%s Lv%d / %d", up.name, lv, #up.costs + 1), up.desc, btn, can, function()
+		-- 1262-2: 화로 Lv4(다음 = Lv5 가스화로)·Lv5에서는 가스화로 혜택이 보이게
+		local desc = up.desc
+		if up.descMax and lv >= #up.costs + 1 then
+			desc = up.descMax
+		elseif up.descMax and lv == #up.costs then
+			desc = up.desc .. " · Lv" .. (#up.costs + 1) .. " " .. up.descMax
+		end
+		row(page, nextOrder(), string.format("%s Lv%d / %d", up.name, lv, #up.costs + 1), desc, btn, can, function()
 			act("buy", kind)
 		end)
 	end
