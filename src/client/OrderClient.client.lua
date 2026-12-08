@@ -249,7 +249,6 @@ end
 -- 주문 말풍선 크기·배경 (1217 사용자: 작게, 별과 아래 글 사이 좁게, 배경 반투명)
 local BUBBLE_W = 150
 local BUBBLE_K = 1 -- 1229 사용자 "손님 주문창 키우기": 1217 크기(150 × 72, 막대 있으면 150 × 90)로 되돌림 (1222 1/2 → 1223 2/3 → 1)
-local BUBBLE_ALPHA = 0 -- 1225 사용자: 주문 손님 창 투명도 빼기 (불투명)
 -- 막대가 있으면 별 아래 막대 → 글, 없으면 별 바로 아래 글. 말풍선 높이도 같이
 local function layout(b, hasBar)
 	if b.hasBar == hasBar then
@@ -285,19 +284,19 @@ local function buildBubble(plot)
 	local btn = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromOffset(BUBBLE_W, 82), Parent = bb }, {
 		new("UIScale", { Scale = BUBBLE_K }),
 	})
-	-- 1223 사용자 "배경 모양 라운드 둥근 네모로 정리": 덩어리 대신 크림 둥근 네모 한 칸 (테두리 없음)
-	new("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = btn }, { UI.corner(24) }) -- 1225: 더 둥글게
-	-- 꼬리: 작은 동그라미 두 개 (생각 말풍선처럼)
-	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -2, 1, -4), Size = UDim2.fromOffset(12 * BUBBLE_K, 12 * BUBBLE_K), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.corner("round") })
-	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 1, 1, -1), Size = UDim2.fromOffset(7 * BUBBLE_K, 7 * BUBBLE_K), BackgroundColor3 = C.cream, BackgroundTransparency = BUBBLE_ALPHA, ZIndex = 0, Parent = bb }, { UI.corner("round") })
+	-- 1267 사용자 "사진 속 두 개 모두 배경 삭제": 크림 둥근 네모(1223)·꼬리 동그라미를 없앰 (12-02 불투명 규칙의 예외, 이 말풍선과 진열하기 판만).
+	-- 글씨·별·시간 막대만 남기고, 밝은 바닥·어두운 벽 어디서나 읽히게 글씨마다 진한 갈색 외곽선
 	local e = ShapeCatalog.get(plot:GetAttribute("OrderShape") or "")
 	local gr = e and ShapeCatalog.grade(e.grade)
 	local q = plot:GetAttribute("OrderMinQ") or "Normal"
-	local countL = UI.text({ Text = "", Position = UDim2.fromOffset(6, 3), Size = UDim2.new(1, -12, 0, 22), TextSize = 16, TextColor3 = gr and gr.color or C.ink, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, Parent = btn })
+	local countCol = gr and gr.color or C.ink
+	-- 1267: 배경이 없어서 아주 어두운 글씨색(마스터 등)은 흰 외곽선으로 (어두운 벽에서도 읽히게)
+	local countLum = countCol.R * 0.3 + countCol.G * 0.59 + countCol.B * 0.11
+	local countL = UI.text({ Text = "", Position = UDim2.fromOffset(6, 3), Size = UDim2.new(1, -12, 0, 22), TextSize = 16, TextColor3 = countCol, Outline = countLum < 0.3 and C.white or C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, Parent = btn })
 	UI.text({ Text = string.rep("★", STARS[q] or 1) .. string.rep("☆", 3 - math.min(3, STARS[q] or 1)) .. (plot:GetAttribute("OrderPack") and "  🎁" or ""), Position = UDim2.fromOffset(6, 24), Size = UDim2.new(1, -12, 0, 20), TextSize = 17, TextColor3 = C.gold, Outline = Color3.fromRGB(150, 100, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
 	local barBack, fill, label = UI.bar({ Position = UDim2.fromOffset(10, 46), Size = UDim2.new(1, -20, 0, 14), Color = C.green, TextSize = 11, Parent = btn })
 	-- 1217 사용자 "별이랑 주문 손님 사이 공간 줄이기": 막대가 없으면 글씨를 별 바로 아래로 (layout)
-	local tagL = UI.text({ Text = mine and "탭해서 계산" or "주문 손님", Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 14), TextSize = 11, FontFace = UI.F.bold, TextColor3 = C.soft, TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
+	local tagL = UI.text({ Text = mine and "탭해서 계산" or "주문 손님", Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 14), TextSize = 12, FontFace = UI.F.bold, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, Parent = btn })
 	if mine then
 		btn.Activated:Connect(openPicker)
 	end

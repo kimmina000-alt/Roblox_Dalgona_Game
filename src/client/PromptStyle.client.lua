@@ -321,11 +321,14 @@ local function buildImage(prompt, inputType, spec)
 end
 
 -- 1265 사용자 "진열하기 버튼이랑 진열장 테두리 사진 참고해서 구현 … 사진 속 손가락 버튼 네모는 동그라미로":
--- 진열장 위(ShelfClient가 앵커를 진열장 윗면 가운데에 둠)에 뜨는 판 = 크림 둥근 판 + 왼쪽 청록 동그라미 손가락 + "진열하기" (불투명, 테두리 없음)
+-- 진열장 위(ShelfClient가 앵커를 진열장 윗면 가운데에 둠)에 뜨는 판 = 왼쪽 청록 동그라미 손가락 + "진열하기" (1267부터 배경 판 없음, 2/3 크기)
 -- 폰은 판을 누르면 되고, PC·패드는 동그라미 왼쪽 위 작은 노란 동그라미에 키(F/Y)
 local FLOAT = { DisplayPrompt = true }
 local FLOAT_H = 58
 local FLOAT_ICON = 46
+-- 1267 사용자 "진열하기 크기 2/3로 줄이기" + "배경 삭제": 판 전체를 UIScale로 2/3 (안쪽 배치는 위 값 그대로),
+-- 크림 판은 투명하게 (누르는 자리는 그대로 판 크기), 글씨는 흰 글씨 + 진한 갈색 외곽선 (밝은 바닥·어두운 벽 모두)
+local FLOAT_K = 2 / 3
 local function buildFloat(prompt, inputType)
 	local action = prompt.ActionText ~= "" and prompt.ActionText or "누르기"
 	local W = math.floor(6 + FLOAT_ICON + 10 + textWidth(action, 24) + 20)
@@ -337,7 +340,7 @@ local function buildFloat(prompt, inputType)
 		LightInfluence = 0,
 		ResetOnSpawn = false,
 		Active = true,
-		Size = UDim2.fromOffset(W + 16, FLOAT_H + 16),
+		Size = UDim2.fromOffset(math.ceil((W + 16) * FLOAT_K), math.ceil((FLOAT_H + 16) * FLOAT_K)),
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Parent = folder(),
 	})
@@ -348,10 +351,9 @@ local function buildFloat(prompt, inputType)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(W, FLOAT_H),
-		BackgroundColor3 = C.cream,
-		BackgroundTransparency = 0,
+		BackgroundTransparency = 1,
 		Parent = bb,
-	}, { UI.corner("round") })
+	})
 	local icon = new("Frame", {
 		Name = "Finger",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -367,30 +369,30 @@ local function buildFloat(prompt, inputType)
 		UI.text({ Text = keyText(prompt, inputType), FontFace = UI.F.round, TextSize = 14, TextColor3 = C.white, Outline = UI.darker(C.yellow, 0.45), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = key })
 	end
 	local tx = 6 + FLOAT_ICON + 10
-	UI.text({ Text = action, TextSize = 24, TextColor3 = C.ink, Position = UDim2.fromOffset(tx, 0), Size = UDim2.new(1, -tx - 12, 1, 0), ZIndex = 2, Parent = plate })
-	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
-	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	UI.text({ Text = action, TextSize = 24, TextColor3 = C.white, Outline = C.woodDark, Position = UDim2.fromOffset(tx, 0), Size = UDim2.new(1, -tx - 12, 1, 0), ZIndex = 2, Parent = plate })
+	local scale = new("UIScale", { Scale = 0.6 * FLOAT_K, Parent = plate })
+	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = FLOAT_K }):Play()
 	local conns = {}
 	local born, pressed = os.clock(), {}
 	table.insert(conns, plate.InputBegan:Connect(function(input)
 		if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) and freshPress(input, plate, born) then
 			pressed[input] = true
 			prompt:InputHoldBegin()
-			scale.Scale = 0.94
+			scale.Scale = 0.94 * FLOAT_K
 		end
 	end))
 	table.insert(conns, plate.InputEnded:Connect(function(input)
 		if pressed[input] then
 			pressed[input] = nil
 			prompt:InputHoldEnd()
-			scale.Scale = 1
+			scale.Scale = FLOAT_K
 		end
 	end))
 	table.insert(conns, prompt.Triggered:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 0.9 }):Play()
+		TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 0.9 * FLOAT_K }):Play()
 		task.delay(0.08, function()
 			if scale.Parent then
-				TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+				TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Scale = FLOAT_K }):Play()
 			end
 		end)
 	end))
