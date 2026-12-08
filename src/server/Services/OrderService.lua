@@ -283,20 +283,8 @@ local function finish(player, why)
 	end
 end
 
--- 플레이어가 주문 손님 가까이 있나 (D59 [팔기] 거리)
-local function nearGuest(player, plot)
-	local guest = plot and plot.model:FindFirstChild("OrderGuest")
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not (guest and root) then
-		return false
-	end
-	local p = guest:GetPivot().Position
-	local d = Vector3.new(p.X - root.Position.X, 0, p.Z - root.Position.Z).Magnitude
-	return d <= (O.sellRange or 12)
-end
-
--- [계산하기] (1250, 예전 [팔기]): 손님 몫(dd.orderHold)을 건네고 돈을 받음. 손님 가까이(sellRange)에서만.
+-- [계산하기] (1250, 예전 [팔기]): 손님 몫(dd.orderHold)을 건네고 돈을 받음.
+-- 1269 사용자 "해당 문구랑 조건 삭제. 손님 계산하기 눌러서 저 창 떴으면 계산하기 가능하도록": 거리 조건(sellRange) 없앰 → 창이 열렸으면 어디서든
 -- 계산 알바 자동 건네기는 없음 (1250). 반환 결과 표
 local function give(player)
 	local st = state[player]
@@ -306,9 +294,6 @@ local function give(player)
 	end
 	if player:GetAttribute("OnTrip") ~= nil then
 		return { ok = false, reason = "출장 중이에요" }
-	end
-	if not nearGuest(player, plotOf(player)) then
-		return { ok = false, reason = "주문 손님 앞에서 계산해요" }
 	end
 	reserve(player, o) -- 방금 만든 것도 바로 손님 몫으로
 	local tip = O.tip[o.kind] or 0

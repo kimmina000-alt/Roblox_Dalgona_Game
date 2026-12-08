@@ -57,11 +57,16 @@ end
 ---------------------------------------------------------------- [주문 건네기] 창
 local gui = UI.screen("OrderUi", 7, playerGui)
 local root = UI.root(gui)
-local fit = UI.fitter(root)
+local fit, _, onFit = UI.fitter(root)
 -- 1265 사용자 "주문 계산 창 너무 커" (폰 사진): 창·글씨·버튼을 모두 약 0.78배로 (예전 560×300, 글씨 22/17/20, 버튼 240×60·22).
 -- 긴 주문 줄·안내 줄은 칸 안에서만 작아짐 (TextScaled + 예전 비율의 최대 크기)
 local win, body = UI.window({ Name = "Window", Title = "주문 계산", Position = UDim2.new(0.5, 0, 0.5, 8), Size = UDim2.fromOffset(440, 236), ZIndex = 10, Parent = root })
-fit(win, 440, 252)
+-- 1269 사용자 "주문 계산 팝업창 사이즈 줄이기": 창 전체(제목·X·글씨·버튼)를 화면 배율 위에 WIN_K배 더 (1265 440×236 → 약 352×189)
+local WIN_K = 0.8
+local winScale = fit(win, 440, 252)
+onFit(function()
+	winScale.Scale *= WIN_K -- 화면 배율은 fitter가 매번 새로 정하고, 그 뒤에 이 함수가 불려서 겹쳐 작아지지 않음
+end)
 body.Size = UDim2.new(1, -28, 1, -34 - 14 - 26)
 local function capText(t, max)
 	t.TextScaled = true
@@ -69,14 +74,15 @@ local function capText(t, max)
 	return t
 end
 local orderL = capText(UI.text({ Text = "", Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 26), TextSize = 18, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body }), 18)
-local leftL = UI.text({ Text = "", Position = UDim2.fromOffset(12, 38), Size = UDim2.new(1, -24, 0, 20), TextSize = 14, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body })
-local matchL = capText(UI.text({ Text = "", Position = UDim2.fromOffset(12, 64), Size = UDim2.new(1, -24, 0, 24), TextSize = 16, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body }), 16)
+local leftL = UI.text({ Text = "", Position = UDim2.fromOffset(12, 38), Size = UDim2.new(1, -24, 0, 20), TextSize = 15, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body })
+-- 1269 사용자 "맞는 달고나가 없어요 어쩌고 적힌 글은 테두리 삭제하고 테두리 갈색을 폰트 색으로": 안내 줄·아래 알림 줄은 외곽선 없이 진한 갈색 글씨
+local matchL = capText(UI.text({ Text = "", Position = UDim2.fromOffset(12, 64), Size = UDim2.new(1, -24, 0, 24), TextSize = 17, TextColor3 = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body }), 17)
 local giveBtn = UI.button({ Text = "계산하기", Color = C.green, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(190, 48), TextSize = 18, ZIndex = 12, Parent = body })
-local msg = UI.text({ Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -6), Size = UDim2.new(1, -32, 0, 18), TextSize = 13, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = win })
+local msg = UI.text({ Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -6), Size = UDim2.new(1, -32, 0, 18), TextSize = 14, TextColor3 = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = win })
 
 local function setMsg(text, good)
 	msg.Text = text
-	msg:FindFirstChildOfClass("UIStroke").Color = good and C.good or C.bad
+	msg.TextColor3 = good and C.woodDark or C.bad
 end
 
 local matched = 0
@@ -204,7 +210,7 @@ local function syncPrompt()
 		ActionText = "주문 계산하기",
 		ObjectText = "주문 손님",
 		HoldDuration = 0,
-		MaxActivationDistance = (G.OrderCustomer and G.OrderCustomer.sellRange) or 12, -- 서버 [계산하기] 거리와 같음
+		MaxActivationDistance = (G.OrderCustomer and G.OrderCustomer.sellRange) or 12, -- 머리 위 버튼이 뜨는 거리 (1269부터 창의 [계산하기]는 거리 상관없음)
 		RequiresLineOfSight = false,
 		Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow, -- 작업대 [달고나 만들기]·줄 손님 [계산하기]와 같이 보이게
 		KeyboardKeyCode = Enum.KeyCode.F, -- 줄 손님 [계산하기]가 E라 겹치지 않게
