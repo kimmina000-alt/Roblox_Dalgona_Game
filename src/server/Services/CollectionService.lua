@@ -3,6 +3,7 @@
 -- 도안 도감 (손으로 만든 것만, 민짜는 안 셈 — D20): 저장 collection[도안 id] = { best, n, pp(완벽 뽑기), ex(처음 Excellent 보상 받음), pf(처음 Perfect = 금별) }
 --   처음 만듦 EXP 20 / 처음 Excellent 코인 = 도안 가격 × 5 / 처음 Perfect 코인 = 가격 × 10 + 금별 / 완벽 뽑기 EXP 30 + 도장
 --   한 등급 도안 모두 Perfect → 칭호 "<등급> 장인", 23종 모두 Perfect → 칭호 "달고나 장인" + 간판 금테 (부지 모델 속성 SignGold)
+--   도안 모두 완벽 뽑기(pp) → 칭호 "뽑기 달인" (1263, G.Collection.ppopgiTitle, 예전 저장도 접속 때 확인)
 -- 손님 도감: 저장 custDex[손님 id] = { sold = 판 수, h = 받은 하트 보상 0~3 } (있으면 만난 것)
 --   처음 만남 30코인 / 하트1(10개) EXP 50 / 하트2(50개) 좋아하는 도안 공개 + 300코인 / 하트3(150개) 칭호 "<이름>네 단골집"
 --   7종 모두 하트3 → 칭호 "골목 인기 가게"
@@ -107,6 +108,17 @@ local function checkShapeTitles(d)
 	return new, gold
 end
 
+-- 뽑기 달인 (1263): 카탈로그 도안 모두 완벽 뽑기 (도안이 늘면 조건도 늚)
+local function allShapesPpopgi(d)
+	for _, e in ipairs(ShapeCatalog.list) do
+		local c = d.collection and d.collection[e.id]
+		if not (type(c) == "table" and c.pp) then
+			return false
+		end
+	end
+	return #ShapeCatalog.list > 0
+end
+
 local function checkCustomerTitles(d)
 	local new = {}
 	local all = true
@@ -204,8 +216,31 @@ function CollectionService.onPerfectPpopgi(player, shape)
 	if first then
 		Economy.announceLevels(player, ups)
 		notify(player, { title = "도장 쾅!", text = (shape.name or shape.id) .. " · 완벽 뽑기", reward = "+" .. R.ppopgiExp .. " EXP", icon = "💮" })
+		CollectionService.checkPpopgiTitle(player)
 	end
 	return first
+end
+
+-- 뽑기 달인 칭호 확인 (완벽 뽑기 뒤·접속·데이터가 바뀔 때). 새로 받으면 칭호 알림
+function CollectionService.checkPpopgiTitle(player)
+	local d = Data.get(player)
+	local name = R.ppopgiTitle
+	if not (d and name) or not allShapesPpopgi(d) then
+		return
+	end
+	if type(d.titles) == "table" and table.find(d.titles.owned or {}, name) then
+		return
+	end
+	local got = false
+	Data.update(player, function(dd)
+		got = grantTitle(dd, name)
+		if not got then
+			return false
+		end
+	end)
+	if got then
+		sendTitles(player, { name })
+	end
 end
 
 ---------------------------------------------------------------- 손님
@@ -378,6 +413,7 @@ function CollectionService.init(dataService, economyService, plotService, remote
 		local d = Data.get(player)
 		if d then
 			publishSign(player, d)
+			CollectionService.checkPpopgiTitle(player)
 		end
 	end)
 end
