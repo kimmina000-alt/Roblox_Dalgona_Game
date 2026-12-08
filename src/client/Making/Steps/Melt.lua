@@ -64,6 +64,7 @@ function Melt.run(ctx)
 	st.temp = st.temp or 30
 	st.burn = 0
 	st.melt = 0
+	st.gas = S.Burner ~= nil -- 가스화로(화로 Lv5, 1262-2): 온도 자동 유지 · 빨리 녹음 (Heat.fireTemp)
 	local tTotal, tGreen, tOkCount, tOkAll = 0, 0, 0, 0
 	local hotSeen = false
 	local started = false
@@ -134,6 +135,9 @@ function Melt.run(ctx)
 			local rate = cfg.rate * math.clamp((st.temp - 130) / 40, 0, 1.3) * STIR_FACTOR[zone]
 			if not stir.active then
 				rate *= 0.3
+			end
+			if st.gas then
+				rate *= cfg.gasMeltMul
 			end
 			st.melt = math.min(1, st.melt + rate * dt)
 		end
