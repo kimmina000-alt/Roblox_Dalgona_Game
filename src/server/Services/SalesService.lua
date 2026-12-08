@@ -2133,7 +2133,7 @@ local function placeAuto(player)
 			seen[i] = true
 			local ok, cf = pcall(slotCFrame, shop, i)
 			if ok and cf then
-				table.insert(cands, { i = i, p = cf.Position, d = (cf.Position - root.Position).Magnitude })
+				table.insert(cands, { i = i, p = cf.Position, cf = cf, d = (cf.Position - root.Position).Magnitude })
 			end
 		end
 	end
@@ -2151,6 +2151,19 @@ local function placeAuto(player)
 	-- 나 → 가장 가까운 칸 방향을 앞으로 본 축 (위아래는 빼고)
 	local fwd = Vector3.new(nearest.p.X - root.Position.X, 0, nearest.p.Z - root.Position.Z)
 	fwd = fwd.Magnitude > 0.05 and fwd.Unit or Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
+	-- 1262 시험: 비스듬히 서면 앞줄 먼 칸과 뒷줄 가까운 칸이 같은 줄로 셈 → 앞 축을 칸(가구) 방향 축 중 가장 가까운 것으로 맞춤
+	local bestAxis, bestDot = nil, 0.5
+	for _, v in ipairs({ nearest.cf.RightVector, nearest.cf.UpVector, nearest.cf.LookVector }) do
+		local h = Vector3.new(v.X, 0, v.Z)
+		if h.Magnitude > 0.7 then
+			h = h.Unit
+			local dot = h:Dot(fwd)
+			if math.abs(dot) > bestDot then
+				bestAxis, bestDot = (dot < 0 and -h or h), math.abs(dot)
+			end
+		end
+	end
+	fwd = bestAxis or fwd
 	local right = fwd:Cross(Vector3.yAxis)
 	-- 같은 진열장 = 가장 가까운 빈 칸에서 이웃 칸(놓인 칸도 다리로 씀)끼리 AUTO_LINK 안으로 이어진 칸들
 	local pts = {}
