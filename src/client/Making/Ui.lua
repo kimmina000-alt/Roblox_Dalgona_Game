@@ -36,6 +36,9 @@ local GREY = UI.C.grey
 local SOFT = UI.C.soft -- 보조 글씨
 local SUB_INK = UI.C.ink -- 아래 설명 글씨
 local SUB_TEXT = 13 -- 1250: 아래 설명 글씨 = 막대 이름(meterTitle·속도) 크기
+-- 1264-3 사용자 "동그라미 속 폰트 크기 위 검은 글씨 크기로": 도구 옆 초록 말풍선(소다통·나무젓가락·누름판·비닐·빵끈·국자 높이) 글씨 = 아래 설명 글씨 크기
+local TIP_TEXT = SUB_TEXT
+local TIP_H = 24
 
 local function new(class, props, children)
 	local o = Instance.new(class)
@@ -581,7 +584,7 @@ function Ui:_buildHeight()
 		new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(40, 150, 60) }),
 	})
 	label({ Text = "적당", TextSize = 11, TextColor3 = Color3.fromRGB(20, 110, 40), Position = UDim2.new(1, 2, 0.5, -7), Size = UDim2.fromOffset(28, 14), TextXAlignment = Enum.TextXAlignment.Left, Parent = self.heightBand })
-	self.heightGuide = label({ Text = "", TextSize = self.hintSize, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0, BackgroundColor3 = TEAL_D, Position = UDim2.new(1, 8, 0.5, -16), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 4, Parent = track })
+	self.heightGuide = label({ Text = "", TextSize = TIP_TEXT, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0, BackgroundColor3 = TEAL_D, Position = UDim2.new(1, 8, 0.5, -TIP_H / 2), Size = UDim2.fromOffset(0, TIP_H), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 4, Parent = track })
 	corner(12).Parent = self.heightGuide
 	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), Parent = self.heightGuide })
 	self.heightKnob = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = track }, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
@@ -618,43 +621,43 @@ function Ui:_buildHeight()
 	local msg = label({
 		Name = "HeightMsg",
 		Text = "",
-		TextSize = self.hintSize,
+		TextSize = TIP_TEXT,
 		TextColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 0,
 		BackgroundColor3 = TEAL_D,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromOffset(0, 40),
+		Size = UDim2.fromOffset(0, TIP_H),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Visible = false,
 		ZIndex = 8,
 		Parent = self.root,
 	})
-	corner(20).Parent = msg
-	new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16), Parent = msg })
+	corner(TIP_H / 2).Parent = msg
+	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), Parent = msg })
 	self.heightMsg = msg
 	-- 도구 바로 위에 붙는 안내 글씨 (소다통 등, 2026-11-20)
 	local wt = label({
 		Name = "WorldTip",
 		Text = "",
-		TextSize = self.hintSize,
+		TextSize = TIP_TEXT,
 		TextColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 0,
 		BackgroundColor3 = TEAL_D,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromOffset(0, 34),
+		Size = UDim2.fromOffset(0, TIP_H),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Visible = false,
 		ZIndex = 8,
 		Parent = self.root,
 	})
-	corner(17).Parent = wt
-	new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), Parent = wt })
+	corner(TIP_H / 2).Parent = wt
+	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), Parent = wt })
 	self.worldTip = wt
 	-- 도구를 가리키는 통통 튀는 화살표 (2026-11-20 "누름판 선택하라고 할 때 화살표로 가리키기")
 	local arrow = new("Frame", { Name = "PointArrow", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(120, 96), BackgroundTransparency = 1, Visible = false, ZIndex = 9, Parent = self.root })
-	self.arrowTag = label({ Text = "", TextSize = self.hintSize, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0, BackgroundColor3 = TEAL_D, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 9, Parent = arrow })
-	corner(16).Parent = self.arrowTag
-	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = self.arrowTag })
+	self.arrowTag = label({ Text = "", TextSize = TIP_TEXT, TextColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0, BackgroundColor3 = TEAL_D, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, TIP_H), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 9, Parent = arrow })
+	corner(TIP_H / 2).Parent = self.arrowTag
+	new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), Parent = self.arrowTag })
 	label({ Text = "▼", TextSize = 52, TextColor3 = Color3.fromRGB(255, 120, 160), TextStrokeColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(60, 56), ZIndex = 9, Parent = arrow })
 	self.arrow = arrow
 end

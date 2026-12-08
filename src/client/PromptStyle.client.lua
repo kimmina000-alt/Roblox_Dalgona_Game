@@ -25,6 +25,30 @@ local KEY = 42 -- 키 동그라미
 -- 가비지 수집 때 표에서 빠져 Custom인 채 아무도 안 그려 버튼이 안 뜸 (2026-11-26 사용자 "다가가도 제작하는 버튼 안 뜸")
 local MARK = "PromptStyled"
 
+-- 1264-7 사용자 "손제작대 버튼 안 누르고 근처만 가도 자동으로 만들기 창 켜짐": 폰에서 조이스틱(걷는 손가락)을 누른 채로 다가가면
+-- 화면 아래 가운데 [달고나 만들기] 판이 그 손가락 밑에 나타나거나 손가락이 판 위로 미끄러져 들어옴 → 판의 InputBegan이 불리고
+-- HoldDuration 0이라 바로 Triggered. 그래서 판이 뜬 뒤에 판 위에서 새로 누른 손가락·클릭만 누름으로 침.
+-- 손가락·클릭이 처음 닿은 시각·자리를 기억 (같은 손가락은 뗄 때까지 같은 InputObject)
+local touchStart = setmetatable({}, { __mode = "k" })
+UserInputService.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		touchStart[input] = { t = os.clock(), pos = Vector2.new(input.Position.X, input.Position.Y) }
+	end
+end)
+local PRESS_SLACK = 64 -- 판 밖 여유 (화면 위 바 높이 차이·판이 커지는 중 애니메이션)
+local function freshPress(input, plate, born)
+	local s = touchStart[input]
+	if not s then
+		return true -- 아직 기록 전 = 방금 새로 누름 (미끄러져 들어온 손가락은 이미 기록돼 있음)
+	end
+	if s.t < born - 0.02 then
+		return false -- 판이 뜨기 전부터 누르고 있던 손가락 (조이스틱·화면 돌리기)
+	end
+	local a, z = plate.AbsolutePosition, plate.AbsoluteSize
+	local x, y = s.pos.X, s.pos.Y
+	return x >= a.X - PRESS_SLACK and x <= a.X + z.X + PRESS_SLACK and y >= a.Y - PRESS_SLACK and y <= a.Y + z.Y + PRESS_SLACK
+end
+
 local function adopt(p)
 	if p:IsA("ProximityPrompt") and p.Style == Enum.ProximityPromptStyle.Default then
 		p:SetAttribute(MARK, true)
@@ -98,14 +122,17 @@ local function buildSimple(prompt)
 	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
 	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	local conns = {}
+	local born, pressed = os.clock(), {} -- 1264-7: 판이 뜬 시각, 이 판에서 누른 손가락
 	table.insert(conns, plate.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) and freshPress(input, plate, born) then
+			pressed[input] = true
 			prompt:InputHoldBegin()
 			scale.Scale = 0.94
 		end
 	end))
 	table.insert(conns, plate.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if pressed[input] then
+			pressed[input] = nil
 			prompt:InputHoldEnd()
 			scale.Scale = 1
 		end
@@ -253,6 +280,7 @@ local function buildImage(prompt, inputType, spec)
 	local scale = new("UIScale", { Scale = 0.6, Parent = plate })
 	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	local conns = {}
+	local born, pressed = os.clock(), {} -- 1264-7: 판이 뜬 시각, 이 판에서 누른 손가락
 	if spec.hideAttr then
 		local me = Players.LocalPlayer
 		local function syncHide()
@@ -263,13 +291,15 @@ local function buildImage(prompt, inputType, spec)
 		table.insert(conns, me:GetAttributeChangedSignal(spec.hideAttr):Connect(syncHide))
 	end
 	table.insert(conns, plate.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) and freshPress(input, plate, born) then
+			pressed[input] = true
 			prompt:InputHoldBegin()
 			scale.Scale = 0.94
 		end
 	end))
 	table.insert(conns, plate.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if pressed[input] then
+			pressed[input] = nil
 			prompt:InputHoldEnd()
 			scale.Scale = 1
 		end
@@ -359,15 +389,18 @@ local function build(prompt, inputType)
 	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 
 	local conns = {}
+	local born, pressed = os.clock(), {} -- 1264-7: 판이 뜬 시각, 이 판에서 누른 손가락
 	-- 탭·클릭 (E 키·패드는 서비스가 처리)
 	table.insert(conns, plate.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) and freshPress(input, plate, born) then
+			pressed[input] = true
 			prompt:InputHoldBegin()
 			scale.Scale = 0.94
 		end
 	end))
 	table.insert(conns, plate.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if pressed[input] then
+			pressed[input] = nil
 			prompt:InputHoldEnd()
 			scale.Scale = 1
 		end

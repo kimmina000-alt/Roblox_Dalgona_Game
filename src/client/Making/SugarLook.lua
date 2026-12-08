@@ -463,12 +463,25 @@ function SugarLook:update(dt, p, tip, burn)
 	return "액체"
 end
 
+-- 다 녹은 설탕물 색 (소다 넣기 전까지). 1264-5 사용자 사진 78f50d60 "소다 넣기 전 설탕 녹은 상태는 위처럼 진한 갈색이어야 하는데
+-- 소다 넣기 전에 아래 색으로 바뀜": 녹이는 동안은 반투명 유리(Pool) 너머로 구리 국자가 비쳐 진한 주황 갈색으로 보이는데,
+-- 다 녹으면 매끈한 재질(1250 부채꼴 무늬 고침)이 같은 색을 밝게 비춰 노랗게 보였음. 매끈한 재질에서 녹이던 때와 같은 진한 갈색으로 보이게 어둡게.
+-- 노란 크림색은 소다를 넣은 뒤에만 (Soda newPuff가 이 색에서 거품 색으로 서서히 바꿈)
+local MELTED = Color3.fromRGB(176, 70, 24)
+function SugarLook.meltedColor(burn)
+	local c = MELTED
+	if burn and burn > 0 then
+		c = c:Lerp(Heat.meltColor(1, burn), math.clamp(burn / 0.7, 0, 1))
+	end
+	return c
+end
+
 -- 다 녹음: 국자 속은 투명한 갈색 설탕물 하나로. 젓가락을 들면 끈적한 실이 늘어났다 끊김
 function SugarLook:finish(burn, tip)
 	local S = self.S
 	-- 1250 (사용자 사진 e72bd147 "설탕 녹은 물에 부채꼴처럼 보이는 거 수정"): Glass 재질은 원기둥 윗면(Contents·ContentsTop)을 이루는
 	-- 부채꼴 삼각형마다 굴절·반사가 달라 보여서 바퀴살 무늬가 생김 (불투명하게 해도 그대로). 매끈한 재질로 바꿔 한 면으로 보이게
-	S:setContents({ Color = SugarLook.syrupColor(1, burn), Material = Enum.Material.SmoothPlastic, Transparency = 0.3 })
+	S:setContents({ Color = SugarLook.meltedColor(burn), Material = Enum.Material.SmoothPlastic, Transparency = 0.3 })
 	local c = self:center()
 	local from = tip and Vector3.new(tip.X, c.Y, tip.Z) or c
 	self.folder:Destroy()
@@ -476,7 +489,7 @@ function SugarLook:finish(burn, tip)
 	thread.Name = "FxSyrupThread"
 	thread.Anchored, thread.CanCollide, thread.CanQuery, thread.CanTouch, thread.CastShadow = true, false, false, false, false
 	thread.Material = Enum.Material.Glass
-	thread.Color = SugarLook.syrupColor(1, burn)
+	thread.Color = SugarLook.meltedColor(burn)
 	thread.Transparency = 0.2
 	thread.Parent = S.fx
 	task.spawn(function()
