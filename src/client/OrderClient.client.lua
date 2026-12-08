@@ -73,6 +73,7 @@ local function setMsg(text, good)
 end
 
 local matched = 0
+local makeMode = false -- 1264: 맞는 재고가 없으면 [계산하기] 대신 [만들기] (누르면 주문 도안을 골라 둔 채 작업대 제작 시작)
 local function refreshWindow()
 	local plot = myPlot()
 	if not (plot and plot:GetAttribute("OrderGuest")) then
@@ -92,7 +93,8 @@ local function openPicker()
 	setMsg("", true)
 	refreshWindow()
 	matchL.Text = "맞는 달고나를 찾는 중…"
-	UI.setButton(giveBtn, { Enabled = false })
+	makeMode = false
+	UI.setButton(giveBtn, { Enabled = false, Text = "계산하기", Color = C.green })
 	local res = orderAction("match")
 	if type(res) ~= "table" then
 		matchL.Text = "주문 손님 서버가 아직 없어요"
@@ -101,10 +103,11 @@ local function openPicker()
 	matched = type(res.ids) == "table" and #res.ids or 0
 	if matched > 0 then
 		matchL.Text = string.format("손님 몫 달고나 %d개 준비됐어요", matched)
-		UI.setButton(giveBtn, { Enabled = true, Text = "계산하기" })
+		UI.setButton(giveBtn, { Enabled = true, Text = "계산하기", Color = C.green })
 	else
 		matchL.Text = "맞는 달고나가 없어요 · 주문대로 만들어 오세요"
-		UI.setButton(giveBtn, { Enabled = false, Text = "계산하기" })
+		makeMode = true
+		UI.setButton(giveBtn, { Enabled = true, Text = "만들기", Color = C.yellow })
 	end
 end
 
@@ -128,8 +131,30 @@ local function checkout()
 	return r
 end
 
+-- 1264: [만들기] → 창 닫고 작업대 제작 시작, 도안 고르기 화면에 주문 도안을 골라 둠
+local function startOrderMaking()
+	local plot = myPlot()
+	local shapeId = plot and plot:GetAttribute("OrderShape")
+	local making = script.Parent:FindFirstChild("MakingClient", true)
+	local ev = making and making:FindFirstChild("StartMaking")
+	win.Visible = false
+	if ev then
+		ev:Fire(shapeId)
+	else
+		local hud = script.Parent:FindFirstChild("Hud")
+		local toast = hud and hud:FindFirstChild("Toast")
+		if toast then
+			toast:Fire("작업대에서 만들 수 있어요")
+		end
+	end
+end
+
 giveBtn.Activated:Connect(function()
 	if not giveBtn:GetAttribute("Enabled") then
+		return
+	end
+	if makeMode then
+		startOrderMaking()
 		return
 	end
 	local r = checkout()
