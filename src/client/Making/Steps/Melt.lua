@@ -74,8 +74,9 @@ function Melt.run(ctx)
 	local tip = nil
 
 	Stir.placeChopsticks(S, S.Bowl.Position)
-	P.sideZone = Heat.sideZoneFor(ui)
-	ui:say("국자 안에서 원을 그리며 저어요", "국자 손잡이를 위아래로 끌면 국자 높이가 바뀌어요")
+	-- 가스화로(1265-4)는 높이 조절이 없어서 왼쪽 구역도 그냥 젓기
+	P.sideZone = not st.gas and Heat.sideZoneFor(ui) or nil
+	ui:say("국자 안에서 원을 그리며 저어요", st.gas and "가스화로가 온도를 알아서 맞춰요" or "국자 손잡이를 위아래로 끌면 국자 높이가 바뀌어요")
 	local idle = 0 -- 아무것도 안 하고 있던 시간 (오래 두면 눌어붙어 탐)
 
 	while true do
