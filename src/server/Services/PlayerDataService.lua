@@ -401,6 +401,10 @@ PlayerDataService.MIGRATIONS = {
 		-- 가게는 항상 열림. 돈·레벨·진행(storeStage 등)은 그대로 (월세 밀림이었어도 돈을 빼지 않음)
 		data.shop = nil
 	end,
+	[26] = function(data)
+		-- v25 → v26 (2026-12-08 묶음 1263 "백점 달고나"): 도감 collection[id].bq = 손으로 만든 최고 점수.
+		-- 예전 판 점수는 저장에 없어서 모름 → 비워 두고 지금부터 셈 (옮길 것 없음)
+	end,
 }
 
 local JOB_ID = (game.JobId ~= "" and game.JobId) or ("studio-" .. HttpService:GenerateGUID(false))

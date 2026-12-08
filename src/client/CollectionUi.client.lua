@@ -72,6 +72,7 @@ local function titleList()
 		table.insert(list, { name = g.label .. " 장인", cond = g.label .. " 도안을 모두 손으로 Perfect" })
 	end
 	table.insert(list, { name = "달고나 장인", cond = string.format("도안 %d종 모두 Perfect (가게 간판 금테)", #ShapeCatalog.list) }) -- 새 도안이 늘면 같이 (묶음 1204)
+	table.insert(list, { name = G.Collection and G.Collection.perfectScoreTitle or "백점 달고나", cond = string.format("도안 %d종 모두 손으로 100점", #ShapeCatalog.list) }) -- 1263
 	table.insert(list, { name = G.Collection and G.Collection.ppopgiTitle or "뽑기 달인", cond = string.format("도안 %d종 모두 완벽 뽑기", #ShapeCatalog.list) }) -- 1263
 	for _, id in ipairs(CUSTOMER_ORDER) do
 		local nm = customerName(id)

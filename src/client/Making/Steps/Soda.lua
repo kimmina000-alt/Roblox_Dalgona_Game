@@ -426,6 +426,7 @@ function Soda.run(ctx)
 	local puff = nil
 	local drive, idle = 0, 0
 	local tStir, tFast = 0, 0
+	local rampDone = false -- 1263: 처음 빠르게까지 올리는 동안은 "느리게 저은 시간"으로 안 셈 (서버 recomputeSoda와 같은 규칙)
 	local sampleAcc = 0
 	local baseThick = S.Contents.Size.X
 	local idleS = 0
@@ -769,9 +770,14 @@ function Soda.run(ctx)
 				local t, hnd = Stir.grip(S:contentsTopY()) -- 2026-11-20 "젓가락 위로 안 올라가게": 다시 손가락 쪽(아래)으로 기운 젓가락, 끝은 손가락 위 1.0
 				Stir.placeChopsticks(S, t, hnd)
 				stirTip = t
-				tStir += dt
 				if zone == 3 then
-					tFast += dt
+					rampDone = true
+				end
+				if rampDone then
+					tStir += dt
+					if zone == 3 then
+						tFast += dt
+					end
 				end
 				sampleAcc += dt
 				if sampleAcc >= 0.15 and #rec.samples < Config.Server.maxSamples then

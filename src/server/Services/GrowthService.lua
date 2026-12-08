@@ -1291,7 +1291,7 @@ local function growthSnapshot(player, d, snap)
 	end
 	local collection = {}
 	for id, c in pairs(d.collection) do
-		collection[id] = { best = c.best, n = c.n, pp = c.pp }
+		collection[id] = { best = c.best, n = c.n, pp = c.pp, bq = c.bq }
 	end
 	snap.collection = Collection.snapshot(d) -- 도감 화면 (D38, CollectionUi)
 	snap.growth = {

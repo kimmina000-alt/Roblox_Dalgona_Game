@@ -48,14 +48,20 @@ function Scoring.roundFromDev(dev)
 	return c01(1 - (dev - 0.03) / 0.22)
 end
 
--- 모양 점수 (0~1): 동그란 정도 × 길쭉하지 않음
+-- 모양 점수 (0~1): 동그란 정도 × 길쭉하지 않음. 1263: 동그란 정도가 Config.Pour.roundFull 이상이면 만점
 function Scoring.pourShape(r)
-	return c01(r.round or 1) * c01(1 - ((r.spread or 1) - 1.15) / 0.65)
+	local full = Config.Pour.roundFull or 1
+	return c01((r.round or 1) / full) * c01(1 - ((r.spread or 1) - 1.15) / 0.65)
+end
+
+-- 가운데 점수 (0~1). 1263: 가운데에서 Config.Pour.centerTol까지는 만점
+function Scoring.pourCenter(r)
+	return c01(1 - math.max(0, r.dist - (Config.Pour.centerTol or 0)) / 1.4)
 end
 
 function Scoring.pour(r)
 	-- 가운데 30 · 동그랗게 55 · 다 부음 15
-	local s = 30 * c01(1 - r.dist / 1.4) + 55 * Scoring.pourShape(r) + 15 * c01(1 - r.remain / 0.15)
+	local s = 30 * Scoring.pourCenter(r) + 55 * Scoring.pourShape(r) + 15 * c01(1 - r.remain / 0.15)
 	-- 길쭉하면 틀이 안 맞아 전체 감점
 	s *= 0.5 + 0.5 * c01(1 - ((r.spread or 1) - 1.15) / 0.65)
 	return math.clamp(s, 0, 100)
@@ -239,7 +245,7 @@ function Scoring.explain(records)
 				table.insert(parts, { "양", round(amountS) })
 				table.insert(parts, { "부풀기", round(100 * c01(r.fastFrac) * c01(r.puff)) })
 			elseif step.key == "pour" then
-				table.insert(parts, { "가운데", round(100 * c01(1 - r.dist / 1.4)) })
+				table.insert(parts, { "가운데", round(100 * Scoring.pourCenter(r)) })
 				table.insert(parts, { "동그랗게", round(100 * Scoring.pourShape(r)) })
 			elseif step.key == "press" then
 				for i = 1, 3 do
