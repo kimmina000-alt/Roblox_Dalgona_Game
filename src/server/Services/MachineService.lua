@@ -3,7 +3,6 @@
 --  - 단계 순서대로 산다. 2026-11-23 D32(일반 타이쿤 방식): 단계마다 고정 자리(Plot.MachineSlot2·3·4)가 있고, 사면 그 자리에 나타나며
 --    앞 단계 기계도 남아 모두 같이 돈다. 저장 machineStage = 가장 높은 단계 (그 아래는 모두 가진 것). 기계마다 도안(shapes[id])·
 --    진행 초(machine.ts[id])가 따로. 손 작업대·알바생은 그대로.
---  - 가게를 임대·매입했고 문이 열려 있을 때만 사고 돌아간다 (D21).
 --  - 한 판 = batch개 / seconds초. 판을 시작할 때 재료(설탕·소다, 원가대로)를 확인하고 끝날 때 쓴다. 젓가락·빵끈 안 씀 (D16)
 --  - 품질 Normal~Excellent (Perfect는 손으로만), 도안은 Legendary까지 (D13), 1개당 EXP G.ExpMachine
 --  - 다 만들면 EconomyService.stockProduced: 진열대 빈 칸 → 없으면 보관함 (D26). 보관함이 차면 멈춤
@@ -128,9 +127,6 @@ end
 
 -- 멈춘 이유 (없으면 nil)
 local function stopReason(d, shape, m)
-	if not G.shopOpen(d) then
-		return "가게 문 닫힘"
-	end
 	if not G.helperAt(d, m.id) then
 		return "알바 없음" -- D34
 	end
@@ -238,12 +234,6 @@ function MachineService.buy(d)
 	local m = G.Machines[nextStage]
 	if not m then
 		return false, "기계는 최고 단계예요 (공장은 따로)"
-	end
-	if d.shop.state == "stall" then
-		return false, string.format("가게를 임대해야 기계를 들일 수 있어요 (Lv%d, 보증금 %d)", G.Shop.rentLevel, G.Shop.deposit)
-	end
-	if not G.shopOpen(d) then
-		return false, "월세를 내야 가게가 열려요"
 	end
 	if d.level < m.level then
 		return false, string.format("%s은(는) Lv%d부터예요", m.name, m.level)

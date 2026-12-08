@@ -824,7 +824,7 @@ local function fillShop()
 		local locked = it.locked == true
 		local can = res.canBuild and not full and not locked and (res.coins or 0) >= it.price
 		local priceText = full and "다 샀어요" or (locked and string.format("🔒 Lv%d부터", it.level or 1)) or UI.won(it.price)
-		shopCard(order, it.name, res.canBuild and sub or "가게를 임대하면 살 수 있어요", priceText, can, function()
+		shopCard(order, it.name, sub, priceText, can, function()
 			local r = buildAction("buy", it.key)
 			if type(r) == "table" and r.ok then
 				toast(tostring(r.name) .. "을(를) 샀어요! 끌어서 자리를 옮겨요")

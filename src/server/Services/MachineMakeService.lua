@@ -103,9 +103,6 @@ function MM.start(player, stage)
 	if (d.machineStage or 1) < stage then
 		return { ok = false, reason = "아직 이 기계가 없어요" }
 	end
-	if not G.shopOpen(d) then
-		return { ok = false, reason = "가게 문이 닫혀 있어요" }
-	end
 	if G.helperAt(d, m.id) then
 		return { ok = false, reason = "알바가 이 기계에서 일하는 중이에요 · 알바를 빼면 직접 쓸 수 있어요" }
 	end

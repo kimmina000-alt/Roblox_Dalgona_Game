@@ -88,9 +88,6 @@ local function whyNot(player, d, m, index, plot)
 	if not f then
 		return "가구 상점에서 디저트 바를 사요"
 	end
-	if not G.shopOpen(d) then
-		return "가게를 열어야 만들 수 있어요"
-	end
 	if m and (d.level or 1) < (m.level or 1) then
 		return string.format("%s는 Lv%d부터예요", m.name, m.level)
 	end

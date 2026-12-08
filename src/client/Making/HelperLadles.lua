@@ -19,7 +19,7 @@ local FOAM = Color3.fromRGB(214, 164, 108)
 local GRIP_ALONG = 0.9 -- 알바생 미니미가 젓가락을 잡는 자리: 끝에서 이만큼 위 (아래 poseMinime)
 local base = setmetatable({}, { __mode = "k" }) -- 내용물 처음 자리 (부품 → CFrame)
 
--- resting = 알바생이 쉬는 중 (가게 문 닫힘·재료 부족 등): 국자는 비고 젓가락은 기대 둠
+-- resting = 알바생이 쉬는 중 (급여 부족·보관함 가득 등): 국자는 비고 젓가락은 기대 둠
 local function stepOne(m, now, resting)
 	local c = m:GetAttribute("Center")
 	local R = m:GetAttribute("BowlR") or 0.85
@@ -367,7 +367,7 @@ local function poseMinime(ws, k, grip, center, resting)
 	if (root.Position - pos).Magnitude > 0.01 or root.CFrame.LookVector:Dot(want.LookVector) < 0.999 then
 		placeMini(mini, want)
 	end
-	-- 쉬는 중: 팔을 내리고 서 있음 (2026-11-21 가게 문 닫힘·재료 부족 때)
+	-- 쉬는 중: 팔을 내리고 서 있음 (2026-11-21 급여 부족·보관함 가득 때)
 	if resting then
 		joint.Transform = CFrame.new()
 		return

@@ -6,7 +6,7 @@
 --             입구 → 진열 가구 옆 → 계산대까지 폭 4스터드 길이 막히지 않음 (2스터드 격자 BFS, 2×2칸 몸)
 --   바꾸면: 그 부지 물건(가게 3D 노드)을 옮기고 기계 모습(MachineDisplay.sync)·알바 미니미(다시 세움)·알바 길(HelperPath) 다시.
 --           진열 칸은 가구 부품 자리를 그때그때 읽어서(SalesService localBox) 따라감
---   가게를 임대한 뒤(G.shopOpen 또는 rented)에만. 노점 때는 안 됨
+--   1263부터 월세·임대가 없어 누구나 가능 (canBuild = 늘 true)
 --
 -- 화면 쪽 약속 (UI 세션 [꾸미기] 화면):
 --   Remotes.BuildAction:InvokeServer("get") → { ok, layout, items = { [key] = { name, x, z, r, w, d, default = {x,z,r} } }, area = {x0,x1,z0,z1}, cell = 2 }
@@ -768,8 +768,7 @@ local function clothList(d)
 end
 
 local function canBuild(d)
-	local shop = d.shop or {}
-	return shop.state == "rented" or shop.state == "owned"
+	return d ~= nil -- 1263: 월세·임대 없음, 가게는 늘 열림
 end
 
 local function action(player, what, key, x, z, r)
@@ -903,9 +902,6 @@ local function action(player, what, key, x, z, r)
 		syncStall(i, d)
 		Economy.push(player)
 		return { ok = true, name = def.name }
-	end
-	if not canBuild(d) then
-		return { ok = false, reason = "가게를 임대하면 꾸밀 수 있어요" }
 	end
 	-- UI 세션 형식 (claude/ui-story-cloth-1203): ("cloth", key) = 정보, ("clothSet", key, 색) = 바꾸기, ("clothBuy", key, 색) = 사고 바로 바꾸기
 	if what == "clothSet" then
@@ -1138,7 +1134,7 @@ function BuildService.init(dataService, economyService, plotService)
 		local d = Data.get(player)
 		local _, i = Plots.get(player)
 		if d and i then
-			pcall(syncStall, i, d) -- 노점 꾸미기는 데이터가 바뀔 때마다 (가게를 임대하면 치움)
+			pcall(syncStall, i, d) -- 노점 꾸미기는 데이터가 바뀔 때마다 (1263부터 노점 단계 없음 → 치움)
 		end
 		if applied[player] then
 			return

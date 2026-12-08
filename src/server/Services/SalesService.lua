@@ -1567,7 +1567,7 @@ end
 
 local function demand(player)
 	local data = Data.get(player)
-	return G.salesDemandFor(data) -- 노점·문 닫힘이면 국자 1개 수요 (D21)
+	return G.salesDemandFor(data) -- 기계 단계·레벨에 맞춘 손님 수요
 end
 
 -- 방문 간격: 수요 표(5-1) 간격 × (이 레벨 손님 평균 개수 ÷ 수요 표 평균 개수) → 분당 사는 개수 합계는 수요 표 그대로 (D37)

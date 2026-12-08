@@ -4,7 +4,7 @@
 --  - 저장할 때마다 lastSeen = 지금 (PlayerDataService, 정산이 끝난 뒤부터). 들어오면 지금 - lastSeen (최대 maxHours)을 한 번에 정산
 --  - 각자 온라인과 같은 규칙으로 step초씩 시뮬레이션 (GrowthService·MachineService·FactoryService의 offline 함수).
 --    재료·보관함·코인이 같은 데이터라 시간 순서대로 번갈아 진행하고, 모두 멈추면 그만 셈
---  - 판매 없음, 월세 없음. 나갈 때 가게 문이 닫혀 있었으면 알바생·기계·공장 모두 멈춘 채 (가게 문 규칙)
+--  - 판매 없음
 --  - 두 번 정산 방지: 정산과 lastSeen = 지금을 같은 데이터 변경 안에서 함. 세션 잠금으로 다른 서버가 같은 데이터를 동시에 못 가짐.
 --    서버가 정산 뒤 저장 전에 꺼지면 정산 결과도 같이 사라지므로 다음 접속에 다시 정산해도 한 번만 받음
 --  - 요약: Remotes.OfflineReport (RemoteEvent) → 클라이언트 OfflineClient가 팝업

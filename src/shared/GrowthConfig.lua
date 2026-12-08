@@ -48,7 +48,7 @@ G.Save = {
 }
 
 -- 스키마 버전. 데이터 모양을 바꾸면 올리고 PlayerDataService.MIGRATIONS[새 버전]에 옮기는 함수를 넣는다.
-G.SchemaVersion = 24 -- v24 (2026-12-08 묶음 1258): 마을 성장 가게 정식 storeStage(1~5)·storeDecor = { colors = { [MatGroup] = 팔레트 번호 }, furn = { { key, x, z, r, hx, hz } } }, 처음 단계 = 지금까지 진행(노점 1~2, 월세 가게 3, 기계 3단계+ 4, 공장 5), 골목 꾸미기에 놓았던 가구 자리(layout f<id>)는 비움 = 보관함 / v23 (2026-12-05 묶음 1244 D80): 리어카 출장 cart = { owned, tier, stars = { [장소] = { 난이도별 0~3 } }, load = 실은 달고나 } / v22 (2026-12-02 묶음 1222): builtinDisplay — 예전 가게(빌렸거나 진열장 단계·35~73칸 진열이 있던 저장)는 true, 새 가게는 작은 탁자·벽면 진열장 없이 G.DisplayCompact / v21 (2026-12-14 D77·D78, 묶음 1214): 돈 단위 = 원 (가진 돈·저장 안 돈 값 × G.MoneyScale), 도구 d.tools (이전 저장 = 둘 다 가짐), 인트로·새 안내 안 봄 / v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
+G.SchemaVersion = 25 -- v25 (2026-12-08 묶음 1263 사용자 "남은 월세 코드랑 문구 다 지워"): 월세·임대·매입·문 닫힘 없앰 → d.shop 지움 (가게는 항상 열림, 돈·진행 그대로) / v24 (2026-12-08 묶음 1258): 마을 성장 가게 정식 storeStage(1~5)·storeDecor = { colors = { [MatGroup] = 팔레트 번호 }, furn = { { key, x, z, r, hx, hz } } }, 처음 단계 = 지금까지 진행(노점 1~2, 월세 가게 3, 기계 3단계+ 4, 공장 5), 골목 꾸미기에 놓았던 가구 자리(layout f<id>)는 비움 = 보관함 / v23 (2026-12-05 묶음 1244 D80): 리어카 출장 cart = { owned, tier, stars = { [장소] = { 난이도별 0~3 } }, load = 실은 달고나 } / v22 (2026-12-02 묶음 1222): builtinDisplay — 예전 가게(빌렸거나 진열장 단계·35~73칸 진열이 있던 저장)는 true, 새 가게는 작은 탁자·벽면 진열장 없이 G.DisplayCompact / v21 (2026-12-14 D77·D78, 묶음 1214): 돈 단위 = 원 (가진 돈·저장 안 돈 값 × G.MoneyScale), 도구 d.tools (이전 저장 = 둘 다 가짐), 인트로·새 안내 안 봄 / v20 (2026-12-02 D70): 노점 쟁반 1~5칸 → 작업대 앞 진열 81~85, 가구 진열 칸 번호 간격 8 → 10 (테이블보 진열 테이블 9칸) / v19 (2026-12-01 D47): 대량 납품 delivery = { orders, nextAt, active, nextId, shipped } / v18 (2026-11-26): 진열 칸 여는 순서 바꿈(유리 진열장 → 작은 탁자 3개 → 걸이판 → 벽면 진열장), 새 순서로 닫힌 칸의 달고나는 보관함으로 / v17 (2026-11-26 D57): 진열장 단계(displayTier, 가게가 있던 저장은 4) · 냉장고·서랍장 단계, 넘치는 진열은 보관함으로 / v16 (2026-11-24 D51): 문어 Mythic → 알바·기계·공장 도안 문어는 범선, Lv25 전이면 해금 뺌 / v15 (2026-11-24 D38): 도감 보상 표시·손님 도감·칭호 / v14 (2026-11-24 D46 재수정): 화로 알바 → 2단계 기계 자리, coalLeft2 없앰, 숙련 교육 환불·전문 교육 → 기계 알바 교육 / v13 (2026-11-24): 두 번째 화구 → 연탄 덮개 / v12 (2026-11-24 D44): 연탄 재료·화로 연탄 남은 양 / v11 (2026-11-24 D43·D42): 공장 공정 알바 → 알바생 목록, 보관함 보장분 / v10 (D34·D39·D40): 알바생 배치(post), 국자 → 화로 알바 교육(stoveUps) / v2 (2026-11-20 성장): 해금·도감·일일 목표·알바생 / v3 (2026-11-21 D21): 노점 → 월세 가게 / v4: 진열대에 직접 놓기 / v5: 기계 2~4단계 / v6: 공장 / v7: 오프라인 생산 (lastSeen) / v8: 공장 공정 알바생 / v9: 첫 60초 안내
 
 -- 새 플레이어 기본 데이터 (빠진 칸은 불러올 때 여기서 채움)
 G.DefaultData = {
@@ -102,8 +102,6 @@ G.DefaultData = {
 	--   got = 담은 수, coins = 담은 것 도매가 합, t = 만든 때(os.time) } 또는 false(빈 칸). nextAt[k] = 빈 칸에 새 주문이 오는 때(os.time).
 	--   active = 지금 공장이 채우는 칸 (0 = 없음). boxes = 칸마다 상자 수(= floor(got / 25)), 화면·연출용
 	delivery = { orders = {}, nextAt = {}, active = 0, nextId = 1, shipped = 0 },
-	-- 가게 (D21): state = "stall"(야외 노점) | "rented"(월세) | "owned"(매입). rentTimer = 지난 월세 뒤 접속한 초, closed = 월세 못 내 문 닫힘
-	shop = { state = "stall", rentTimer = 0, closed = false },
 	stats = { made = 0, sold = 0, coinsEarned = 0, helperMade = 0, wagesPaid = 0 },
 	collection = {}, -- 도감 [도안 id] = { best = 손으로 만든 최고 등급, n = 손으로 만든 수 } (자동 생산은 안 셈)
 	daily = { day = "", goals = {} }, -- 일일 목표 3개 (UTC 날짜가 바뀌면 새로)
@@ -376,7 +374,7 @@ G.MachineTrainQ = { 70, 94 } -- 기계 알바 교육 뒤 기계 품질 범위 (G
 G.HireCost = { 12500, 37500, 75000, 125000, 187500, 250000, 250000, 250000, 250000, 250000 }
 G.HelperMax = 10 -- D46: 화로 알바가 2단계 기계 알바로 합쳐져 제작대 3 + 진열 + 계산 + 공장 5
 -- 역할 (순서 = 화면 순서). kind: station(제작대) | display(진열) | cashier(계산) | factory(공장 공정, factoryKey = G.Factory.staff.stations key)
--- 열리는 때: level(가게를 임대한 뒤), stage(그 기계를 산 뒤), factory(공장을 산 뒤). wage = 30초당 급여 (일할 때만)
+-- 열리는 때: level(그 레벨부터), stage(그 기계를 산 뒤), factory(공장을 산 뒤). wage = 30초당 급여 (일할 때만)
 G.HelperPosts = {
 	{ key = "steel", name = "철제 판매기", kind = "station", stage = 2, wage = 75 },
 	{ key = "pink", name = "분홍 자판기", kind = "station", stage = 3, wage = 75 },
@@ -419,7 +417,7 @@ G.ShopWorld = {
 	-- 가게와 가게 사이 틈 담벼락 (서버 AlleyBuilder): 길 앞선에서 recess만큼 틈 안쪽에 세움 (틈 앞 화분·연탄은 길 쪽에 남음)
 	-- stair = 2층 바깥 계단이 벽 밖으로 나온 폭 (가게 3D 3판 2026-11-27, 가게 로컬 -X 쪽. 벽 반폭은 20.85)
 	gapWall = { recess = 10, height = 12, buildingHalf = 21.1, stair = 10.6 }, -- buildingHalf = 가게 3D 벽 반폭 (PlotLayout.ShopModel 벽 x ±21.1)
-	-- 가게 안 출입: 내 가게, 그리고 남의 가게 중 열린 곳(월세 내고 연 가게·산 가게)만. 가게 앞선(부지 로컬 z) 안쪽을 막음
+	-- 가게 안 출입 막이 (예전 문 닫힌 가게용, 1263부터 가게는 항상 열려 막지 않음)
 	gate = { z = -17.6, halfWidth = 21.2, depth = 60, height = 14 },
 }
 -- 가게 안 약한 조명 (2026-11-24 사용자: 예전 천장 등은 너무 밝아 화면이 안 보였음 → 아주 약하게, 전구 모양 없이 빛만)
@@ -433,7 +431,7 @@ G.ShopLight = {
 }
 -- 주문 제작 손님 (D55, 2026-11-25 확정, 서버 OrderService): 손님 7종이 가끔 주문서를 들고 옴. 동시에 1명, 접속 중에만 (저장 안 함)
 G.OrderCustomer = {
-	level = 3, -- 가게 임대 뒤 (G.shopOpen도 봄)
+	level = 3, -- Lv3부터
 	every = 180, -- 주문이 끝나고(채움·떠남) 다음 주문 손님까지 초 (±spread)
 	spread = 0.3,
 	firstDelay = 60, -- 들어와서 첫 주문 손님까지 (±spread)
@@ -970,7 +968,7 @@ G.StoreGrowth = {
 	},
 }
 
--- 지금까지 진행으로 성장 가게 처음 단계 (v24 MIGRATION, 1258 사용자 결정): 공장 5, 기계 3단계+ 4, 월세·매입 가게 3, 노점 파라솔 2, 그 밖 1
+-- 지금까지 진행으로 성장 가게 처음 단계 (v24 MIGRATION만 씀, 1258 사용자 결정): 공장 5, 기계 3단계+ 4, 예전 저장의 가게(d.shop) 3, 노점 파라솔 2, 그 밖 1
 function G.storeStageFromProgress(d)
 	if type(d) ~= "table" then
 		return 1
@@ -991,18 +989,11 @@ function G.storeStageFromProgress(d)
 	return 1
 end
 
----------------------------------------------------------------- 야외 노점 → 월세 가게 → 기계 (D21, 2026-11-21, GDD 4-0장, 금액은 기획안)
+---------------------------------------------------------------- 가게 (1263: 월세·임대·매입 없앰, 가게는 항상 열림)
 G.Shop = {
-	rentLevel = 3, -- 가게 임대 레벨
-	deposit = 25000, -- 보증금 (매입 때 값에서 빼 줌)
-	rentEvery = 600, -- 접속 10분마다
-	rentAmount = 1500, -- 월세 (분당 150). 오프라인일 때는 안 냄
-	buyLevel = 15, -- 가게 매입
-	buyPrice = 1250000, -- 보증금은 빼 줌 → 실제 1,225,000
 	autoShelveHelpers = true, -- 알바생이 만든 것은 빈 칸에 저절로 진열 (가게 직원이라). 손으로 만든 것은 들고 가서 놓음
-	-- 노점·문 닫힘에서 막히는 것: 국자 확장, 알바생 고용, 작업대 업그레이드 (화로·누르개는 됨)
-	lockedWhenStall = { train = true, hire = true, table = true, machine = true },
 }
+G.Burner2Level = 3 -- 화구 ② (G.Burner2Brazier) 레벨 (예전 가게 임대 레벨 Lv3 그대로)
 
 ---------------------------------------------------------------- 기계 2~4단계 (20번, SHOP_GROWTH_PLAN 1·3~5장, D9·D10)
 -- 가게 뒤 기계 1자리에서 단계대로 교체. 한 판 = batch개 / seconds초 (시간당 4 → 6 → 10개/분)
@@ -1115,20 +1106,9 @@ G.Machine = {
 	-- 재료는 원가대로 (G.recipe), 젓가락·빵끈 안 씀 (G.ChopsticksPerMachineRound, D16), EXP는 G.ExpMachine
 }
 
--- 가게 문이 열려 있나 (임대 중이고 월세 밀리지 않음, 또는 매입)
+-- 가게가 열려 있나: 1263부터 가게는 항상 열림 (데이터가 있으면 true)
 function G.shopOpen(d)
-	-- 1258 마을 (사용자 결정): 마을 가게는 월세·임대와 상관없이 항상 열림
-	if G.Plots.villageSites then
-		return d ~= nil
-	end
-	local s = d and d.shop
-	if not s then
-		return false
-	end
-	if s.state == "owned" then
-		return true
-	end
-	return s.state == "rented" and not s.closed
+	return d ~= nil
 end
 
 -- 진열장 업그레이드 6단계 (D57, GDD 17장, 2026-11-26 사용자 승인). d.displayTier = 0~5 (산 단계, 기본 0).
@@ -1146,7 +1126,7 @@ G.Display = {
 G.DisplayMigrateTier = 4 -- 예전 61칸을 쓰던 저장은 선반 진열대 2(50칸)를 준 것으로 (v17)
 G.DisplayWallTier = 5 -- 이 단계부터 벽면 진열장 칸(62~) — 가게 3D에 WallDisplayCase가 없으면 그 단계는 아직 못 삼 (GrowthService)
 
--- 1222 사용자 "처음 월세 내고 들어가면 놓인 작은 탁자 3개·벽면 진열장을 없애고 가구 상점에서 사서 쓰게":
+-- 1222 사용자 "처음 가게에 들어가면 놓인 작은 탁자 3개·벽면 진열장을 없애고 가구 상점에서 사서 쓰게":
 -- 새로 가게를 여는 저장(d.builtinDisplay == false)은 그 가구가 숨겨져서 진열장 단계가 남은 유리 진열장(1~4)·걸이판(5~34) 34칸만 엶.
 -- 칸 수·값을 남은 칸에 맞게 줄임 (값 ≈ 예전 값 × 새 칸 / 예전 칸, 벽면 진열장 단계 없음). 나머지 진열은 가구 상점 진열 가구(101~)
 G.DisplayCompact = {
@@ -1207,7 +1187,7 @@ end
 -- 진열 칸 수: 작업대 앞 6칸 + (가게가 열려 있으면) 산 진열장 단계만큼 + 진열 가구
 function G.shelfSlots(d)
 	local n = G.WorkbenchDisplay.slots
-	if G.Plots.villageSites then -- 1258 마을: 작업대 앞 + 성장 단계 진열 자리 (월세·진열장 단계·골목 진열 가구와 상관없음)
+	if G.Plots.villageSites then -- 1258 마을: 작업대 앞 + 성장 단계 진열 자리 (진열장 단계·골목 진열 가구와 상관없음)
 		return n + G.villageDisplaySlots(d)
 	end
 	if not G.shopOpen(d) then
@@ -1417,7 +1397,7 @@ function G.salesDemand(stage, level)
 	return row[1] / math.max(G.Sales.testSpeed, 0.01), row[2], row[3]
 end
 
--- 플레이어 데이터로 손님 수요: 가게 문이 닫혀 있으면(노점) 노점 수요, 기계도 가게 안에서만 (D21)
+-- 플레이어 데이터로 손님 수요 (기계 단계·레벨·계산 알바)
 function G.salesDemandFor(d)
 	if not G.shopOpen(d) then
 		return G.salesDemand(1, 1)
@@ -1439,7 +1419,7 @@ function G.helperPost(key)
 	return nil
 end
 
--- 그 역할이 열렸나 (D43): 기계는 산 뒤, 공장 공정은 공장을 산 뒤, 화로·진열·계산은 가게를 임대하고 그 레벨부터
+-- 그 역할이 열렸나 (D43): 기계는 산 뒤, 공장 공정은 공장을 산 뒤, 진열·계산은 그 레벨부터
 function G.hasPost(d, key)
 	local p = G.helperPost(key)
 	if not p then
@@ -1451,7 +1431,7 @@ function G.hasPost(d, key)
 	if p.stage and p.stage >= 2 then
 		return (d.machineStage or 1) >= p.stage
 	end
-	return d.shop ~= nil and d.shop.state ~= "stall" and (d.level or 1) >= (p.level or 1)
+	return (d.level or 1) >= (p.level or 1)
 end
 
 -- 공장 공정 key에 알바생이 있나 (D30 → D43)
@@ -1489,7 +1469,7 @@ G.Offline = {
 	step = 1, -- 시뮬레이션 간격(초)
 	speed = 0.5, -- 자리 비운 동안은 절반 속도로 만듦 (D42, 2026-11-24: D29 고침)
 	reportDelay = 4, -- 들어온 뒤 요약 팝업을 보내기까지 (화면 준비)
-	-- 판매 없음, 월세 없음. 나갈 때 가게 문이 닫혀 있었으면 알바생·기계·공장 모두 멈춘 채
+	-- 판매 없음
 }
 
 ---------------------------------------------------------------- 첫 60초 안내 (21번, 2026-11-22, DEVELOPMENT_PLAN 6장 Phase 6)

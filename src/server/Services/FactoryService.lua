@@ -1,6 +1,6 @@
 -- 5단계 달고나 공장 (2026-11-21): 가게 뒷문 → 뒤에 붙은 공장 부지, 제어대로 자동 생산
 -- 기준: SHOP_GROWTH_PLAN 6~8장, GDD 13장 D8·D11·D13·D26. 수치는 GrowthConfig.Factory
---  - 해금: Lv25 + 300,000, 연속 생산 설비(4단계) 보유, 가게 임대·매입. 공장은 가게 건물 뒤에 붙음 (D11, 2026-11-22)
+--  - 해금: Lv25 + 300,000, 연속 생산 설비(4단계) 보유. 공장은 가게 건물 뒤에 붙음 (D11, 2026-11-22)
 --  - 제어대 설정(도안·수량·방식)으로 생산을 켜면, 빈 라인마다 판을 시작: 재료·운영비·전력비를 먼저 빼고 시간이 지나면 다 나옴
 --  - 한 판 20개(대량 생산 모듈 30·40) / 100초 (+3초/개), 정밀 ×1.5(Good~Excellent), 고속 ×0.7(Poor~Good), 일반 Normal~Good
 --  - 도안 Legendary까지, Perfect 없음. 다 만든 것은 stockProduced (진열대 빈 칸 → 보관함, D26)
@@ -430,12 +430,6 @@ function FactoryService.buy(d)
 	if d.factory.unlocked then
 		return false, "이미 공장이 있어요"
 	end
-	if d.shop.state == "stall" then
-		return false, "가게를 임대해야 해요"
-	end
-	if not G.shopOpen(d) then
-		return false, "월세를 내야 가게가 열려요"
-	end
 	if (d.machineStage or 1) < F.needStage then
 		return false, "연속 생산 설비가 먼저 있어야 해요"
 	end
@@ -661,9 +655,6 @@ end
 local function beginJob(dd, k)
 	local f = dd.factory
 	local shape = shapeOf(dd)
-	if not G.shopOpen(dd) then
-		return "가게 문 닫힘"
-	end
 	if not shape then
 		return "도안 없음"
 	end
@@ -784,10 +775,6 @@ end
 function FactoryService.offlineTick(dd, dt, rep)
 	local f = dd.factory
 	if not f or not f.unlocked then
-		return false
-	end
-	if not G.shopOpen(dd) then
-		rep.stops["공장"] = rep.stops["공장"] or "가게 문 닫힘" -- 처음 멈춘 이유
 		return false
 	end
 	local active = false
@@ -1010,11 +997,10 @@ local function step(player, dt)
 	selfTick(player, d)
 	local f = d.factory
 	local before = status[player]
-	-- 돌고 있는 판 진행 (가게 문이 닫히면 멈춤)
-	local open = G.shopOpen(d)
+	-- 돌고 있는 판 진행
 	for k = 1, 2 do
 		local job = f.lines[k]
-		if job and open then
+		if job then
 			job.t += dt
 			if job.t >= job.sec then
 				finishJob(player, k, job)
@@ -1023,9 +1009,7 @@ local function step(player, dt)
 	end
 	-- 빈 라인에 새 판
 	local why = nil
-	if not open then
-		why = "가게 문 닫힘"
-	elseif f.on then
+	if f.on then
 		for k = 1, lineCount(d) do
 			if not Data.get(player).factory.lines[k] then
 				local w = startJob(player, k)

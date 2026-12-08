@@ -334,8 +334,8 @@ local function buildPlot(index, parent)
 	-- 손 작업대 자리 (D10)
 	local hs = spot(m, "HandStationSpot", cf * CFrame.new(P.handStation.pos), P.handStation.size, Color3.fromRGB(255, 214, 150), "손 작업대 자리")
 	hs:SetAttribute("Spot", "HandStation")
-	-- 월세를 내고 가게가 열리면 작업대가 옮겨 가는 가게 안 자리 (2026-11-22 사용자: "시작할 때는 밖, 월세 사면 안"). 게임에서는 안 보임
-	local hi = spot(m, "HandStationInside", cf * CFrame.new(P.handStation.pos), P.handStation.size, Color3.fromRGB(255, 190, 120), "손 작업대 자리 (월세 낸 뒤)")
+	-- 작업대가 놓이는 가게 안 자리 (1263부터 가게는 늘 열림). 게임에서는 안 보임
+	local hi = spot(m, "HandStationInside", cf * CFrame.new(P.handStation.pos), P.handStation.size, Color3.fromRGB(255, 190, 120), "손 작업대 자리 (가게 안)")
 	hi:SetAttribute("Spot", "HandStationInside")
 	-- 기계 1자리 (D10)
 	local ms = spot(m, "MachineSlot", cf * CFrame.new(P.machineSlot.pos), P.machineSlot.size, Color3.fromRGB(170, 210, 255), "기계 자리")
@@ -416,7 +416,7 @@ local function buildPlot(index, parent)
 	label.Parent = gui
 	gui.Parent = board
 
-	-- 가게 건물 (D21): 작업대 뒤, 앞면 셔터. 노점일 때는 셔터를 내리고 "임대 문의" 종이
+	-- 가게 건물 (D21): 작업대 뒤, 앞면 셔터. 빈 부지면 셔터를 내림 (종이 RentPaper는 예전 틀과 맞추려고 남기되 늘 숨김)
 	local B = P.building
 	local bm = Instance.new("Model")
 	bm.Name = "ShopBuilding"
@@ -454,7 +454,7 @@ local function buildPlot(index, parent)
 	local shutter = part(bm, "Shutter", Vector3.new(B.halfWidth * 2 - 0.8, openH, 0.25), cf * CFrame.new(0, base + openH / 2, B.front - 0.1), Color3.fromRGB(190, 196, 204), Enum.Material.DiamondPlate)
 	shutter:SetAttribute("DownCF", shutter.CFrame)
 	shutter:SetAttribute("UpCF", cf * CFrame.new(0, base + openH - 0.6, B.front - 0.1))
-	-- "임대 문의" 종이
+	-- 종이 (예전 틀 자리, 글씨 없음·늘 숨김)
 	local paper = part(bm, "RentPaper", Vector3.new(3.2, 2.2, 0.05), cf * CFrame.new(2.5, base + 4.2, B.front - 0.3), Color3.fromRGB(252, 250, 240), Enum.Material.SmoothPlastic)
 	local pgui = Instance.new("SurfaceGui")
 	pgui.Face = Enum.NormalId.Front
@@ -467,7 +467,7 @@ local function buildPlot(index, parent)
 	ptext.Font = Enum.Font.GothamBlack
 	ptext.TextScaled = true
 	ptext.TextColor3 = Color3.fromRGB(200, 40, 40)
-	ptext.Text = "임대 문의"
+	ptext.Text = ""
 	ptext.Parent = pgui
 	pgui.Parent = paper
 
@@ -524,10 +524,10 @@ local Y_ATTRS = { "GrillTopY", "BottomY", "TopY" }
 -- WorkstationBuilder.build는 실행 중에 국자 광택 텍스처(SurfaceAppearance)를 못 써서 실패하므로 복제해 씀.
 local template = nil
 
--- 작업대를 지금 가게 상태에 맞는 자리 표시로 옮김 (노점·월세 밀림 = 밖 HandStationSpot, 열림 = 안 HandStationInside).
+-- 작업대를 자리 표시로 옮김 (가게 안 HandStationInside, 없으면 HandStationSpot).
 -- 높이 속성(Y_ATTRS)·알바생 국자 자리(Center)·알바생 미니미(Helper<n>)도 같이 옮김
 local placeWorkstation
--- 1231 사용자 사진 47·48 ("뽑기 질문에서 엉뚱한 카메라, 회색 바닥·손님"): 주인이 만드는 중에 가게 상태가 바뀌면(월세·성장)
+-- 1231 사용자 사진 47·48 ("뽑기 질문에서 엉뚱한 카메라, 회색 바닥·손님"): 주인이 만드는 중에 가게 상태가 바뀌면(성장)
 -- 작업대가 노점↔가게 안으로 옮겨져, 제작 화면 카메라·달고나는 옛 자리에 남아 빈 바닥을 봄.
 -- → 주인이 만드는 중(속성 Making)이면 옮기기를 미뤘다가 만들기가 끝나면 옮김
 local function deferIfMaking(i)
@@ -809,15 +809,13 @@ function placeWorkstation(i, first)
 	else
 		setTableHidden(ws, false)
 		ws:SetAttribute("ViewScaleWant", nil)
-		local state = plot.model:GetAttribute("ShopState")
-		local open = state == "owned" or (state == "rented" and not plot.model:GetAttribute("ShopClosed"))
-		local spotPart = (open and plot.model:FindFirstChild("HandStationInside")) or plot.model:FindFirstChild("HandStationSpot")
+		local spotPart = plot.model:FindFirstChild("HandStationInside") or plot.model:FindFirstChild("HandStationSpot")
 		if not spotPart then
 			return
 		end
 		local target = CFrame.new(spotPart.Position - spotPart.CFrame.UpVector * (spotPart.Size.Y / 2)) * spotPart.CFrame.Rotation
 		-- 내 화면 크기 줄이기(클라이언트 Making/ViewScale)가 쓰는 값: 가게 안 자리인지, 작업대 바닥 가운데(원래 크기 기준)
-		ws:SetAttribute("AtInside", open and spotPart.Name == "HandStationInside")
+		ws:SetAttribute("AtInside", spotPart.Name == "HandStationInside")
 		ws:SetAttribute("ViewOrigin", target.Position)
 		new = target * rel
 	end
@@ -903,7 +901,7 @@ local function buildWorkstation(i, player)
 		ws:PivotTo(ws:GetPivot() * CFrame.Angles(0, math.rad(P.workstationTurn), 0))
 	end
 	-- 꾸미기까지 포함한 크기(러그 빼고)의 가운데를 자리 표시 가운데에 맞춤 (2026-11-22 사용자가 편집 화면에서 자리를 옮김).
-	-- 노점이면 HandStationSpot(가게 밖), 월세를 내고 열면 HandStationInside(가게 안): placeWorkstation
+	-- 자리 = HandStationInside(가게 안, 없으면 HandStationSpot): placeWorkstation
 	local mn, mx = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
 	for _, d in ipairs(ws:GetDescendants()) do
 		if d:IsA("BasePart") and not d:FindFirstAncestor("Rug") then
@@ -944,8 +942,8 @@ local function clearWorkstation(i)
 	hideSpotPlate(plot.model) -- 빈 가게에도 안 보임 (2026-11-24)
 end
 
--- 가게 모습 (D21): state = "stall" | "rented" | "owned", closed = 월세 밀림
-function PlotService.setShopState(i, state, closed, ownerName)
+-- 가게 모습: 1263부터 월세·임대가 없어 주인이 있으면 늘 열림 (셔터 올림), 빈 부지면 셔터 내림
+function PlotService.setShopState(i, ownerName)
 	local plot = plots[i]
 	if not plot then
 		return
@@ -955,9 +953,9 @@ function PlotService.setShopState(i, state, closed, ownerName)
 		return
 	end
 	if plot.model:GetAttribute("Village") then
-		bm = Instance.new("Folder") -- 1258 마을: 골목 가게 몸체(셔터·임대 종이·간판판)는 숨겨 둠, 상태만 바꿈
+		bm = Instance.new("Folder") -- 1258 마을: 골목 가게 몸체(셔터·종이·간판판)는 숨겨 둠
 	end
-	local open = state == "owned" or (state == "rented" and not closed)
+	local open = ownerName ~= nil
 	local shutter = bm:FindFirstChild("Shutter")
 	if shutter then
 		local target = shutter:GetAttribute(open and "UpCF" or "DownCF")
@@ -966,24 +964,21 @@ function PlotService.setShopState(i, state, closed, ownerName)
 		end
 		shutter.Size = Vector3.new(shutter.Size.X, open and 1.2 or (shutter:GetAttribute("ClosedH") or (P.building.height - 1.4)), shutter.Size.Z)
 	end
-	local paper = bm:FindFirstChild("RentPaper")
+	local paper = bm:FindFirstChild("RentPaper") -- 예전 "임대 문의" 종이: 늘 숨김
 	if paper then
-		local text = state == "stall" and "임대 문의" or (closed and "월세 밀림" or nil)
-		paper.Transparency = text and 0 or 1
-		paper.SurfaceGui.Enabled = text ~= nil
-		if text then
-			paper.SurfaceGui.Text.Text = text
+		paper.Transparency = 1
+		local sg = paper:FindFirstChildOfClass("SurfaceGui")
+		if sg then
+			sg.Enabled = false
 		end
 	end
 	local header = bm:FindFirstChild("Header")
 	if header then
-		header.SurfaceGui.Text.Text = state == "owned" and "내 가게" or (state == "rented" and "달고나 가게" or "임대")
+		header.SurfaceGui.Text.Text = "달고나 가게"
 	end
-	plot.model:SetAttribute("ShopState", state)
-	plot.model:SetAttribute("ShopClosed", closed == true)
-	placeWorkstation(i) -- 월세를 내면 가게 안으로, 노점·월세 밀림이면 밖으로
+	placeWorkstation(i)
 	if ownerName then
-		plot.signLabel.Text = ownerName .. (state == "stall" and "의 달고나 노점" or "의 달고나 가게")
+		plot.signLabel.Text = ownerName .. "의 달고나 가게"
 	end
 end
 
@@ -1054,7 +1049,7 @@ function PlotService.release(player)
 	plots[i].tripMoved = nil
 	setOwner(i, nil)
 	clearWorkstation(i)
-	PlotService.setShopState(i, "stall", false, nil)
+	PlotService.setShopState(i, nil)
 	print(string.format("[Plot] %s released Plot%d", player.Name, i))
 end
 

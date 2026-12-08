@@ -249,7 +249,7 @@ local function showGuest(player, plot, i, o)
 end
 
 -- 1231 사용자 사진 50 "주문 손님이 가게 밖 골목에 앉아 있음": 손님은 주문이 생길 때 한 번만 앉혔는데, 그 뒤 손 작업대가
--- 옮겨지면(노점 자리 ↔ 가게 안, 월세·열림 상태) 기본 스툴은 진열 갱신 때 따라가도 손님은 예전 자리에 남았음 →
+-- 옮겨지면(노점 자리 ↔ 가게 안, 성장 단계) 기본 스툴은 진열 갱신 때 따라가도 손님은 예전 자리에 남았음 →
 -- 주문 중에는 1초마다 자리를 다시 계산해 바뀌었으면 다시 앉힘
 local function followSeat(player, plot, i, o)
 	Sales = Sales or require(script.Parent:WaitForChild("SalesService"))

@@ -288,7 +288,7 @@ function Builder.setCoal(ws, left)
 	applyCoal(ws:FindFirstChild("Brazier"), left)
 end
 
--- 화구 ② (2026-11-24 사용자: 가게 임대부터 화구 2개, ②는 화로 알바 자리). 작업대 속성 CoalLeft2
+-- 화구 ② (2026-11-24 사용자: Lv3(G.Burner2Level)부터 화구 2개, ②는 화로 알바 자리). 작업대 속성 CoalLeft2
 function Builder.setCoal2(ws, left)
 	left = math.clamp(left, 0, 1)
 	ws:SetAttribute("CoalLeft2", left)

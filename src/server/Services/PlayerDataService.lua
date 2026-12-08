@@ -396,6 +396,11 @@ PlayerDataService.MIGRATIONS = {
 			end
 		end
 	end,
+	[25] = function(data)
+		-- v24 → v25 (2026-12-08 묶음 1263 사용자 "남은 월세 코드랑 문구 다 지워"): 월세·임대·매입·문 닫힘 없앰 → 가게 상태 칸(shop) 지움.
+		-- 가게는 항상 열림. 돈·레벨·진행(storeStage 등)은 그대로 (월세 밀림이었어도 돈을 빼지 않음)
+		data.shop = nil
+	end,
 }
 
 local JOB_ID = (game.JobId ~= "" and game.JobId) or ("studio-" .. HttpService:GenerateGUID(false))

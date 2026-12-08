@@ -175,46 +175,7 @@ local function cheapestHelperShape(d)
 	return ShapeCatalog.list[1].id
 end
 
-local function stallLockReason(d)
-	if d.shop.state == "stall" then
-		return string.format("가게를 임대해야 해요 (Lv%d, 보증금 %d)", G.Shop.rentLevel, G.Shop.deposit)
-	end
-	return "월세를 내야 가게가 열려요"
-end
-
 local function actionBuy(player, d, kind)
-	-- 노점이거나 월세가 밀려 문이 닫히면 국자·알바생·작업대 업그레이드는 안 됨 (D21)
-	if G.Shop.lockedWhenStall[kind] and not G.shopOpen(d) then
-		return false, stallLockReason(d)
-	end
-	if kind == "rent" then
-		if d.shop.state ~= "stall" then
-			return false, "이미 가게가 있어요"
-		end
-		if d.level < G.Shop.rentLevel then
-			return false, string.format("Lv%d부터 임대할 수 있어요", G.Shop.rentLevel)
-		end
-		if d.coins < G.Shop.deposit then
-			return false, string.format("보증금 %s이 필요해요", G.won(G.Shop.deposit))
-		end
-		d.coins -= G.Shop.deposit
-		d.shop = { state = "rented", rentTimer = 0, closed = false }
-		return true, string.format("가게를 임대했어요! 월세는 접속 %d분마다 %s", G.Shop.rentEvery // 60, G.won(G.Shop.rentAmount))
-	elseif kind == "buyShop" then
-		if d.shop.state ~= "rented" then
-			return false, d.shop.state == "owned" and "이미 내 가게예요" or "먼저 가게를 임대해요"
-		end
-		if d.level < G.Shop.buyLevel then
-			return false, string.format("Lv%d부터 살 수 있어요", G.Shop.buyLevel)
-		end
-		local price = G.Shop.buyPrice - G.Shop.deposit
-		if d.coins < price then
-			return false, string.format("%s이 필요해요 (보증금 빼고)", G.won(price))
-		end
-		d.coins -= price
-		d.shop = { state = "owned", rentTimer = 0, closed = false }
-		return true, "가게를 샀어요! 이제 월세가 없어요"
-	end
 	local up = G.Upgrades[kind]
 	if up then
 		if d.level < G.UpgradeUnlockLevel then
@@ -271,9 +232,6 @@ local function actionTrain(d, key)
 	if not spec then
 		return false, "잘못된 요청"
 	end
-	if not G.shopOpen(d) then
-		return false, stallLockReason(d)
-	end
 	d.stoveUps = d.stoveUps or {}
 	if d.stoveUps[key] then
 		return false, "이미 배웠어요"
@@ -314,9 +272,6 @@ local function actionDisplayUp(player, d)
 	-- 벽면 진열장 칸(62~)은 가게 3D에 그 가구가 있어야 (3D 세션 WallDisplayCase, 사용자가 가져오면)
 	if list == G.Display and tier + 1 >= G.DisplayWallTier and not hasWallCase(player) then
 		return false, nxt.name .. "은(는) 준비 중이에요"
-	end
-	if not (d.shop and (d.shop.state == "rented" or d.shop.state == "owned")) then
-		return false, "가게를 빌려야 진열장을 키울 수 있어요"
 	end
 	if (d.level or 1) < nxt.level then
 		return false, string.format("%s은(는) Lv%d부터예요", nxt.name, nxt.level)
@@ -848,11 +803,6 @@ local function stepRole(player, d, i, h, st, dt, p)
 		st.status = "work" -- 공장 공정 (FactoryService가 일·급여를 셈, 미니미는 FactoryDisplay)
 		return
 	end
-	if not G.shopOpen(d) then
-		st.status = "가게 문 닫힘"
-		setHelperText(st, string.format("알바생 %d · 쉬는 중 (가게 문 닫힘)", i))
-		return
-	end
 	if d.coins < p.wage then
 		st.status = "급여 부족"
 		setHelperText(st, string.format("알바생 %d · 쉬는 중 (급여 부족)", i))
@@ -971,7 +921,7 @@ local function stepCarry(player, d, h, st, dt)
 		end
 		return
 	end
-	if not G.shopOpen(d) or not (m and m.Parent) then
+	if not (m and m.Parent) then
 		return
 	end
 	-- 새로 하나 집기
@@ -1035,9 +985,7 @@ local function stepHelper(player, d, i, h, st, dt)
 	-- 쉬는 이유 확인
 	-- 알바생은 재료(설탕·소다·젓가락 등)를 안 씀 (2026-11-21 사용자: "알바생은 재료 안 쓰게 해"). 급여만 냄
 	local why = nil
-	if not G.shopOpen(d) then
-		why = "가게 문 닫힘" -- 월세 밀림 (D21)
-	elseif G.stockRoom(d) <= 0 then
+	if G.stockRoom(d) <= 0 then
 		why = "보관함 가득"
 	elseif d.coins < wage then
 		why = "급여 부족"
@@ -1095,9 +1043,7 @@ local function offlineHelper(dd, i, st, dt, rep)
 	local seconds, qMin, qMax = G.stoveHelperSpec(dd)
 	local wage = math.floor(seconds / 30 * G.Helper.wagePer30s + 0.5)
 	local why = nil
-	if not G.shopOpen(dd) then
-		why = "가게 문 닫힘"
-	elseif G.stockRoom(dd) <= 0 then
+	if G.stockRoom(dd) <= 0 then
 		why = "보관함 가득"
 	elseif dd.coins < wage then
 		why = "급여 부족"
@@ -1256,11 +1202,11 @@ local function syncHelpers(player, d)
 	if ws and ws:GetAttribute("LadleCount") ~= ladles then
 		ws:SetAttribute("LadleCount", ladles)
 	end
-	-- 화구 ② (2026-11-24 사용자: 가게 임대 Lv3부터 화구 2개, ①은 내 손 작업대, ②는 화로 알바 자리).
+	-- 화구 ② (2026-11-24 사용자: Lv3(G.Burner2Level)부터 화구 2개, ①은 내 손 작업대, ②는 화로 알바 자리).
 	-- 서버가 화로(Brazier)를 복제해 작업대 밖(테이블 오른쪽 끝 너머)에 둠. 자리는 작업대 틀 속성 Burner2Rel(작업대 기준 CFrame)로 바꿀 수 있음.
 	-- 작업대 속성 Burner2 = 놓은 자리(작업대 기준), CoalLeft2 = 화구 ② 연탄 (제작 세션 HelperLadles·화면이 봄)
 	if ws then
-		local want = G.Burner2Brazier and G.shopOpen(d) and (d.level or 1) >= G.Shop.rentLevel
+		local want = G.Burner2Brazier and (d.level or 1) >= G.Burner2Level
 		local b2 = ws:FindFirstChild("Brazier2")
 		if want and not b2 then
 			local b1 = ws:FindFirstChild("Brazier")
@@ -1347,13 +1293,8 @@ local function growthSnapshot(player, d, snap)
 	for id, c in pairs(d.collection) do
 		collection[id] = { best = c.best, n = c.n, pp = c.pp }
 	end
-	local rentLeft = nil
-	if d.shop.state == "rented" and not d.shop.closed then
-		rentLeft = math.max(0, math.floor(G.Shop.rentEvery - (d.shop.rentTimer or 0)))
-	end
 	snap.collection = Collection.snapshot(d) -- 도감 화면 (D38, CollectionUi)
 	snap.growth = {
-		shop = { state = d.shop.state, closed = d.shop.closed == true, rentLeft = rentLeft },
 		upgrades = ups,
 		helpers = helpers,
 		-- D34 배치: 가진 제작대 목록, 다음 고용비 (없으면 최대 인원), D40 화로 알바 교육
@@ -1505,10 +1446,10 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 		if tws then
 			WorkstationBuilder.applyTools(tws, hasP, hasC)
 		end
-		-- 가게 건물 모습 (셔터·임대 문의·간판, D21)
+		-- 가게 건물 모습 (셔터 올림·간판 이름, 1263부터 가게는 항상 열림)
 		local _, plotIndex = Plots.get(player)
 		if plotIndex and Plots.setShopState then
-			Plots.setShopState(plotIndex, d.shop.state, d.shop.closed, player.DisplayName)
+			Plots.setShopState(plotIndex, player.DisplayName)
 		end
 		syncHelpers(player, d)
 	end)
@@ -1518,12 +1459,12 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 		clearHelpers(p)
 	end)
 
-	-- Studio 테스트용: ServerStorage.DevGrant:Invoke(userId, 코인, EXP, 월세 타이머 초, 달고나 목록, 보관함 비우기, 값 바꾸기) (실서버에서는 안 만듦)
+	-- Studio 테스트용: ServerStorage.DevGrant:Invoke(userId, 코인, EXP, (안 씀: 예전 칸 자리), 달고나 목록, 보관함 비우기, 값 바꾸기) (실서버에서는 안 만듦)
 	-- 값 바꾸기 = { coalLeft = 0, ingredients = { coal = 0 } } 처럼 데이터 칸을 바로 씀 (표는 한 단계 안까지)
 	if game:GetService("RunService"):IsStudio() then
 		local dev = Instance.new("BindableFunction")
 		dev.Name = "DevGrant"
-		dev.OnInvoke = function(userId, coins, exp, rentTimer, items, clearStock, set)
+		dev.OnInvoke = function(userId, coins, exp, _unused, items, clearStock, set)
 			local p = Players:GetPlayerByUserId(userId)
 			if not p then
 				return "no player"
@@ -1532,9 +1473,6 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 			Data.update(p, function(d)
 				d.coins += coins or 0
 				ups = Economy.addExp(d, exp or 0)
-				if rentTimer then
-					d.shop.rentTimer = rentTimer
-				end
 				if clearStock then
 					d.stock = {} -- 시험용: 보관함 비우기
 				end
@@ -1557,52 +1495,6 @@ function GrowthService.init(dataService, economyService, plotService, remotes)
 		end
 		dev.Parent = game:GetService("ServerStorage")
 	end
-
-	-- 월세 (D21): 접속 중 rentEvery초마다 rentAmount. 못 내면 가게 문만 닫히고, 코인이 생기면 바로 내고 다시 열림 (빚 없음)
-	task.spawn(function()
-		while true do
-			local dt = task.wait(1)
-			for _, player in ipairs(Players:GetPlayers()) do
-				local d = Data.get(player)
-				local shop = d and d.shop
-				-- 1258 사용자: 마을 가게는 월세 없이 항상 열림 → 마을이면 월세를 아예 안 받음
-				if shop and shop.state == "rented" and not G.Plots.villageSites then
-					local msg = nil
-					if shop.closed then
-						if d.coins >= G.Shop.rentAmount then
-							Data.update(player, function(dd)
-								dd.coins -= G.Shop.rentAmount
-								dd.shop.closed = false
-								dd.shop.rentTimer = 0
-							end)
-							msg = string.format("밀린 월세 %s을 냈어요. 가게 문이 다시 열렸어요", G.won(G.Shop.rentAmount))
-						end
-					else
-						shop.rentTimer = (shop.rentTimer or 0) + dt -- 저장은 자동 저장 때 같이 (매초 알리지 않음)
-						if shop.rentTimer >= G.Shop.rentEvery then
-							if d.coins >= G.Shop.rentAmount then
-								Data.update(player, function(dd)
-									dd.coins -= G.Shop.rentAmount
-									dd.shop.rentTimer -= G.Shop.rentEvery
-								end)
-								msg = string.format("월세 %s을 냈어요", G.won(G.Shop.rentAmount))
-							else
-								Data.update(player, function(dd)
-									dd.shop.closed = true
-									dd.shop.rentTimer = G.Shop.rentEvery
-								end)
-								msg = string.format("월세 %s이 모자라 가게 문이 닫혔어요. 앞 노점에서는 계속 팔 수 있어요", G.won(G.Shop.rentAmount))
-							end
-						end
-					end
-					if msg then
-						Economy.notify(player, msg)
-						print(string.format("[Rent] %s %s coins=%d", player.Name, msg, Data.get(player).coins))
-					end
-				end
-			end
-		end
-	end)
 
 	-- 알바생: 1초마다 진행
 	task.spawn(function()

@@ -1,6 +1,6 @@
 -- 골목·가게 둘레 (2026-11-24 사용자, 판매 세션). 값은 GrowthConfig.ShopWorld
 --  1) 카메라: 멀리서 마을 전체를 내려다보지 못하게 최대 줌 거리·높이를 막음 (제작 화면처럼 카메라를 직접 잡을 때는 안 건드림)
---  2) 가게 출입: 내 가게, 그리고 남의 가게 중 열린 곳(ShopState owned, 또는 rented이고 월세 밀림 아님)만 들어감.
+--  2) 가게 출입: 내 가게, 그리고 주인이 있는 남의 가게만 들어감 (1263부터 가게는 늘 열림, 빈 부지만 막음).
 --     가게 앞선 안쪽에 안 보이는 막이를 내 화면에만 만들고 CanCollide를 맞춤 (내 캐릭터 물리는 내 화면이 계산).
 --     이미 안에 있을 때 막히면 나올 때까지 열어 둠
 --  3) 공장 공정 기계 앞 "내가 하기"(서버 FactoryDisplay SelfPrompt): 내 공장만, 알바생이 있는 공정은 숨김, 지금 하는 공정이면 "그만하기"
@@ -74,11 +74,7 @@ local function allowed(plot)
 	if plot:GetAttribute("OwnerUserId") == player.UserId then
 		return true
 	end
-	local state = plot:GetAttribute("ShopState")
-	if state == "owned" then
-		return true
-	end
-	return state == "rented" and plot:GetAttribute("ShopClosed") ~= true
+	return (tonumber(plot:GetAttribute("OwnerUserId")) or 0) ~= 0
 end
 
 -- 내가 그 가게 안(막이 안쪽)에 있나
