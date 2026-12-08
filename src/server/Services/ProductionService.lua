@@ -98,7 +98,8 @@ local function recomputeSoda(rec, samples)
 	if type(samples) ~= "table" or #samples < 3 then
 		return
 	end
-	-- 1263: 처음 빠르게(zone 3)까지 올리는 가속 구간(앞쪽 느린 표본)은 안 셈. 한 번도 빠르지 않으면 0
+	-- 1263: 처음 빠르게(zone 3)까지 올리는 가속 구간(앞쪽 느린 표본)은 Config.Soda.rampForgive초 분량까지 안 셈
+	local skip = math.floor((Config.Soda.rampForgive or 0) / (Config.Soda.sampleEvery or 0.15) + 0.5)
 	local n, fast, seenFast = 0, 0, false
 	for i, s in ipairs(samples) do
 		if i > Config.Server.maxSamples then
@@ -107,7 +108,9 @@ local function recomputeSoda(rec, samples)
 		if type(s) == "table" then
 			local fastNow = num(s[1], 1, 3, 1) == 3
 			seenFast = seenFast or fastNow
-			if seenFast then
+			if not seenFast and skip > 0 then
+				skip -= 1
+			else
 				n += 1
 				if fastNow then
 					fast += 1
@@ -115,7 +118,9 @@ local function recomputeSoda(rec, samples)
 			end
 		end
 	end
-	rec.fastFrac = n > 0 and fast / n or 0
+	if n > 0 then
+		rec.fastFrac = fast / n
+	end
 end
 
 -- 반환: records(정리된 것) 또는 nil, 이유

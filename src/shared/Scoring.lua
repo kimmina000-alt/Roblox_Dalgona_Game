@@ -61,7 +61,7 @@ end
 
 function Scoring.pour(r)
 	-- 가운데 30 · 동그랗게 55 · 다 부음 15
-	local s = 30 * Scoring.pourCenter(r) + 55 * Scoring.pourShape(r) + 15 * c01(1 - r.remain / 0.15)
+	local s = 30 * Scoring.pourCenter(r) + 55 * Scoring.pourShape(r) + 15 * c01(1 - math.max(0, r.remain - (Config.Pour.remainFull or 0)) / 0.15)
 	-- 길쭉하면 틀이 안 맞아 전체 감점
 	s *= 0.5 + 0.5 * c01(1 - ((r.spread or 1) - 1.15) / 0.65)
 	return math.clamp(s, 0, 100)
