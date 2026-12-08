@@ -58,14 +58,21 @@ end
 local gui = UI.screen("OrderUi", 7, playerGui)
 local root = UI.root(gui)
 local fit = UI.fitter(root)
-local win, body = UI.window({ Name = "Window", Title = "주문 계산", Position = UDim2.new(0.5, 0, 0.5, 8), Size = UDim2.fromOffset(560, 300), ZIndex = 10, Parent = root })
-fit(win, 560, 320)
+-- 1265 사용자 "주문 계산 창 너무 커" (폰 사진): 창·글씨·버튼을 모두 약 0.78배로 (예전 560×300, 글씨 22/17/20, 버튼 240×60·22).
+-- 긴 주문 줄·안내 줄은 칸 안에서만 작아짐 (TextScaled + 예전 비율의 최대 크기)
+local win, body = UI.window({ Name = "Window", Title = "주문 계산", Position = UDim2.new(0.5, 0, 0.5, 8), Size = UDim2.fromOffset(440, 236), ZIndex = 10, Parent = root })
+fit(win, 440, 252)
 body.Size = UDim2.new(1, -28, 1, -34 - 14 - 26)
-local orderL = UI.text({ Text = "", Position = UDim2.fromOffset(16, 14), Size = UDim2.new(1, -32, 0, 30), TextSize = 22, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body })
-local leftL = UI.text({ Text = "", Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 24), TextSize = 17, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body })
-local matchL = UI.text({ Text = "", Position = UDim2.fromOffset(16, 84), Size = UDim2.new(1, -32, 0, 28), TextSize = 20, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, ZIndex = 12, Parent = body })
-local giveBtn = UI.button({ Text = "계산하기", Color = C.green, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(240, 60), TextSize = 22, ZIndex = 12, Parent = body })
-local msg = UI.text({ Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 20, 1, -8), Size = UDim2.new(1, -40, 0, 22), TextSize = 16, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = win })
+local function capText(t, max)
+	t.TextScaled = true
+	new("UITextSizeConstraint", { MaxTextSize = max, MinTextSize = 9, Parent = t })
+	return t
+end
+local orderL = capText(UI.text({ Text = "", Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 26), TextSize = 18, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body }), 18)
+local leftL = UI.text({ Text = "", Position = UDim2.fromOffset(12, 38), Size = UDim2.new(1, -24, 0, 20), TextSize = 14, TextColor3 = C.cream, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body })
+local matchL = capText(UI.text({ Text = "", Position = UDim2.fromOffset(12, 64), Size = UDim2.new(1, -24, 0, 24), TextSize = 16, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = body }), 16)
+local giveBtn = UI.button({ Text = "계산하기", Color = C.green, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(190, 48), TextSize = 18, ZIndex = 12, Parent = body })
+local msg = UI.text({ Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -6), Size = UDim2.new(1, -32, 0, 18), TextSize = 13, TextColor3 = C.white, Outline = C.woodDark, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12, Parent = win })
 
 local function setMsg(text, good)
 	msg.Text = text
