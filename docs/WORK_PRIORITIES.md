@@ -192,7 +192,7 @@
 
 **묶음 1282 끝남** (main 45d64fe fast-forward, 도구 tools/studio/trees_1282.lua만, Studio 144개 체크섬 132292624, 장소 v393): 사용자 "게임에 쓸 나무 3d 에셋 찾아서 후보 가지고 올 것" → 후보 9개 보고(노트 1282-tree-candidates.html), 사용자 "KayKit 진행" → KayKit Forest Nature Pack 무료판(CC0, KayKit_Forest_Nature_Pack_1.0_FREE.zip 6.1MB, 사용자 "받아도 돼" 뒤 $0 경로로 받음, 레퍼런스/trees_1282, 커밋 안 함). 10그루(벚 3·초록 3·소나무 4)를 팔레트로 칠함(벚 #F2B8C6, 초록 #7FA56A, 소나무 세이지 #6F8975, 줄기 #C77533). 사용자가 Studio로 가져옴 → ServerStorage.Assets.Trees1282. 마을 40그루 전부 교체(벚 24·초록 16), 키는 옛 나무 1:1(처음 평균 52로 너무 커서 고침), 충돌 PreciseConvexDecomposition, edit_preview 다시 돌림. 백업 Backup_1282_Trees. Workspace의 큰 "Scene"(5단계 glb ×1, Anchored 꺼짐)은 사용자 답 "ServerStorage로 보관" → ServerStorage.Stage5Glb_1208_x1_Unused로 옮겨 저장.
 
-**묶음 1283 끝남** (에셋만, 스크립트 = main 45d64fe 체크섬 132292624, 장소 v396): 사용자 "광장 중앙에 있는 나무도 수정" — 옛 Plaza.Trunk + Blossom 공 7개 → Plaza.CenterTree = Trees1282 Cherry_1C, 키 20.3 → 22.3(×1.1), 화단 가운데, 줄기 주황, 충돌 PreciseConvexDecomposition, 겹침 0. 백업 Backup_1283_PlazaTree, edit_preview 다시 돌림. Trees 밖 옛 나무는 이것뿐. 남은 장식(사용자에게 묻는 중): 광장 화분 6곳 둥근 잎, 가운데 화단 꽃 46, 2층 업그레이드 공장 풀숲.
+**묶음 1283 끝남** (에셋만, 스크립트 = main 45d64fe 체크섬 132292624, 장소 v396): 사용자 "광장 중앙에 있는 나무도 수정" — 옛 Plaza.Trunk + Blossom 공 7개 → Plaza.CenterTree = Trees1282 Cherry_1C, 키 20.3 → 22.3(×1.1), 화단 가운데, 줄기 주황, 충돌 PreciseConvexDecomposition, 겹침 0. 백업 Backup_1283_PlazaTree, edit_preview 다시 돌림. Trees 밖 옛 나무는 이것뿐. 남은 장식은 사용자 답 "그대로 둠": 광장 화분 6곳 둥근 잎, 가운데 화단 꽃 46, 2층 업그레이드 공장 풀숲.
 
 **다음 큰 후보** (사용자 답 대기): 로고·썸네일·아이콘 / 게임패스·출시 체크리스트 / 인트로·장보기 도구 칸 확인 / 첫 안내 '재고 떨어져 슈퍼 가기'(사용자 나중 할 일).
 
