@@ -281,6 +281,9 @@ local function buildBubble(plot)
 		StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0),
 		MaxDistance = 80,
 		LightInfluence = 0,
+		-- 1271 사용자 "투명도 삭제" (폰 사진: 주문 글씨·별·막대 사이로 뒤 작업대가 비침): 글씨·별은 원래 불투명(투명도 0)인데,
+		-- 3D 깊이로 그려져서 뒤 작업대 도구의 만화 외곽선(Toon Highlight)·화로가 말풍선 위에 겹쳐 그려졌음 → 다른 3D보다 항상 위에
+		AlwaysOnTop = true,
 		Active = true,
 		ResetOnSpawn = false,
 		Adornee = headOf(guest),
