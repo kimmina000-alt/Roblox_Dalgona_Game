@@ -5,7 +5,8 @@
 --   - Workspace.DalgonaVillage.Trees 의 옛 나무(Trunk + Crown 3개 = 1그루, 40그루)를 전부 새 나무로 바꿈
 --   - 옛 분홍 크라운 자리 = Cherry_1A/1B/1C, 초록 자리 = Green_1A/2D/2E·Pine_3B/3C/4A/4B 섞기
 --   - 가까운 나무(NEAR 안)와 같은 종류가 겹치지 않게 고르고, 돌림·크기를 살짝 다르게 (Random 씨앗 1282 = 다시 돌려도 같음)
---   - 크기: 옛 나무 키 약 16 → 새 나무 키 평균 TARGET_H (×3~3.5), 원래 키 차이는 SPREAD 만큼만 남김
+--   - 크기: 옛 나무 그루마다 키(줄기 밑 ~ 가장 높은 크라운 꼭대기, 14.2 / 16.5)에 1:1로 맞춤 (땅 위 보이는 키)
+--     (12-10 처음엔 평균 52(×3.25)로 했다가 PM/사용자 "가게·슈퍼보다 훨씬 커서 광장을 덮음" → 옛 키 그대로)
 --   - 바닥: 옛 줄기 자리에서 아래로 쏜 광선이 닿은 땅, 뿌리(glb 원점 아래 약 6%)는 땅속으로
 --   - Anchored, CanCollide 는 옛 나무와 같게(켜짐)
 --   - 끝나면 줄기·크라운이 다른 부품(길 표시·울타리·벤치·가로등·건물)과 겹치는 나무를 적어 돌려줌
@@ -18,13 +19,11 @@ assert(v, "DalgonaVillage 없음")
 local src = SS:FindFirstChild("Assets") and SS.Assets:FindFirstChild("Trees1282")
 assert(src, "ServerStorage.Assets.Trees1282 없음 (사용자 3D 가져오기 먼저)")
 
-local TARGET_H = 52 -- 평균 키 (옛 16 × 약 3.25)
-local SPREAD = 0.45 -- 원래 키 차이를 얼마나 남길지 (0 = 모두 같은 키, 1 = 원래 비율 그대로)
-local JITTER = 0.08 -- 크기 ±8%
+local JITTER = 0 -- 키는 옛 나무와 1:1 (돌림만 다르게). 값을 넣으면 ±비율
 local NEAR = 48 -- 이 거리 안의 나무와는 다른 종류
 local ROOT_SINK = 0.06 -- 키의 6% 만큼 땅속 (glb 뿌리 깊이)
--- 겹침 검사로 줄인 나무 (번호 = 옛 나무 차례): 11 = 2층 (150,968) 잎이 업그레이드 공장·3층 난간에 닿음, 24 = (-75,848) 잎이 문방구 지붕에 닿음
-local SHRINK = { [11] = 0.75, [24] = 0.85 }
+-- 겹침 검사로 줄일 나무 (번호 = 옛 나무 차례, 예: [11] = 0.75). 옛 키 1:1이면 겹침 없어 비어 있음
+local SHRINK = {}
 
 local CHERRY = { "Tree1282_Cherry_1A", "Tree1282_Cherry_1B", "Tree1282_Cherry_1C" }
 local GREEN = {
@@ -60,9 +59,11 @@ assert(old, "백업 안 Trees 없음")
 local spots, cur = {}, nil
 for _, c in ipairs(old:GetChildren()) do
 	if c:IsA("BasePart") and c.Name == "Trunk" then
-		cur = { trunk = c }
+		cur = { trunk = c, oldH = 0 }
 		table.insert(spots, cur)
-	elseif cur and c:IsA("BasePart") and c.Name == "Crown" and cur.cherry == nil then
+	elseif cur and c:IsA("BasePart") and c.Name == "Crown" then
+		cur.oldH = math.max(cur.oldH, c.Position.Y + c.Size.Y / 2 - (cur.trunk.Position.Y - cur.trunk.Size.X / 2))
+		if cur.cherry ~= nil then continue end
 		cur.cherry = c.Color.R > c.Color.G
 	end
 end
@@ -154,8 +155,8 @@ for i, s in ipairs(spots) do
 		end
 	end
 
-	local h = baseH[name]
-	local wantH = TARGET_H * (h / avgH) ^ SPREAD * (1 + rng:NextNumber(-JITTER, JITTER)) * (SHRINK[i] or 1)
+	local h = baseH[name] * (1 - ROOT_SINK) -- 땅 위 보이는 키
+	local wantH = s.oldH * (1 + rng:NextNumber(-JITTER, JITTER)) * (SHRINK[i] or 1)
 	m:ScaleTo(m:GetScale() * wantH / h)
 	-- 원점(줄기 밑동)을 옛 줄기 자리에, 돌림은 아무렇게
 	local yaw = math.rad(rng:NextNumber(0, 360))
