@@ -3,7 +3,7 @@
 --   마을 모양 = 편집 화면 Workspace.DalgonaVillage (tools/studio/village_1253.lua가 만듦, 사용자가 옮기고 고칠 수 있음):
 --     Sites.Site1~6   개인 부지 6칸의 가게 자리 (바닥 가운데, 앞 -Z = 광장 쪽). 가게 1~5단계는 StoreGrowthService가 놓음.
 --     Spots.Cart1~6   그 부지 리어카 자리 (바닥 가운데, 앞 -Z)
---     Spots.Sign1~6   부지 번호 간판 (SurfaceGui 글 OwnerLabel에 주인 이름)
+--     Spots.Sign1~6   (1277 사용자 "표지판 삭제"로 없앰. 있으면 예전처럼 SurfaceGui 글 OwnerLabel에 주인 이름)
 --     Spots.MarketSpot / StationerySpot   공용 슈퍼·문방구 자리 (바닥 가운데, 앞 -Z = 광장 쪽)
 --     Spots.VillageSpawn   마을 입구 (순간이동 도착), Spots.GatePortal = 마을 입구 [골목으로]·[내 가게로] 버튼
 --     Spots.AlleyPortal    골목 쪽 [달고나 마을] 버튼 (스폰 옆)

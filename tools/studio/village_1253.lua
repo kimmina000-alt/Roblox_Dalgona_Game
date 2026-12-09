@@ -313,19 +313,8 @@ for i = 1, 6 do
 	-- 리어카 자리 (가게 옆, 리어카 길이가 앞뒤로)
 	local cartCF = siteCF * CFrame.new(-(61 / 2 + 4.2), 0, -4) * CFrame.Angles(0, math.pi / 2, 0)
 	marker("Spots", "Cart" .. i, Vector3.new(16.5, 0.4, 6.2), cartCF * CFrame.new(0, 0.6, 0), hex("5AC8FF"))
-	-- 부지 간판 (앞 오른쪽 귀퉁이, 광장 쪽을 봄)
-	local signCF = pcf * CFrame.new(PAD_WIDTH / 2 - 4, 0, -PAD_DEPTH / 2 + 2)
-	part(g, "SignPost", Vector3.new(0.7, 7, 0.7), signCF * CFrame.new(-2.6, 3.5, 0), C.walnut, Enum.Material.Wood)
-	part(g, "SignPost", Vector3.new(0.7, 7, 0.7), signCF * CFrame.new(2.6, 3.5, 0), C.walnut, Enum.Material.Wood)
-	local board = part("Spots", "Sign" .. i, Vector3.new(7, 3.6, 0.4), signCF * CFrame.new(0, 6, 0), C.cream, Enum.Material.Wood)
-	local t = label(board, Enum.NormalId.Front, tostring(i) .. "  달고나 가게", C.ink, C.cream)
-	t.Size = UDim2.fromScale(1, 0.55)
-	local o = label(board, Enum.NormalId.Front, "빈 부지", C.teal, nil, Enum.Font.GothamBold)
-	o.Name = "OwnerLabel"
-	o.Parent.Name = "OwnerGui"
-	o.Position = UDim2.fromScale(0, 0.5)
-	o.Size = UDim2.fromScale(1, 0.5)
-	ball(g, "NumberBadge", 2, (signCF * CFrame.new(-3.3, 7.6, -0.3)).Position, C.red)
+	-- 1277 사용자 "각 부지에 표지판 삭제": 부지 간판(SignPost·Sign<i>·NumberBadge)은 안 만듦.
+	-- 주인 이름은 성장 가게 건물 간판(StoreGrowthService setSign)에 나옴. 코드(PlotService·VillageService)는 Sign<i>이 없어도 됨
 	local _ = sx, z
 	-------------------------------------------------- 1258 가게 뒤: 공장 부지·납품 자리·트럭 길 + 자리 표시 (노트 1258-spots.md A)
 	-- pcf 로컬: -Z = 광장, +Z = 마을 바깥. 가게 자리 뒷면 = 로컬 z 20.5
