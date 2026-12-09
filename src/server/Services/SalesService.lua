@@ -1591,8 +1591,25 @@ local function stageSpot(index, name)
 	local p = m and m:FindFirstChild(name, true)
 	return (p and p:IsA("BasePart")) and p or nil
 end
+-- 1274 (사용자 사진: 병아리 손님이 이상하게 보임): 성장 4단계 가게 모델의 Spot_* 바닥이 실제 바닥(Pad 윗면)보다
+-- 0.48 stud 낮게 놓여 있어 손님이 바닥에 박혔음 (다리 짧은 병아리는 다리가 다 묻힘) → 표시 부품 바닥 위아래 1.5 안의
+-- 실제로 밟는 면(CanCollide, 플레이어 캐릭터 제외)에 맞춤. 못 찾으면 예전처럼 표시 부품 바닥.
+local function groundAt(pos)
+	local ex = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then
+			table.insert(ex, pl.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ex
+	params.RespectCanCollide = true
+	local r = workspace:Raycast(pos + Vector3.new(0, 1.5, 0), Vector3.new(0, -3, 0), params)
+	return r and Vector3.new(pos.X, r.Position.Y, pos.Z) or pos
+end
 local function spotBottom(p)
-	return (p.CFrame * CFrame.new(0, -p.Size.Y / 2, 0)).Position
+	return groundAt((p.CFrame * CFrame.new(0, -p.Size.Y / 2, 0)).Position)
 end
 local function flatLook(p)
 	local l = Vector3.new(p.CFrame.LookVector.X, 0, p.CFrame.LookVector.Z)
