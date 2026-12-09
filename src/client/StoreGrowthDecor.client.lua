@@ -169,12 +169,20 @@ local function groupShown(gid)
 	if R.SPLIT_OF[gid] then
 		return hasSplit()
 	end
+	-- 1277: 파라솔 1·2·진열장 테두리는 지금 건물에 그 부품이 있을 때만 (한 줄 9칸 안)
+	local need = R.ONLY_IF_PRESENT and R.ONLY_IF_PRESENT[gid]
+	if need and folder and folder:FindFirstChild("Stage" .. tostring(st and st.stage)) then
+		return groupPresent(need)
+	end
 	return true
 end
 
 refreshColors = function()
 	if not groupShown(curGroup) then
 		curGroup = R.SPLIT_OF[curGroup] or curGroup -- 내벽 버튼이 없어지면 벽으로
+		if not groupShown(curGroup) then
+			curGroup = R.GROUPS[1].id -- 1277: 파라솔·진열장 버튼이 없는 단계면 첫 버튼(나무)으로
+		end
 	end
 	local split = hasSplit()
 	for gid, b in pairs(groupBtns) do
@@ -227,7 +235,7 @@ refreshColors = function()
 			name = g.name
 		end
 	end
-	groupHint.Text = groupPresent(curGroup) and (name .. " 색을 골라요. 가게가 커져도 그대로예요")
+	groupHint.Text = groupPresent((R.ONLY_IF_PRESENT and R.ONLY_IF_PRESENT[curGroup]) or curGroup) and (name .. " 색을 골라요. 가게가 커져도 그대로예요")
 		or (name .. " 부품은 이 단계에 없어요. 골라 두면 다음 단계에서 칠해져요")
 end
 

@@ -405,6 +405,16 @@ PlayerDataService.MIGRATIONS = {
 		-- v25 → v26 (2026-12-08 묶음 1263 "백점 달고나"): 도감 collection[id].bq = 손으로 만든 최고 점수.
 		-- 예전 판 점수는 저장에 없어서 모름 → 비워 두고 지금부터 셈 (옮길 것 없음)
 	end,
+	[27] = function(data)
+		-- v26 → v27 (2026-12-09 묶음 1277 사용자 "꾸미기에서 파라솔 색상 색상1, 색상2로"): 파라솔 갓이 두 색 줄무늬로.
+		-- 예전에는 파라솔 한 색(colors.parasol)이 갓 전체를 칠했음 → 색 1 = 그 색 그대로, 색 2(parasol2)도 같은 번호로 넣어 겉모습이 안 바뀌게.
+		-- 진열장 테두리 색(caseMetal)은 새 칸이라 옮길 것 없음 (안 골랐으면 원래 모습)
+		local dec = type(data.storeDecor) == "table" and data.storeDecor or nil
+		local cols = dec and type(dec.colors) == "table" and dec.colors or nil
+		if cols and cols.parasol ~= nil and cols.parasol2 == nil then
+			cols.parasol2 = cols.parasol
+		end
+	end,
 }
 
 local JOB_ID = (game.JobId ~= "" and game.JobId) or ("studio-" .. HttpService:GenerateGUID(false))

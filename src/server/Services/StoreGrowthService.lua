@@ -207,6 +207,50 @@ end
 
 ---------------------------------------------------------------- 색·간판
 local warnedSA = false
+
+-- 1277 파라솔 두 색: 갓(MatGroup parasol인 Cone… 메시)에 줄무늬 마스크 SurfaceAppearance(AlphaMode Overlay)를 붙임.
+--   마스크 흰 조각 = SurfaceAppearance.Color(색 1), 투명 조각 = 부품 Color(색 2). 둘 다 안 골랐으면 떼고 원래 모습.
+--   마스크 = ServerStorage.Assets.Decor1277.ParasolStripe (3D 세션이 넣음, 2단계 갓 UV 기준 8조각 번갈아, 레퍼런스/tex_1277)
+local warnedStripe = false
+local function isCanopy(d)
+	return d:IsA("MeshPart") and (d:GetAttribute("ParasolCanopy") == true or d.Name:match("^Cone") ~= nil)
+end
+local function paintCanopy(d, colors)
+	local c1 = R.color("parasol", R.pick(colors, "parasol"))
+	local c2 = R.color("parasol2", R.pick(colors, "parasol2"))
+	local sa = d:FindFirstChild("ParasolStripe")
+	if not (c1 or c2) then
+		if sa then
+			sa:Destroy()
+		end
+		d.Color = d:GetAttribute("OrigColor")
+		d.TextureID = d:GetAttribute("OrigTex") or d.TextureID
+		return
+	end
+	if not sa then
+		local assets = ServerStorage:FindFirstChild("Assets")
+		local holder = assets and assets:FindFirstChild("Decor1277")
+		local tpl = holder and holder:FindFirstChild("ParasolStripe")
+		if tpl then
+			sa = tpl:Clone()
+			sa.Name = "ParasolStripe"
+			sa.Parent = d
+		elseif not warnedStripe then
+			warnedStripe = true
+			warn("[StoreGrowth] Assets.Decor1277.ParasolStripe 없음 → 파라솔 갓은 색 1 한 색으로")
+		end
+	end
+	if sa then
+		pcall(function()
+			sa.Color = c1 or R.PARASOL_DEFAULT
+		end)
+		d.Color = c2 or R.PARASOL_DEFAULT
+	else
+		d.Color = c1 or c2
+		d.TextureID = ""
+	end
+end
+
 local function paint(m, colors)
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") then
@@ -219,7 +263,9 @@ local function paint(m, colors)
 						d:SetAttribute("OrigTex", d.TextureID)
 					end
 				end
-				if R.KEEP_TEXTURE[g] then
+				if g == "parasol" and isCanopy(d) then
+					paintCanopy(d, colors)
+				elseif R.KEEP_TEXTURE[g] then
 					-- 나뭇결 살리고 색만 (1230 3차): SurfaceAppearance.Color로 물들임. 3D 세션이 넣은 SurfaceAppearance가 있으면 그걸,
 					-- 없으면 TextureID로 하나 만들어 봄 (ColorMap을 코드로 못 넣으면 텍스처 그대로 두고 칠하지 않음)
 					local sa = d:FindFirstChildOfClass("SurfaceAppearance")
