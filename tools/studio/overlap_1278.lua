@@ -1,10 +1,13 @@
 -- 1278 사용자 "안 겹치게 위치 이동" (1277 부지 옮기기 후속, 2026-12-10)
--- 부지마다 앞 모서리 파라솔 탁자(TableTop·TableLeg·ParasolPole·Parasol·ParasolTop)와 리어카 자리(Spots.Cart<i>·PreviewCart<i>)가
--- 옆 울타리(FenceRail)에 너무 붙어 있어서 (파라솔 갓 끝 ↔ 울타리 2.5, 펼친 리어카 ↔ 울타리 0.2) 위에서 보면 울타리에 걸쳐 보임
--- → 가장 가까운 울타리에서 부지 안쪽(울타리 수직 방향)으로 밀어 틈을 PARASOL_GAP·CART_GAP 이상으로.
+-- 겹침 표(6부지 × 1~5단계 가게·리어카·기계·손님·공장·납품 자리 vs 모든 울타리·남의 부지·길)에서 실제 겹침은 0.
+-- 걸쳐 보인 건 부지마다 앞 모서리 파라솔 탁자(TableTop·TableLeg·ParasolPole·Parasol·ParasolTop): 갓 끝 ↔ 옆 울타리 2.5 (1253부터 그대로)
+-- 그리고 리어카 자리(Spots.Cart<i>·PreviewCart<i>, 접은 리어카 폭 6.2): 울타리 0.7
+-- → 가장 가까운 울타리에서 부지 안쪽(울타리 수직 방향)으로 밀어 파라솔은 틈 8, 리어카는 울타리 1.3 · 5단계 지붕 1.6 가운데로.
+-- 부지 6(1277에서 3과 같은 방향으로 돌림)은 파라솔이 부지 5 앞 울타리 끝과 5.3이라 안쪽(+X)으로 5.5 더.
 -- 실행: Studio 편집 화면 Command Bar / MCP execute_luau. 마을 속성 Layout1278이면 건너뜀. 백업 ServerStorage.Backup_1278_Overlap
 local PARASOL_GAP = 8 -- 갓(반지름 4) 끝 ↔ 울타리
-local CART_GAP = 2.5 -- 펼친 리어카(폭 7.3) 옆 ↔ 울타리
+local CART_HALF = 3.1 -- 접은 리어카(Cart1Stand) 반폭
+local CART_GAP = 1.6 -- 울타리 ↔ 리어카 (반대쪽 5단계 지붕과 거의 같은 틈)
 
 local v = workspace:FindFirstChild("DalgonaVillage")
 assert(v, "DalgonaVillage 없음")
@@ -64,22 +67,30 @@ for i = 1, 6 do
 		-- 파라솔 탁자 (같은 자리 세운 원기둥 5개)
 		local par = plot:FindFirstChild("Parasol")
 		if par then
-			local off = push(fs, par.Position, par.Size.Z / 2, PARASOL_GAP)
-			if off.Magnitude > 0.01 then
-				for _, nm in ipairs({ "TableTop", "TableLeg", "ParasolPole", "Parasol", "ParasolTop" }) do
-					for _, c in ipairs(plot:GetChildren()) do
-						if c.Name == nm and c:IsA("BasePart") and (Vector3.new(c.Position.X, 0, c.Position.Z) - Vector3.new(par.Position.X, 0, par.Position.Z)).Magnitude < 1 then
-							c.CFrame = c.CFrame + off
-						end
+			local pp = Vector3.new(par.Position.X, 0, par.Position.Z)
+			local parts = {}
+			for _, nm in ipairs({ "TableTop", "TableLeg", "ParasolPole", "Parasol", "ParasolTop" }) do
+				for _, c in ipairs(plot:GetChildren()) do
+					if c.Name == nm and c:IsA("BasePart") and (Vector3.new(c.Position.X, 0, c.Position.Z) - pp).Magnitude < 1 then
+						table.insert(parts, c)
 					end
+				end
+			end
+			local off = push(fs, par.Position, par.Size.Z / 2, PARASOL_GAP)
+			if i == 6 then
+				off += Vector3.new(5.5, 0, 0) -- 부지 5 앞 울타리 끝에서 떨어지게
+			end
+			if off.Magnitude > 0.01 then
+				for _, c in ipairs(parts) do
+					c.CFrame = c.CFrame + off
 				end
 				table.insert(moved, string.format("Plot%d 파라솔 +(%.1f,%.1f)", i, off.X, off.Z))
 			end
 		end
-		-- 리어카 자리 + 미리보기 리어카 (펼친 리어카 반폭 3.65)
+		-- 리어카 자리 + 미리보기 리어카
 		local cart = v.Spots:FindFirstChild("Cart" .. i)
 		if cart then
-			local off = push(fs, cart.Position, 3.65, CART_GAP)
+			local off = push(fs, cart.Position, CART_HALF, CART_GAP)
 			if off.Magnitude > 0.01 then
 				cart.CFrame = cart.CFrame + off
 				local pv = v:FindFirstChild("PreviewCart" .. i, true)
