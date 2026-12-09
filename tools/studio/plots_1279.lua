@@ -87,7 +87,7 @@ if not v:GetAttribute("Layout1279") then
 end
 
 -- 1279 2차 (사용자 "둘 다 해", 2026-12-10). 마을 속성 Layout1279b, 백업 ServerStorage.Backup_1279b_Plaza
---  ① 광장 가운데 무리(z 700~845: 둥근 벤치·벚꽃·깃발 줄·가로등·벤치·화분·바닥 표시 + 바닥 PlazaRing·PlazaInner)를 +Z 8
+--  ① 광장 가운데 무리(z 700~845: 둥근 벤치·벚꽃·깃발 줄·가로등·벤치·화분·바닥 표시 + 바닥 PlazaRing·PlazaInner)를 +Z 16 → 가운데 z 806 = 위아래 부지(1·2, 4·5) 사이 정가운데
 --     (입구 문 쪽 화분·가로등 z 612·630, 슈퍼·문방구 앞 가로등 z 855는 그대로)
 --  ② 부지 3↔2, 6↔5 사이 새 잔디 띠(z 706~724)에 나무 한쪽 3그루 (x ±120·150·180, z 715), 빈 땅 나무 (±118,695)(±165,698)를 번갈아 복제
 if not v:GetAttribute("Layout1279b") then
@@ -96,7 +96,7 @@ if not v:GetAttribute("Layout1279b") then
 		b.Name = "Backup_1279b_Plaza"
 		b.Parent = SS
 	end
-	local PZ = 8
+	local PZ = 16 -- 줄 1·2(또는 4·5) 사이 = z 806 (예전 790)
 	for _, c in ipairs(v.Plaza:GetDescendants()) do
 		if c:IsA("BasePart") and c.Position.Z >= 700 and c.Position.Z <= 845 then
 			c.CFrame = CFrame.new(0, 0, PZ) * c.CFrame
@@ -141,6 +141,6 @@ if not v:GetAttribute("Layout1279b") then
 		end
 	end
 	v:SetAttribute("Layout1279b", true)
-	res ..= ", 광장 +8, 띠 나무 6"
+	res ..= ", 광장 +16, 띠 나무 6"
 end
 return res
