@@ -85,6 +85,12 @@ for _, c in ipairs(v.Plaza:GetDescendants()) do
 		moved += 1
 	end
 end
+-- 입구 문 쪽 화분 2개(x ±24, z 612)는 새 부지 3·6 공장 뒤뜰 모서리에 걸려서 입구 길 안쪽으로 6칸
+for _, c in ipairs(v.Plaza:GetDescendants()) do
+	if c:IsA("BasePart") and c.Position.Z < 650 and math.abs(c.Position.X) >= 19 and math.abs(c.Position.X) <= 29 then
+		c.CFrame = CFrame.new(c.Position.X > 0 and -6 or 6, 0, 0) * c.CFrame
+	end
+end
 for _, n in ipairs({ "PlazaRing", "PlazaInner" }) do
 	local g = v.Ground:FindFirstChild(n)
 	if g then
@@ -92,38 +98,77 @@ for _, n in ipairs({ "PlazaRing", "PlazaInner" }) do
 	end
 end
 
--- 5) 옛 부지 3·6 자리 바깥 빈 땅 (x ±105~205, z 590~706): 사용자 "잔디와 나무" → 바닥은 원래 잔디(Ground.Grass), 나무 6그루씩
---    나무 = Trees 안 나무 모델 하나를 복제 (돌아가며), 이름 Tree1277_<n>
-local kinds = {}
-for _, c in ipairs(v.Trees:GetChildren()) do
-	if c:IsA("Model") and #kinds < 4 then
-		table.insert(kinds, c)
+-- 5) 나무 (Trees = 나무마다 Trunk + Crown 3개, 낱 부품 4개씩 차례로)
+--    - 새 부지 3·6 자리에 걸리는 나무(|x| 50~90, z 590~710)는 옛 부지 3·6 자리 바깥 빈 땅으로 옮김
+--    - 부지 1·2·4·5 줄 사이 광장 가장자리 나무(|x| 70~90, z 760~850)는 부지와 같이 +8
+--    - 빈 땅 (x ±105~205, z 590~706): 사용자 "잔디와 나무" → 바닥은 원래 잔디(Ground.Grass), 한쪽에 나무 6그루가 되게 복제해서 채움
+local kids = v.Trees:GetChildren()
+local trees = {}
+local cur
+for _, c in ipairs(kids) do
+	if c:IsA("BasePart") and c.Name == "Trunk" then
+		cur = { c }
+		table.insert(trees, cur)
+	elseif cur and c:IsA("BasePart") then
+		table.insert(cur, c)
 	end
 end
-local SPOTS = { { 125, 612 }, { 165, 608 }, { 192, 640 }, { 140, 660 }, { 180, 690 }, { 120, 700 } }
-local n = 0
-if #kinds > 0 then
-	for _, s in ipairs({ 1, -1 }) do
-		for k, p in ipairs(SPOTS) do
-			n += 1
-			local src = kinds[(n - 1) % #kinds + 1]
-			local t = src:Clone()
-			t.Name = "Tree1277_" .. n
-			local _, size = src:GetBoundingBox()
-			local piv = src:GetPivot()
-			local cf, _ = src:GetBoundingBox()
-			local bottomY = cf.Y - size.Y / 2
-			local off = piv.Position - Vector3.new(cf.X, bottomY, cf.Z) -- 기준점 ↔ 바닥 가운데
-			t:PivotTo(CFrame.new(s * p[1], 0, p[2]) * CFrame.Angles(0, math.rad(k * 53), 0) * CFrame.new(off) * piv.Rotation)
-			for _, d in ipairs(t:GetDescendants()) do
-				if d:IsA("BasePart") then
-					d.Anchored = true
-				end
-			end
-			t.Parent = v.Trees
+local function moveTree(tr, to)
+	local base = tr[1].Position
+	for _, p in ipairs(tr) do
+		p.CFrame = CFrame.new(to.X - base.X, 0, to.Z - base.Z) * p.CFrame
+		p.Anchored = true
+	end
+end
+local FREE = {
+	{ 125, 615 }, { 185, 625 }, { 140, 655 }, { 190, 668 }, { 118, 695 }, { 165, 698 },
+}
+local used = { [1] = 0, [-1] = 0 }
+local function nextSpot(s)
+	used[s] += 1
+	local f = FREE[used[s]]
+	return f and Vector3.new(s * f[1], 0, f[2])
+end
+local relocated, shifted, cloned = 0, 0, 0
+local sample = nil
+for _, tr in ipairs(trees) do
+	local p = tr[1].Position
+	local ax = math.abs(p.X)
+	local s = p.X >= 0 and 1 or -1
+	if ax >= 50 and ax <= 90 and p.Z >= 590 and p.Z <= 710 then
+		local to = nextSpot(s)
+		if to then
+			moveTree(tr, to)
+			relocated += 1
 		end
+	elseif ax >= 70 and ax <= 90 and p.Z >= 760 and p.Z <= 850 then
+		moveTree(tr, p + Vector3.new(0, 0, 8))
+		shifted += 1
+	end
+	sample = sample or tr
+end
+for _, s in ipairs({ 1, -1 }) do
+	while used[s] < #FREE do
+		local to = nextSpot(s)
+		local copy = {}
+		for _, part in ipairs(sample) do
+			local c = part:Clone()
+			c.Parent = v.Trees
+			table.insert(copy, c)
+		end
+		moveTree(copy, to)
+		cloned += 1
+	end
+end
+moved += relocated + shifted + cloned
+
+-- 6) 돌린 부지 3·6의 손님 나타나는/사라지는 자리 중 바깥쪽(|x| 94, z 720)은 옆 부지 2·5 판 모서리라 광장 쪽 (±80, 726)으로
+for _, n in ipairs({ "CustomerSpawn3", "CustomerExit3", "CustomerSpawn6", "CustomerExit6" }) do
+	local p = v.Spots:FindFirstChild(n)
+	if p and math.abs(p.Position.X) > 90 then
+		p.CFrame = CFrame.new(p.Position.X > 0 and 80 or -80, p.Position.Y, 726) * p.CFrame.Rotation
 	end
 end
 
 v:SetAttribute("Layout1277", true)
-return "moved " .. moved
+return string.format("moved %d (trees relocated %d shifted %d cloned %d)", moved, relocated, shifted, cloned)
