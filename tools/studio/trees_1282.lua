@@ -23,6 +23,8 @@ local SPREAD = 0.45 -- 원래 키 차이를 얼마나 남길지 (0 = 모두 같�
 local JITTER = 0.08 -- 크기 ±8%
 local NEAR = 48 -- 이 거리 안의 나무와는 다른 종류
 local ROOT_SINK = 0.06 -- 키의 6% 만큼 땅속 (glb 뿌리 깊이)
+-- 겹침 검사로 줄인 나무 (번호 = 옛 나무 차례): 11 = 2층 (150,968) 잎이 업그레이드 공장·3층 난간에 닿음, 24 = (-75,848) 잎이 문방구 지붕에 닿음
+local SHRINK = { [11] = 0.75, [24] = 0.85 }
 
 local CHERRY = { "Tree1282_Cherry_1A", "Tree1282_Cherry_1B", "Tree1282_Cherry_1C" }
 local GREEN = {
@@ -139,7 +141,7 @@ for i, s in ipairs(spots) do
 		p.Parent = m
 		m.PrimaryPart = p
 	end
-	m.Name = string.format("Tree%02d_%s", i, name:gsub("^Tree1282_", ""))
+	m.Name = string.format("Tree%02d_%s", i, (name:gsub("^Tree1282_", "")))
 	m:SetAttribute("Kind", s.cherry and "Cherry" or "Green")
 	m:SetAttribute("Variant", name)
 	for _, d in ipairs(m:GetDescendants()) do
@@ -153,7 +155,7 @@ for i, s in ipairs(spots) do
 	end
 
 	local h = baseH[name]
-	local wantH = TARGET_H * (h / avgH) ^ SPREAD * (1 + rng:NextNumber(-JITTER, JITTER))
+	local wantH = TARGET_H * (h / avgH) ^ SPREAD * (1 + rng:NextNumber(-JITTER, JITTER)) * (SHRINK[i] or 1)
 	m:ScaleTo(m:GetScale() * wantH / h)
 	-- 원점(줄기 밑동)을 옛 줄기 자리에, 돌림은 아무렇게
 	local yaw = math.rad(rng:NextNumber(0, 360))
@@ -168,7 +170,7 @@ end
 
 -- 겹침 검사: 줄기 기둥(밑동 둘레 4×4, 땅+1 ~ 키 30%)과 크라운(상자 위 60%)에 닿는 나무 밖 부품
 local op = OverlapParams.new()
-op.FilterType = Enum.OverlapFilterType.Exclude
+op.FilterType = Enum.RaycastFilterType.Exclude
 op.FilterDescendantsInstances = { v.Trees, workspace.Terrain }
 local report = {}
 for _, q in ipairs(placed) do
