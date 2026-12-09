@@ -123,14 +123,16 @@ local function markSlideDoors(building, pivot)
 	end
 	return n
 end
-local function newVillageMarket(mSpot)
+local function newVillageMarket(mSpot, preview)
 	local building
 	local base -- 앞벽 바깥 가운데 바닥 (앞 = LookVector = 밖)
 	local t = workspace:FindFirstChild("VillageMarketTemplate")
 	local sa = ServerStorage:FindFirstChild("Assets")
 	local src = sa and (sa:FindFirstChild("VillageMarket1259") or sa:FindFirstChild("VillageMarket"))
 	if t and t:IsA("Model") then
-		t.Parent = ServerStorage -- 게임에서 두 번 보이지 않게 (편집 화면 원본은 장소에 그대로)
+		if not preview then
+			t.Parent = ServerStorage -- 게임에서 두 번 보이지 않게 (편집 화면 원본은 장소에 그대로)
+		end
 		building = t:Clone()
 	elseif src and src:IsA("Model") and mSpot then
 		building = src:Clone()
@@ -184,13 +186,15 @@ end
 --   ③ 둘 다 없으면 예전처럼 골목 문방구 복제
 -- 기능은 골목 문방구와 같음: 선반 판(속성 Display = "cutters")에 도안 모양틀을 세우고 누르면 삼 (ItemId "cutter" + ShapeId, ShelfShopService),
 --   탁자(Display = "ladles")에 국자. 모델에 이미 ItemId "cutter" 부품이나 St_Goods가 있으면 그대로 씀. 문 표시 Mk_Pt_Door(또는 St_Door), 계산대 St_Counter(겉모습)
-local function newVillageStationery(sSpot)
+local function newVillageStationery(sSpot, preview)
 	local building
 	local t = workspace:FindFirstChild("VillageStationeryTemplate")
 	local sa = ServerStorage:FindFirstChild("Assets")
 	local src = sa and (sa:FindFirstChild("VillageStationery1260") or sa:FindFirstChild("VillageStationery"))
 	if t and t:IsA("Model") then
-		t.Parent = ServerStorage -- 게임에서 두 번 보이지 않게 (편집 화면 원본은 장소에 그대로)
+		if not preview then
+			t.Parent = ServerStorage -- 게임에서 두 번 보이지 않게 (편집 화면 원본은 장소에 그대로)
+		end
 		building = t:Clone()
 	elseif src and src:IsA("Model") and sSpot then
 		building = src:Clone()
@@ -251,29 +255,16 @@ local function prompt(parent, name, action, object, key)
 	return pr
 end
 
-function Village.init(PlotService)
-	local village = workspace:FindFirstChild("DalgonaVillage")
-	if not village then
-		return
-	end
-	local spots = village:FindFirstChild("Spots")
-	-- 편집 화면 미리보기 지움
-	for _, d in ipairs(village:GetDescendants()) do
-		if d:GetAttribute("EditPreview") == true then
-			d:Destroy()
-		end
-	end
-
-	---------------------------------------------------------------- 공용 슈퍼·문방구 (골목 것 복제, 기능 그대로)
-	local shops = Instance.new("Folder")
-	shops.Name = "VillageShops"
+-- 공용 슈퍼·문방구 겉모습+기능 부품 (게임 Village.init과 편집 화면 미리보기 tools/studio/edit_preview_village.lua가 같이 씀, 1280).
+-- preview = 편집 화면: 틀(Workspace.Village*Template)을 ServerStorage로 치우지 않음
+local function buildShops(spots, shops, preview)
 	local alley = workspace:FindFirstChild("Alley")
 	local mSpot = spots and spots:FindFirstChild("MarketSpot")
 	local sSpot = spots and spots:FindFirstChild("StationerySpot")
 	local market = alley and alley:FindFirstChild("AlleyMarket")
 	local stat = alley and alley:FindFirstChild("AlleyStationery")
 	-- 1259: 새 슈퍼 모델이 있으면 그것, 없으면 예전처럼 골목 슈퍼 복제
-	local newM = newVillageMarket(mSpot)
+	local newM = newVillageMarket(mSpot, preview)
 	if newM or (market and mSpot) then
 		local m = newM or placeCopy(market, bottomCF(mSpot), { "MarketDoor", "Mk_Pt_Door", "MarketSpot", "MarketCounter" })
 		m.Name = "VillageMarket"
@@ -291,13 +282,39 @@ function Village.init(PlotService)
 		warn("[Village] 골목 슈퍼(Workspace.Alley.AlleyMarket)가 없어 마을 슈퍼를 못 놓음")
 	end
 	-- 1260: 새 문방구 모델이 있으면 그것, 없으면 예전처럼 골목 문방구 복제
-	local newS = newVillageStationery(sSpot)
+	local newS = newVillageStationery(sSpot, preview)
 	if newS or (stat and sSpot) then
 		local m = newS or placeCopy(stat, bottomCF(sSpot), { "StationeryDoor", "St_Door", "Mk_Pt_Door", "StationerySpot", "St_Counter" })
 		m.Name = "VillageStationery"
 		setShelfRoot(m)
 		m.Parent = shops
 	end
+	return mSpot, sSpot
+end
+
+-- 1280 사용자 "편집 모드랑 플레이 모드 맵 동일하게": 편집 화면에 게임과 같은 슈퍼·문방구를 parent 폴더에 지음
+function Village.previewShops(parent)
+	local village = workspace:FindFirstChild("DalgonaVillage")
+	return buildShops(village and village:FindFirstChild("Spots"), parent, true)
+end
+
+function Village.init(PlotService)
+	local village = workspace:FindFirstChild("DalgonaVillage")
+	if not village then
+		return
+	end
+	local spots = village:FindFirstChild("Spots")
+	-- 편집 화면 미리보기 지움
+	for _, d in ipairs(village:GetDescendants()) do
+		if d:GetAttribute("EditPreview") == true then
+			d:Destroy()
+		end
+	end
+
+	---------------------------------------------------------------- 공용 슈퍼·문방구 (골목 것 복제, 기능 그대로)
+	local shops = Instance.new("Folder")
+	shops.Name = "VillageShops"
+	local mSpot, sSpot = buildShops(spots, shops, false)
 	if mSpot then
 		hideMarker(mSpot)
 	end

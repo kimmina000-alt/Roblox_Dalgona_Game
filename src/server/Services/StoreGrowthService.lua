@@ -373,6 +373,43 @@ local function setSign(m, ownerName)
 	end
 end
 
+-- 가게 n단계 겉모습 하나 (게임 put()과 편집 화면 미리보기 tools/studio/edit_preview_village.lua가 같이 씀, 1280)
+local function buildLook(template, n, site, colors, ownerName)
+	local m = template:Clone()
+	m.Name = "Stage" .. n
+	m:PivotTo(site)
+	paint(m, colors)
+	-- 1260 시험: 5단계 안쪽 벽(*_Inner)은 바깥 벽 바로 안쪽 얇은 그림 판인데 충돌 모양이 창문 구멍까지 막아
+	-- 가게 안에서 옆 창문(WindowA·B) 클릭이 안 됨 → 겉모습만 (부딪힘은 바깥 벽이 함)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and R.SPLIT_OF[d:GetAttribute("MatGroup") or ""] then
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	setSign(m, ownerName)
+	return m
+end
+
+-- 마을 가게 자리 부품(DalgonaVillage.Sites.Site<i>) → 가게 기준 CFrame (바닥 가운데)
+local function villageSiteCFrame(sp)
+	return sp.CFrame - sp.CFrame.UpVector * (sp.Size.Y / 2)
+end
+
+-- 1280 사용자 "편집 모드랑 플레이 모드 맵 동일하게": 주인 없는 자리의 가게 모습 (게임 시작 때와 같음 = 1단계, 꾸밈 색 없음, 간판 "달고나 가게")
+function StoreGrowth.previewLook(index, n)
+	local village = workspace:FindFirstChild("DalgonaVillage")
+	local sp = village and village:FindFirstChild("Sites") and village.Sites:FindFirstChild("Site" .. index)
+	local assets = ServerStorage:FindFirstChild("Assets")
+	n = n or 1
+	local template = assets and (assets:FindFirstChild("Store1230_Stage" .. n) or (n <= 2 and fallbackStage(n, assets)))
+	if not (sp and sp:IsA("BasePart") and template) then
+		return nil
+	end
+	return buildLook(template, n, villageSiteCFrame(sp), {}, "")
+end
+
 ---------------------------------------------------------------- 시작
 function StoreGrowth.init(dataService, economyService)
 	Data = dataService
@@ -672,20 +709,7 @@ function StoreGrowth.start()
 			prompt.Enabled = false
 
 			local function put()
-				local m = templates[n]:Clone()
-				m.Name = "Stage" .. n
-				m:PivotTo(site)
-				paint(m, colors)
-				-- 1260 시험: 5단계 안쪽 벽(*_Inner)은 바깥 벽 바로 안쪽 얇은 그림 판인데 충돌 모양이 창문 구멍까지 막아
-				-- 가게 안에서 옆 창문(WindowA·B) 클릭이 안 됨 → 겉모습만 (부딪힘은 바깥 벽이 함)
-				for _, d in ipairs(m:GetDescendants()) do
-					if d:IsA("BasePart") and R.SPLIT_OF[d:GetAttribute("MatGroup") or ""] then
-						d.CanCollide = false
-						d.CanQuery = false
-						d.CanTouch = false
-					end
-				end
-				setSign(m, ownerName)
+				local m = buildLook(templates[n], n, site, colors, ownerName)
 				if animate then
 					m:SetAttribute("GrowAt", workspace:GetServerTimeNow())
 				end
@@ -1024,7 +1048,7 @@ function StoreGrowth.start()
 		for i = 1, 6 do
 			local sp = vSites:FindFirstChild("Site" .. i)
 			if sp and sp:IsA("BasePart") then
-				local cf = sp.CFrame - sp.CFrame.UpVector * (sp.Size.Y / 2)
+				local cf = villageSiteCFrame(sp)
 				sp.Transparency = 1
 				sp.CanCollide = false
 				sp.CanQuery = false

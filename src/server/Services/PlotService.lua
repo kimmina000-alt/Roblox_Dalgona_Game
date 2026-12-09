@@ -239,6 +239,19 @@ end
 
 -- 마을 부지에서 골목 가게 몸체 정리 (Q1-A: 가게 = 성장 단계 모델). 기능 부품(자리 표시·진열 칸·공장 문)은 남기고,
 -- 리어카 자리·입구는 마을 Spots로 옮김. 간판 글 = 마을 Spots.Sign<i>의 OwnerLabel (Q8: 간판 하나)
+-- 공장 문(모델 FactoryDoor, 문짝 Door)을 마을 Spots.FactoryDoor<i> 자리에 (게임 fitVillage와 편집 화면 미리보기 edit_preview_village.lua가 같이 씀, 1280)
+function PlotService.fitVillageDoor(door, index)
+	local fd = villageSpot("FactoryDoor" .. index)
+	local panel = door and door:FindFirstChild("Door")
+	if door and door:IsA("Model") and fd and panel and panel:IsA("BasePart") then
+		local panelBottom = panel.CFrame * CFrame.new(0, -panel.Size.Y / 2, 0)
+		local rel = panelBottom:ToObjectSpace(door:GetPivot())
+		door:PivotTo(bottomOf(fd) * rel)
+		return true
+	end
+	return false
+end
+
 local VILLAGE_HIDE = { Floor = true, Fence = true, SignPost = true, Sign = true, ParasolPole = true, ParasolCanopy = true, ShopBuilding = true }
 local function fitVillage(m, index, cf, site)
 	m:SetAttribute("Village", true)
@@ -259,14 +272,7 @@ local function fitVillage(m, index, cf, site)
 		entry:SetAttribute("Facing", true) -- teleport: LookVector 방향을 봄
 	end
 	-- 공장 문 = 마을 Spots.FactoryDoor<i> (문짝 Door 바닥 가운데를 자리에, 앞 = 자리 LookVector). 공장 부지(FactoryDisplay)는 이 문 뒤에 놓임
-	local door = m:FindFirstChild("FactoryDoor")
-	local fd = villageSpot("FactoryDoor" .. index)
-	local panel = door and door:FindFirstChild("Door")
-	if door and door:IsA("Model") and fd and panel and panel:IsA("BasePart") then
-		local panelBottom = panel.CFrame * CFrame.new(0, -panel.Size.Y / 2, 0)
-		local rel = panelBottom:ToObjectSpace(door:GetPivot())
-		door:PivotTo(bottomOf(fd) * rel)
-	end
+	PlotService.fitVillageDoor(m:FindFirstChild("FactoryDoor"), index)
 	-- 기계 자리 2·3·4단계 = 마을 Spots.MachineSlot<i>_2/_3/_4 (옛 하나짜리 MachineSlot은 2단계 자리)
 	for _, st in ipairs({ 2, 3, 4 }) do
 		local ms = villageSpot("MachineSlot" .. index .. "_" .. st)

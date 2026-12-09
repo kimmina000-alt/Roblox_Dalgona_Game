@@ -419,6 +419,30 @@ local function marker(parent, name, cf, size)
 	return p
 end
 
+-- 출고장 칠판 (게임 buildDock과 편집 화면 미리보기 edit_preview_village.lua가 같이 씀, 1280)
+local function makeBoard(parent, cf, villageDock)
+	local K = D.dock
+	local bp = K.board.pos
+	if villageDock then
+		-- 마을: 칠판은 납품 자리 옆 (골목 값은 가게 뒷벽 높이라 그대로 옮기면 가게 앞으로 감)
+		local dl = cf:PointToObjectSpace(villageDock.Position)
+		bp = Vector3.new(dl.X + 9, 3, dl.Z)
+	end
+	local board = marker(parent, "DeliveryBoard", cf * CFrame.lookAt(bp, bp + Vector3.new(0, 0, 1)), K.board.size)
+	board.Transparency = 0
+	board.Material = Enum.Material.SmoothPlastic
+	board.Color = Color3.fromRGB(46, 78, 60)
+	board:SetAttribute("DeliveryBoard", true)
+	board:SetAttribute("BoardFace", "Front")
+	return board
+end
+
+-- 1280: 편집 화면에 마을 부지 i의 출고장 칠판 (부지 기준 = 가게 자리 윗면, 납품 자리 = Spots.DeliveryDock<i>)
+function DeliveryService.previewBoard(parent, siteTop, dockPart)
+	local dock = dockPart and dockPart.CFrame * CFrame.new(0, -dockPart.Size.Y / 2, 0)
+	return makeBoard(parent, siteTop, dock)
+end
+
 local function findRole(model, role)
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("BasePart") and d:GetAttribute("Role") == role then
@@ -490,18 +514,7 @@ local function buildDock(i)
 		marker(f, "DockBoxPile", cf * CFrame.new(K.boxPile + shift), Vector3.new(4, 0.2, 4))
 	end
 	-- 출고장 칠판 (UI 세션이 내 화면에서 SurfaceGui를 붙임, 면 = BoardFace "Front" = 뒷길 쪽, 길에서 보임)
-	local bp = K.board.pos
-	if villageDock then
-		-- 마을: 칠판은 납품 자리 옆 (골목 값은 가게 뒷벽 높이라 그대로 옮기면 가게 앞으로 감)
-		local dl = cf:PointToObjectSpace(villageDock.Position)
-		bp = Vector3.new(dl.X + 9, 3, dl.Z)
-	end
-	local board = marker(f, "DeliveryBoard", cf * CFrame.lookAt(bp, bp + Vector3.new(0, 0, 1)), K.board.size)
-	board.Transparency = 0
-	board.Material = Enum.Material.SmoothPlastic
-	board.Color = Color3.fromRGB(46, 78, 60)
-	board:SetAttribute("DeliveryBoard", true)
-	board:SetAttribute("BoardFace", "Front")
+	makeBoard(f, cf, villageDock)
 	local ts = K.truckStop
 	local R = D.road
 	local sp = Vector3.new(-R.halfLength * 0.45, R.y, R.z)
