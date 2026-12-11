@@ -35,7 +35,7 @@ local REPORT = {
 	-- 1302 (레퍼런스\plaza_1302\_report_1302.json: 상자 가운데 x·y, 바닥 min z)
 	PZ02_Zelkova = { cx = -0.678, cy = -0.353, minz = -0.3 },
 	PZ02_Cherry = { cx = 0.292, cy = 0.835, minz = -0.3 },
-	PZ02_StoneRingLow = { cx = -0.007, cy = 0.039, minz = -0.02 },
+	PZ02_StoneRingLow = { cx = 0.022, cy = 0.007, minz = -0.227 },
 	PZ02_StoneRing = { cx = -0.01, cy = -0.002, minz = -0.022 },
 	PZ02_Benches = { cx = 0.0, cy = -2.725, minz = -0.012 },
 	PZ02_RingBench = { cx = 0.0, cy = -0.83, minz = -0.005 },
@@ -59,7 +59,7 @@ local PAL02 = {
 	Leaf = { "7FA35E", "SmoothPlastic" }, LeafDark = { "5E8A4C", "SmoothPlastic" }, LeafLight = { "A3C27A", "SmoothPlastic" },
 	Blossom = { "F4C3D0", "SmoothPlastic" }, BlossomDeep = { "E79DB3", "SmoothPlastic" },
 	StoneLight = { "D2C8B6", "Slate" }, StoneMid = { "B9AE9B", "Slate" }, StoneDark = { "9F9482", "Slate" }, Grass = { "8FA86E", "Grass" },
-	Wood = { "C77533", "Wood" }, WoodDark = { "9B5C2A", "Wood" }, Iron = { "4A4744", "Metal" }, Mortar = { "A59C8C", "Concrete" },
+	Wood = { "C77533", "Wood" }, WoodDark = { "9B5C2A", "Wood" }, Iron = { "4A4744", "Metal" }, Mortar = { "5E574D", "Concrete" },
 }
 -- 충돌: 줄기·돌 턱·의자만 (모양 그대로 Default: 둘레 고리라 Box·Hull이면 가운데가 막힘). 잎·꽃은 끔
 local SOLID02 = { Bark = true, CherryBark = true, StoneLight = true, StoneMid = true, StoneDark = true, Grass = true, Wood = true, WoodDark = true, Iron = true, Mortar = true }

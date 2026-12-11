@@ -12,7 +12,7 @@ PAL = {
  'Bark': '#9C8775', 'BarkDark': '#7A6858', 'Leaf': '#7FA35E', 'LeafDark': '#5E8A4C', 'LeafLight': '#A3C27A',
  'Blossom': '#F4C3D0', 'BlossomDeep': '#E79DB3', 'CherryBark': '#6E4E3E',
  'StoneLight': '#D2C8B6', 'StoneMid': '#B9AE9B', 'StoneDark': '#9F9482', 'Grass': '#8FA86E', 'Soil': '#7A5A40',
- 'Wood': '#C77533', 'WoodDark': '#9B5C2A', 'Iron': '#4A4744', 'Mortar': '#A59C8C',
+ 'Wood': '#C77533', 'WoodDark': '#9B5C2A', 'Iron': '#4A4744', 'Mortar': '#5E574D',
 }
 def lin(h): h = h.lstrip('#'); return [((int(h[i:i+2], 16)/255)**2.2) for i in (0, 2, 4)]+[1]
 MAT = {}
@@ -281,6 +281,51 @@ def stone_ring2(R=10.0, H=1.4, seed=12, courses=(0.75, 0.7), Lr=(1.4, 2.2), T=No
         j = (i+1) % seg; fs.append((2*i, 2*j, 2*j+1, 2*i+1))
     add('Grass', vs, fs)
 
+def stone_ring3(Rout=12.0, H=3.5, T=1.41, seed=13):  # 1305 사용자 "돌맹이 알갱이들 더 크게 해서 배경 안 보이게": 큰 돌을 촘촘히 겹쳐 3켜 + 위 갓돌 1켜
+    rnd = random.Random(seed); Rc = Rout - T*0.55
+    loft('Mortar', [V3((0, 0, -0.02)), V3((0, 0, H-0.25))], [Rc+T*0.05, Rc+T*0.05], 32, rnd, None, 0.0)  # 줄눈 벽 (어둡게 = 돌 사이 그림자)
+    NS = 8
+    def stone(c, L, h, dep, yaw, cap=False):  # 둥근 막돌: 옆 테두리 2고리 + 위 볼록 (바닥은 아래 돌에 가려 안 만듦)
+        tilt = mathutils.Matrix.Rotation(rnd.uniform(-0.12, 0.12), 3, 'X')  # 돌마다 조금 기울어짐 (반듯한 벽돌처럼 안 보이게)
+        rot = mathutils.Matrix.Rotation(yaw, 3, 'Z') @ tilt; vs = []; fs = []
+        e = rnd.uniform(0.7, 0.95) if not cap else 0.6  # 1에 가까울수록 둥긂
+        for zr, sc in ((-0.5, 0.9), (0.18 if not cap else 0.05, 1.0)):
+            for k in range(NS):
+                a = (k+0.5)/NS*6.2832; ca, sa = math.cos(a), math.sin(a)
+                x = L/2*math.copysign(abs(sa)**e, sa)*sc; y = dep/2*math.copysign(abs(ca)**e, ca)*sc
+                j = rnd.uniform(0.86, 1.08)
+                vs.append(c+rot @ V3((y*j, x*rnd.uniform(0.9, 1.06), zr*h+rnd.uniform(-0.1, 0.1)*h)))
+        vs.append(c+rot @ V3((rnd.uniform(0.0, 0.2)*dep, rnd.uniform(-0.15, 0.15)*L, h*rnd.uniform(0.5, 0.62))))
+        for k in range(NS):
+            k2 = (k+1) % NS
+            fs.append((k, k2, NS+k2, NS+k)); fs.append((NS+k, NS+k2, 2*NS))
+        add(rnd.choice(('StoneLight', 'StoneMid', 'StoneMid', 'StoneDark', 'StoneDark')), vs, fs)
+    courses = (1.25, 1.15, 1.1); z = 0.0; a0 = rnd.random()
+    for ci, h in enumerate(courses):
+        cum = 0.0; circ = 2*math.pi*Rc; a0 += 0.5*2.8/circ+rnd.uniform(-0.01, 0.01)  # 윗켜는 반 돌씩 엇갈림
+        while cum < 1.0:
+            L = rnd.uniform(1.9, 3.4); da = L/circ; ang = (a0+cum+da/2)*6.2832
+            hh = h*rnd.uniform(0.82, 1.18); dep = T*rnd.uniform(1.0, 1.08); r = Rout-dep/2-rnd.uniform(0.0, 0.1)
+            stone(V3((math.cos(ang)*r, math.sin(ang)*r, z+hh/2)), L*1.18, hh, dep, ang)  # 1.18배 = 옆 돌과 겹침 (틈 안 보임)
+            cum += da
+        z += h*0.86
+    # 갓돌: 넓적한 돌이 턱 두께 전체를 덮음, 윗면 = H
+    cum = 0.0; circ = 2*math.pi*Rc; a0 += 0.3/circ
+    while cum < 1.0:
+        L = rnd.uniform(2.0, 2.7); da = L/circ; ang = (a0+cum+da/2)*6.2832; hh = rnd.uniform(0.55, 0.65)
+        dep = T*rnd.uniform(1.12, 1.2); r = Rout-dep/2-rnd.uniform(0.0, 0.06)
+        stone(V3((math.cos(ang)*r, math.sin(ang)*r, H-hh/2)), L*1.16, hh, dep, ang, cap=True)
+        cum += da
+    # 안쪽 흙 + 잔디 (갓돌 안쪽 끝 아래에서 시작)
+    seg = 24; vs = []; fs = []
+    for i in range(seg):
+        a = i/seg*6.2832
+        vs += [V3((math.cos(a)*(Rc-T*0.35), math.sin(a)*(Rc-T*0.35), H-0.12)), V3((math.cos(a)*4.6, math.sin(a)*4.6, H-0.05))]
+    for i in range(seg):
+        j = (i+1) % seg; fs.append((2*i, 2*j, 2*j+1, 2*i+1))
+    add('Grass', vs, fs)
+    return Rc
+
 def obox(mn, c, u, v, w, s):  # 기울어진 상자: 축 u·v·w, 크기 s
     vs = []
     for dx in (-1, 1):
@@ -403,7 +448,10 @@ def high_ring(H):  # 1303 v2 "더 높게": 4켜, 두께는 높이에 비례 (2.5
     stone_ring2(R=Rc, H=H, courses=(h*1.06, h*1.01, h*0.98, h*0.95), Lr=(2.0, 2.9), T=T)
     return Rc, T
 RING_H = 3.5  # 1303 v2 추천 (3.0 / 3.5 / 4.0 비교 → 노트 1303-stone-ring-v2.png)
-reset(); rc, rt = high_ring(RING_H); export('PZ02_StoneRingLow', 'v5 (1303) 막돌 쌓은 턱 높이 %.1f (4켜), 가운데 반지름 %.2f 두께 %.2f + 줄눈 + 안쪽 잔디' % (RING_H, rc, rt))
+if 'nofix1305' in sys.argv:  # 비교용: 1303 v5 (작고 납작한 돌 4켜)
+    reset(); rc, rt = high_ring(RING_H); export('PZ02_StoneRingLow', 'v5 (1303) 막돌 쌓은 턱 높이 %.1f (4켜), 가운데 반지름 %.2f 두께 %.2f + 줄눈 + 안쪽 잔디' % (RING_H, rc, rt))
+else:
+    reset(); rc = stone_ring3(Rout=12.0, H=RING_H, T=1.15*(RING_H/2.5)**0.6); export('PZ02_StoneRingLow', 'v6 (1305) 큰 돌 촘촘히 3켜 + 갓돌, 높이 %.1f, 바깥 반지름 약 12.0, 줄눈 어둡게' % RING_H)
 if 'cmp' in sys.argv:  # 비교용 (저장소 밖)
     for hh in (3.0, 3.5, 4.0):
         reset(); high_ring(hh); export('PZ02_StoneRingH%d' % int(hh*10), '비교용 높이 %.1f' % hh)
