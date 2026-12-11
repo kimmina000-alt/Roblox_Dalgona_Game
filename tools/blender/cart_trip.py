@@ -9,7 +9,8 @@
 #   가게 옆이라 마을에 6대까지 보여서 가벼운 판 약 3,600)
 #   디자인 컨셉(docs/DESIGN_CONCEPT.md) 맞춤 2026-12-12: 파라솔 산호 #E57E6A·크림 줄무늬, 모서리 기둥 주황 원목 #C77533,
 #   물결 간판 SignL·SignR (크림 판, 앞 = Roblox Front, 글씨는 Studio SurfaceGui), 쇠틀 벽돌 빨강 #B4402F, 녹·때 적게.
-#   재질: Frame(빨간 쇠틀) Wood(상자) Post(주황 원목 기둥·간판 테) SignL/SignR(간판) Board(윗판·선반) Metal(테·바큇살·기둥·경첩) Tyre Fabric(파라솔) Bulb(전구, Roblox에서 Neon)
+#   재질: Frame(빨간 쇠틀) Wood(상자) Post(주황 원목 기둥·간판 테) SignL/SignR(간판) Board(윗판·선반) Metal(테·바큇살·기둥·경첩) Tyre(타이어·손잡이 고무·전선) Fabric(파라솔; 드림천 한 면 → Studio DoubleSided)
+#   전구 알은 메시에 없음: cart_parts.txt의 자리에 Studio에서 Neon 공을 단다 (2026-12-12 단순화: 전구·바퀴·천·모서리 깎기 줄임, 펼친 모습 약 7천)
 #   그림은 numpy로 그림 (나무결은 긴 방향, 이어 붙여도 이음매 없는 그림). cart_parts.txt = 부품 크기·삼각형.
 # 실행: "D:\Blender 5.2\blender.exe" -b --factory-startup -P tools/blender/cart_trip.py -- <출력 폴더> [quick]
 import math
@@ -251,7 +252,7 @@ def box(g, c, size, rot=Matrix.Identity(4), bev=0.03, tile=4.0, grain=None, segs
     bmesh.ops.create_cube(bm, size=1.0)
     for v in bm.verts:
         v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
-    if bev > 0 and not LITE:
+    if bev > 0 and not LITE and min(size) >= 0.25:  # 얇은 판·작은 쇠붙이는 깎지 않음
         bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bev, min(size) * 0.45), segments=segs, affect="EDGES", profile=0.5)
     long = grain if grain is not None else int(np.argmax(size))
     verts = [tuple(v.co) for v in bm.verts]
@@ -323,7 +324,7 @@ def sqtube(g, a, b, w, tile=2.0, up=Vector((0, 0, 1))):
     y = z.cross(x)
     M = Matrix((x, y, z)).transposed().to_4x4()
     M.translation = (a + b) / 2
-    box(g, (0, 0, 0), (w, w, d.length), rot=M, bev=0.02, tile=tile, grain=2)
+    box(g, (0, 0, 0), (w, w, d.length), rot=M, bev=0, tile=tile, grain=2)
 
 
 def lathe(g, prof, seg, M, tile_u=1.0, uv_v=None):
@@ -367,7 +368,7 @@ def wheel(pre, y):
     """자전거식 리어카 바퀴: 고무 타이어 + 쇠 테 + 바큇살 36개 + 허브. 축 = Blender Y"""
     M = Matrix.Translation((0, y, RW)) @ Matrix.Rotation(math.pi / 2, 4, "X")
     # 타이어: 단면 둥근 고리 (u = 둘레 4번 되풀이, v = 단면)
-    seg, sides, r = (28, 6, 0.13) if LITE else (56, 10, 0.13)
+    seg, sides, r = (28, 6, 0.13) if LITE else (32, 7, 0.13)
     verts, faces, uvs = [], [], []
     for i in range(seg + 1):
         a = 2 * math.pi * i / seg
@@ -383,17 +384,18 @@ def wheel(pre, y):
     grp(pre + "Tyre").add(verts, faces, uvs, M)
     # 쇠 테 (오목한 단면)
     rim = [(RW - 0.24, -0.09), (RW - 0.20, -0.10), (RW - 0.25, -0.06), (RW - 0.28, 0), (RW - 0.25, 0.06), (RW - 0.20, 0.10), (RW - 0.24, 0.09), (RW - 0.30, 0.0), (RW - 0.24, -0.09)]
-    if LITE:
-        rim = [rim[0], rim[1], rim[3], rim[5], rim[6], rim[7], rim[0]]
-    lathe(grp(pre + "Metal"), rim, 20 if LITE else 48, M, 8)
+    rim = [rim[0], rim[1], rim[3], rim[5], rim[6], rim[7], rim[0]]
+    lathe(grp(pre + "Metal"), rim, 20 if LITE else 28, M, 8)
     # 허브 + 축받이
     hub = [(0.0, -0.30), (0.08, -0.30), (0.08, -0.16), (0.14, -0.14), (0.14, -0.10), (0.07, -0.08), (0.07, 0.08), (0.14, 0.10), (0.14, 0.14), (0.08, 0.16), (0.08, 0.30), (0.0, 0.30)]
     if LITE:
         hub = [(0.0, -0.30), (0.1, -0.30), (0.1, 0.30), (0.0, 0.30)]
-    lathe(grp(pre + "Metal"), hub, 8 if LITE else 16, M, 1)
+    else:
+        hub = [(0.0, -0.30), (0.08, -0.30), (0.08, -0.14), (0.14, -0.12), (0.14, 0.12), (0.08, 0.14), (0.08, 0.30), (0.0, 0.30)]
+    lathe(grp(pre + "Metal"), hub, 8 if LITE else 12, M, 1)
     # 바큇살: 허브 양쪽 판에서 테로 엇갈려
     g = grp(pre + "Metal")
-    ns = 16 if LITE else 36
+    ns = 16
     for i in range(ns):
         side = 1 if i % 2 else -1
         a = 2 * math.pi * i / ns
@@ -485,13 +487,13 @@ def sign(pre, name, cx, y, cz, w=2.5, h=1.05):
     grp(pre + name).add(verts, faces, uvs, smooth=False)
     gp = grp(pre + "Post")
     edge = [(xs[0], y - 0.03, bot)] + [(xs[k], y - 0.03, top_z[k]) for k in range(n + 1)] + [(xs[-1], y - 0.03, bot), (xs[0], y - 0.03, bot)]
-    tube(gp, edge, 0.06, 6 if LITE else 8, cap=False)
+    tube(gp, edge, 0.06, 5, cap=False)
 
 
 def top(pre, stand=False):
     """윗판 (손 작업대 자리, 비워 둠) + 알루미늄 테 + 앞 진열 선반·계단"""
     gb = grp(pre + "Board")
-    box(gb, (0, 0, 3.29), (12.0, 5.0, 0.22), bev=0.04, segs=2)
+    box(gb, (0, 0, 3.29), (12.0, 5.0, 0.22), bev=0.04)
     gm = grp(pre + "Metal")
     for s in (-1, 1):
         box(gm, (0, s * 2.51, 3.29), (12.04, 0.04, 0.26), bev=0.01, tile=1)
@@ -500,9 +502,9 @@ def top(pre, stand=False):
         box(gb, (0, -2.35, 2.25), (12.0, 0.12, 1.6), bev=0.03, grain=0)
         box(gb, (0, -2.5, 2.25), (12.0, 0.2, 0.5), bev=0.03)
         return
-    box(gb, (0, -3.3, 2.99), (12.0, 1.6, 0.12), bev=0.03, segs=2)  # 진열 선반 윗면 y 3.05
+    box(gb, (0, -3.3, 2.99), (12.0, 1.6, 0.12), bev=0.03)  # 진열 선반 윗면 y 3.05
     box(gb, (0, -4.1, 3.12), (12.0, 0.08, 0.3), bev=0.02)  # 앞 턱
-    box(gb, (0, -2.85, 3.30), (12.0, 0.7, 0.5), bev=0.04, segs=2)  # 계단 윗면 3.55
+    box(gb, (0, -2.85, 3.30), (12.0, 0.7, 0.5), bev=0.04)  # 계단 윗면 3.55
     for x in (-6.0, 6.0):  # 선반 옆막이
         box(gb, (x, -3.3, 3.2), (0.08, 1.6, 0.4), bev=0.02, grain=1)
 
@@ -516,7 +518,7 @@ def parasol(pre, cx, cy, apex, R=3.9, tilt=0.18, n=8):
         box(gm, (cx, cy - 0.15, z), (0.3, 0.3, 0.16), bev=0.03, tile=1)
         box(gm, (cx, cy - 0.3, z), (0.5, 0.06, 0.24), bev=0.02, tile=1)
     T = Matrix.Translation((cx, cy, apex)) @ Matrix.Rotation(-tilt, 4, "X") @ Matrix.Translation((-cx, -cy, -apex))
-    drop, rings = 1.35, 6
+    drop, rings = 1.35, 5
 
     def P(a, f, sag=0.0):
         r = R * f
@@ -525,7 +527,7 @@ def parasol(pre, cx, cy, apex, R=3.9, tilt=0.18, n=8):
     for i in range(n):
         a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
         verts, faces, uvs = [], [], []
-        across = 5
+        across = 4
         ub = 0.0 if i % 2 == 0 else 0.44  # 산호·크림 번갈아
         for j in range(rings + 1):
             f = 0.03 + 0.97 * j / rings
@@ -543,7 +545,7 @@ def parasol(pre, cx, cy, apex, R=3.9, tilt=0.18, n=8):
         gf.add(verts, faces, uvs)
         # 가장자리 드림천 (곧은 띠) + 흰 테두리 관
         # 가장자리 물결 드림천 (살 사이 한 칸 = 물결 하나) + 흰 테두리 관
-        cols = 8
+        cols = 6
         top_e, bot_e = [], []
         for k in range(cols + 1):
             t = k / cols
@@ -553,7 +555,6 @@ def parasol(pre, cx, cy, apex, R=3.9, tilt=0.18, n=8):
         for k in range(cols):
             q = [top_e[k], top_e[k + 1], bot_e[k + 1], bot_e[k]]
             uq = [(ub + 0.42 * k / cols, 0.06), (ub + 0.42 * (k + 1) / cols, 0.06), (ub + 0.42 * (k + 1) / cols, 0.0), (ub + 0.42 * k / cols, 0.0)]
-            gf.add(q, [[0, 3, 2, 1]], [uq[::1]])
             gf.add(q, [[0, 1, 2, 3]], [uq])
         tube(gf, bot_e, 0.03, 4, cap=False, uv_u=(0.9, 1.0))
         # 살 (천 아래) + 받침살
@@ -596,21 +597,26 @@ def parasol_closed(pre, cx, cy, top_z):
     lathe(gm, [(0.0, 0.3), (0.08, 0.22), (0.1, 0.05), (0.0, 0.0)], 10, Matrix.Translation((cx, cy, top_z)), 1)
 
 
+BULBS = []
+
+
 def bulbs(pre, pts, n_bulb=9, sag=0.55):
-    """전구 줄: 처진 전선 + 소켓 + 둥근 전구"""
-    gb = grp(pre + "Bulb")
+    """전구 줄: 처진 전선 + 소켓 (검정, Tyre 재질). 전구 알은 메시에 없음 → BULBS(자리)를 cart_parts.txt에 적고
+    Studio에서 Neon 공(지름 0.34)으로 단다 (glb 빛은 Roblox로 안 넘어옴, 2026-12-12 단순화 1번)"""
+    gb = grp(pre + "Tyre")
     curve = []
-    for i in range(40):
-        t = i / 39
+    for i in range(14):
+        t = i / 13
         p = Vector(pts[0]).lerp(Vector(pts[1]), t) - Z * sag * math.sin(math.pi * t)
         curve.append(p)
-    tube(gb, curve, 0.025, 4, cap=False, uv_u=(0.55, 0.95))
+    tube(gb, curve, 0.025, 3, cap=False, uv_u=(0.0, 0.1))
     for i in range(n_bulb):
         t = (i + 0.5) / n_bulb
         p = Vector(pts[0]).lerp(Vector(pts[1]), t) - Z * sag * math.sin(math.pi * t)
-        tube(gb, [p, p - Z * 0.3], 0.012, 3, cap=False, uv_u=(0.55, 0.95))
-        tube(gb, [p - Z * 0.3, p - Z * 0.5], 0.07, 8, uv_u=(0.55, 0.95))  # 소켓
-        lathe(gb, [(0.0, 0.0), (0.09, -0.04), (0.16, -0.16), (0.17, -0.27), (0.13, -0.38), (0.0, -0.43)], 10, Matrix.Translation(p - Z * 0.5), 0.45, uv_v=(0.2, 0.3))
+        tube(gb, [p, p - Z * 0.3], 0.012, 3, cap=False, uv_u=(0.0, 0.1))
+        tube(gb, [p - Z * 0.3, p - Z * 0.5], 0.07, 6, uv_u=(0.0, 0.1))  # 소켓
+        if pre == "Cart1_":
+            BULBS.append(p - Z * 0.72)  # 전구 알 가운데
 
 
 def build(pre, stand):
@@ -657,7 +663,6 @@ MATS = {
     "Metal": material("CartMetal", metal[0], None, metal[2], 1.0),
     "Tyre": material("CartTyre", tyre[0], tyre[1], tyre[2]),
     "Fabric": material("CartFabric", fabric[0], fabric[1], fabric[2]),
-    "Bulb": material("CartBulb", bulb[0], None, bulb[2], 0.0, emit=(1.0, 0.7, 0.35)),
 }
 sign_col = np.ones((64, 128, 3)) * rgb(250, 240, 220)  # 크림 간판 바탕 (글씨는 Studio SurfaceGui)
 MATS["SignL"] = MATS["SignR"] = material("CartSign", sign_col, None, np.full((64, 128), 0.8))
@@ -680,8 +685,11 @@ for name, g in G.items():
     lo, hi = co.min(0), co.max(0)
     tri = sum(len(p.vertices) - 2 for p in me.polygons)
     lines.append(f"{name} | {hi[0] - lo[0]:.2f} × {hi[2] - lo[2]:.2f} × {hi[1] - lo[1]:.2f} | {tri}")
+lines.append("전구 알 자리 (Cart1 기준점 = 바닥 가운데, Blender x·y·z 스터드 = 손잡이 +x, 손님 -y, 위 +z; Studio에서 가져온 방향을 보고 옮김. Neon 공 지름 0.34, 색 (255,214,140)):")
+for b in BULBS:
+    lines.append(f"  Bulb ({b.x:.2f}, {b.y:.2f}, {b.z:.2f})")
 for pre in ("Cart1_", "Cart1Stand_"):
-    lines.append(f"{pre} 합계 삼각형 {sum(int(l.split('|')[2]) for l in lines[1:] if l.startswith(pre))}")
+    lines.append(f"{pre} 합계 삼각형 {sum(int(l.split('|')[2]) for l in lines[1:] if l.startswith(pre) and '|' in l)}")
 open(os.path.join(OUT, "cart_parts.txt"), "w", encoding="utf-8").write("\n".join(lines))
 print("\n".join(lines))
 
@@ -753,6 +761,17 @@ def look(loc, tgt, lens, res, name, who=None):
     bpy.ops.render.render(write_still=True)
 
 
+neon = bpy.data.materials.new("pvNeon")  # 미리보기에만: Studio에서 달 Neon 전구
+neon.use_nodes = True
+nb = neon.node_tree.nodes["Principled BSDF"]
+nb.inputs["Base Color"].default_value = (1, .67, .26, 1)
+nb.inputs["Emission Color"].default_value = (1, .67, .26, 1)
+nb.inputs["Emission Strength"].default_value = 5
+for b in BULBS:
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.17, location=b, segments=12, ring_count=8)
+    o = bpy.context.object
+    o.data.materials.append(neon)
+    OBJ["Cart1_pvBulb" + o.name] = o
 show("Cart1_")
 look((14, -22, 9), (1.5, -0.5, 4.2), 40, (1100, 820), "cart_front.png", (12.2, -1.2))
 if not QUICK:
