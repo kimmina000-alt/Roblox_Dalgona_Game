@@ -8,8 +8,9 @@
 #   Cart1_<재질> (펼친 모습: 파라솔 펴짐·전구·앞 진열 선반, 약 1.5만 삼각형) / Cart1Stand_<재질> (접은 모습: 파라솔 접힘, 선반 접어 올림,
 #   가게 옆이라 마을에 6대까지 보여서 가벼운 판 약 3,600)
 #   디자인 컨셉(docs/DESIGN_CONCEPT.md) 맞춤 2026-12-12: 파라솔 산호 #E57E6A·크림 줄무늬, 모서리 기둥 주황 원목 #C77533,
-#   물결 간판 SignL·SignR (크림 판, 앞 = Roblox Front, 글씨는 Studio SurfaceGui), 쇠틀 벽돌 빨강 #B4402F, 녹·때 적게.
-#   재질: Frame(빨간 쇠틀) Wood(상자) Post(주황 원목 기둥·간판 테) SignL/SignR(간판) Board(윗판·선반) Metal(테·바큇살·기둥·경첩) Tyre(타이어·손잡이 고무·전선) Fabric(파라솔; 드림천 한 면 → Studio DoubleSided)
+#   쇠틀 벽돌 빨강 #B4402F, 녹·때 적게. (물결 간판 SignL·SignR은 1298-2 사용자 요청으로 뺌)
+#   재질: Frame(빨간 쇠틀) Wood(상자) Post(주황 원목 기둥·간판 테) Board(윗판·선반) Metal(테·바큇살·기둥·경첩) Tyre(타이어·손잡이 고무·전선) Fabric(파라솔; 드림천 한 면 → Studio DoubleSided)
+#   펼친 파라솔 기둥·살 = ParasolMetal, 전구 줄 = ParasolWire (Fabric과 함께 출장지 만들기 화면에서 숨김, 1298-2)
 #   전구 알은 메시에 없음: cart_parts.txt의 자리에 Studio에서 Neon 공을 단다 (2026-12-12 단순화: 전구·바퀴·천·모서리 깎기 줄임, 펼친 모습 약 7천)
 #   그림은 numpy로 그림 (나무결은 긴 방향, 이어 붙여도 이음매 없는 그림). cart_parts.txt = 부품 크기·삼각형.
 # 실행: "D:\Blender 5.2\blender.exe" -b --factory-startup -P tools/blender/cart_trip.py -- <출력 폴더> [quick]
@@ -511,7 +512,7 @@ def top(pre, stand=False):
 
 def parasol(pre, cx, cy, apex, R=3.9, tilt=0.18, n=8):
     """파라솔: 기둥(상자 뒤 +Y 쪽, 쇠 집게) + 천(고어 8장, 살 사이 처짐) + 살·받침살·꼭지 + 흰 띠 술"""
-    gm, gf = grp(pre + "Metal"), grp(pre + "Fabric")
+    gm, gf = grp(pre + "ParasolMetal"), grp(pre + "Fabric")  # 1298-2: 파라솔은 따로 (만들기 화면에서 숨김)
     pole_top = Vector((cx, cy, apex - 0.2))
     tube(gm, [(cx, cy, 1.1), pole_top], 0.07, 10)
     for z in (1.5, 3.0):  # 상자 뒤 집게
@@ -603,7 +604,7 @@ BULBS = []
 def bulbs(pre, pts, n_bulb=9, sag=0.55):
     """전구 줄: 처진 전선 + 소켓 (검정, Tyre 재질). 전구 알은 메시에 없음 → BULBS(자리)를 cart_parts.txt에 적고
     Studio에서 Neon 공(지름 0.34)으로 단다 (glb 빛은 Roblox로 안 넘어옴, 2026-12-12 단순화 1번)"""
-    gb = grp(pre + "Tyre")
+    gb = grp(pre + "ParasolWire")  # 1298-2: 파라솔에 걸린 전구 줄도 같이 숨김
     curve = []
     for i in range(14):
         t = i / 13
@@ -627,20 +628,19 @@ def build(pre, stand):
     frame(pre, stand)
     cabinet(pre)
     top(pre, stand)
-    sy = -2.48 if stand else -2.27  # 접은 모습은 세운 선반 앞
-    sz = 2.2 if stand else 2.05
-    sign(pre, "SignL", -3.45, sy, sz)
-    sign(pre, "SignR", 3.45, sy, sz)
+    # 1298-2 (2026-12-12 사용자 "달고나랑 뽑기 저 판 자체 삭제"): 물결 간판 SignL·SignR 안 만듦 (sign() 함수는 남겨 둠)
     if stand:
         parasol_closed(pre, -3.3, 2.75, 9.4)
         parasol_closed(pre, 3.3, 2.75, 9.4)
     else:
-        # 출장지 만들기 화면: 작업대가 0.43배로 줄어 카메라가 윗판 위 약 5~7.5 (y 9~11)에 온다 (CameraRig POSES 높이 × 0.43).
-        # 파라솔 천·전구가 그보다 아래에 있으면 화면을 가려서 (2026-12-12 Studio에서 잼) 천 가장자리를 y 11.8 위로,
-        # 전구는 뒤 기둥 사이 한 줄만 y 12 높이에 둔다.
-        parasol(pre, -3.3, 2.75, 13.6, tilt=0.06)
-        parasol(pre, 3.3, 2.75, 14.2, tilt=0.06)
-        bulbs(pre, [(-3.3, 2.6, 12.0), (3.3, 2.6, 12.5)], 7, 0.3)
+        # 1298-2 (사용자 "파라솔 너무 높아, 처음 높이로, 만들기 화면에서 안 보이게"): 처음 높이로 되돌림.
+        # 출장지 만들기 화면에서는 카메라(윗판 위 y 9~11)가 천 안에 들어가므로 클라이언트 CartMakingHide가
+        # 파라솔 부품(Fabric·ParasolMetal·ParasolWire·Bulbs, 속성 HideInMaking)을 내 화면에서만 숨긴다.
+        parasol(pre, -3.3, 2.75, 9.6)
+        parasol(pre, 3.3, 2.75, 10.5)
+        bulbs(pre, [(-3.3, 2.6, 7.7), (3.3, 2.6, 8.4)], 5, 0.5)
+        bulbs(pre, [(-3.3, 2.6, 7.7), (-3.3, -1.0, 7.9)], 3, 0.35)
+        bulbs(pre, [(3.3, 2.6, 8.4), (3.3, -1.0, 8.7)], 3, 0.35)
 
 
 build("Cart1_", False)
@@ -665,6 +665,8 @@ MATS = {
     "Tyre": material("CartTyre", tyre[0], tyre[1], tyre[2]),
     "Fabric": material("CartFabric", fabric[0], fabric[1], fabric[2]),
 }
+MATS["ParasolMetal"] = MATS["Metal"]
+MATS["ParasolWire"] = MATS["Tyre"]
 sign_col = np.ones((64, 128, 3)) * rgb(250, 240, 220)  # 크림 간판 바탕 (글씨는 Studio SurfaceGui)
 MATS["SignL"] = MATS["SignR"] = material("CartSign", sign_col, None, np.full((64, 128), 0.8))
 OBJ = {}
