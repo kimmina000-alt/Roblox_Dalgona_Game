@@ -27,7 +27,7 @@ local REPORT = {
 	PZ01_Yard = { cx = 0.119, cy = -0.134, minz = 0 },
 	PZ01_BlockSwatch = { cx = 0, cy = 0, minz = 0.02 },
 }
--- 고무대야 먼 곳용: Tub 상자 가운데 - 원점 (Blender x,y) (1298 basins_parts.txt)
+-- 고무대야 먼 곳용: Tub 상자 가운데 - 원점 (Blender x,y) (1298 basins_parts.txt). 가져오면 X가 거울처럼 뒤집히지만 대야는 거의 대칭이라 그대로 씀
 local BASIN_TUB = { { 0, -0.020 }, { 0, -0.051 }, { 0, 0 }, { 0, 0 }, { 0, 0 } }
 
 local PAL = {
@@ -121,7 +121,11 @@ if not lib then
 				p.Anchored = true
 				p.CanTouch = false
 				p.CanCollide = part == "Tub"
-				if part == "Tub" then p.CollisionFidelity = Enum.CollisionFidelity.Hull end
+				if part == "Tub" then p.CollisionFidelity = Enum.CollisionFidelity.Box end
+				-- 3D 세션 안내: 가져온 SurfaceAppearance의 MetalnessMap이 흰 그림이면 하늘을 비춰 회색 → 검정 그림으로 (대야는 금속 아님)
+				for _, sa in ipairs(p:GetDescendants()) do
+					if sa:IsA("SurfaceAppearance") then sa.MetalnessMap = "rbxassetid://102025617009158" end
+				end
 				if part == "Plant" then
 					p.DoubleSided = true
 					p.CastShadow = true
