@@ -1032,6 +1032,9 @@ function finish(player, reason)
 	end
 	-- 정리: 손 작업대를 가게로, 장소 공간 치우기, 가게 입구로, 결과
 	local function wrapUp()
+		if player.Parent then
+			player:SetAttribute("TripWaitUntil", nil) -- 1302: 화면 위 안내 지움
+		end
 		local ws = Plots.workstation(player)
 		if ws then
 			ws:SetAttribute("OnTrip", nil)
@@ -1053,16 +1056,23 @@ function finish(player, reason)
 	-- (만든 달고나는 보관함·작업대 앞 진열로, 출장 판 수에는 안 셈)
 	if player.Parent and not leaving and player:GetAttribute("Making") == true then
 		notify(player, "출장 시간이 끝났어요. 만들던 것을 마치면 가게로 돌아가요")
+		-- 1302 사용자 "1 안내 띄우기": 기다리는 동안 화면 위에 안내를 계속 띄움 (CartTripUi가 이 속성을 봄, 값 = 저절로 돌아가는 서버 시각).
+		-- 기다리는 시간 600초 → G.Trips.makingWait(120초). 만들던 판은 그대로 마칠 수 있음
+		local wait = (G.Trips and G.Trips.makingWait) or 120
+		player:SetAttribute("TripWaitUntil", workspace:GetServerTimeNow() + wait)
 		local done = false
 		local conn
 		conn = player:GetAttributeChangedSignal("Making"):Connect(function()
 			if player:GetAttribute("Making") ~= true and not done then
 				done = true
 				conn:Disconnect()
+				if player.Parent then
+					player:SetAttribute("TripWaitUntil", nil)
+				end
 				task.delay(0.5, wrapUp)
 			end
 		end)
-		task.delay(600, function()
+		task.delay(wait, function()
 			if not done then
 				done = true
 				conn:Disconnect()

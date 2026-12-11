@@ -655,6 +655,21 @@ RunService.Heartbeat:Connect(function()
 	W.rush.Visible = (t.rushUntil or 0) > workspace:GetServerTimeNow() -- 하교 종 몰림
 end)
 
+-- 1302 사용자 "1 안내 띄우기": 출장 시간이 끝났는데 만드는 중이면 서버가 플레이어 속성 TripWaitUntil(저절로 돌아가는 서버 시각)을 넣음.
+-- 그동안 화면 위 가운데에 안내를 계속 띄우고(제작 화면 위, 이 화면 DisplayOrder 8 > MakingScreen 0), 속성이 지워지면 숨김
+do
+	local bar = UI.card({ Name = "TripWaitNotice", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 102), Size = UDim2.fromOffset(470, 44), Radius = 16, Visible = false, ZIndex = 40, Parent = root })
+	fit(bar, 470, 44) -- 1302: 제작 화면 위쪽 안내 줄(위)과 도안 고르기 판(아래) 사이. 창 배율 (폰 ≈ 0.84): HUD 배율(≈0.54)이면 폰에서 글씨가 너무 작음
+	UI.text({ Text = "만들던 것을 마치고 [나가기]를 누르면 가게로 돌아가요", TextSize = 18, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 1, -12), ZIndex = 41, Parent = bar })
+	new("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 10, Parent = bar:FindFirstChildOfClass("TextLabel") })
+	W.waitBar = bar
+	local function sync()
+		bar.Visible = type(player:GetAttribute("TripWaitUntil")) == "number"
+	end
+	player:GetAttributeChangedSignal("TripWaitUntil"):Connect(sync)
+	sync()
+end
+
 -- [그만하기] → 한 번 묻고 leave (PM 1244 답 3)
 do
 	local box = UI.card({ Name = "QuitConfirm", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(340, 150), Radius = 24, Visible = false, ZIndex = 30, Parent = root })
