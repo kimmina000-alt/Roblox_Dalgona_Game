@@ -3,7 +3,7 @@
 # 게임 크기 = 지금 Carts.Cart1 약속 그대로 (tools/studio/cart_trip_1244.lua, 노트 cart-trip-1244-api.md 5장):
 #   윗판 윗면 y 3.4, 판 12 × 5 (손 작업대 자리, 비워 둠), 앞(-Z) 진열 선반 윗면 y 3.05 (z -2.5 ~ -4.1),
 #   그 뒤쪽 계단 윗면 y 3.55 (z -2.5 ~ -3.2), 바퀴 지름 2.6 (가운데 x 0, 양옆 z ±2.78), 손잡이 +X 끝, 장사하는 사람 +Z.
-#   1 Blender 단위 = 1 스터드. 앞 = Blender -Y (Roblox -Z), 위 = Blender +Z. 원점 = 바닥 가운데.
+#   1 Blender 단위 = 1 스터드. 앞 = Blender -Y (Roblox -Z), 위 = Blender +Z. 원점 = 바닥 가운데. 내보낼 때 X를 뒤집어 Roblox에서도 손잡이 +X (아래 MIR).
 # 결과: <출력>/dalgona_cart.glb
 #   Cart1_<재질> (펼친 모습: 파라솔 펴짐·전구·앞 진열 선반, 약 1.5만 삼각형) / Cart1Stand_<재질> (접은 모습: 파라솔 접힘, 선반 접어 올림,
 #   가게 옆이라 마을에 6대까지 보여서 가벼운 판 약 3,600)
@@ -635,11 +635,12 @@ def build(pre, stand):
         parasol_closed(pre, -3.3, 2.75, 9.4)
         parasol_closed(pre, 3.3, 2.75, 9.4)
     else:
-        parasol(pre, -3.3, 2.75, 9.6)
-        parasol(pre, 3.3, 2.75, 10.5)
-        bulbs(pre, [(-3.3, 2.6, 7.7), (3.3, 2.6, 8.4)], 5, 0.5)
-        bulbs(pre, [(-3.3, 2.6, 7.7), (-3.3, -1.0, 7.9)], 3, 0.35)
-        bulbs(pre, [(3.3, 2.6, 8.4), (3.3, -1.0, 8.7)], 3, 0.35)
+        # 출장지 만들기 화면: 작업대가 0.43배로 줄어 카메라가 윗판 위 약 5~7.5 (y 9~11)에 온다 (CameraRig POSES 높이 × 0.43).
+        # 파라솔 천·전구가 그보다 아래에 있으면 화면을 가려서 (2026-12-12 Studio에서 잼) 천 가장자리를 y 11.8 위로,
+        # 전구는 뒤 기둥 사이 한 줄만 y 12 높이에 둔다.
+        parasol(pre, -3.3, 2.75, 13.6, tilt=0.06)
+        parasol(pre, 3.3, 2.75, 14.2, tilt=0.06)
+        bulbs(pre, [(-3.3, 2.6, 12.0), (3.3, 2.6, 12.5)], 7, 0.3)
 
 
 build("Cart1_", False)
@@ -693,16 +694,29 @@ for pre in ("Cart1_", "Cart1Stand_"):
 open(os.path.join(OUT, "cart_parts.txt"), "w", encoding="utf-8").write("\n".join(lines))
 print("\n".join(lines))
 
-# 내보내기: 펼친 것 x 0, 접은 것 옆 (x +24)
+# 내보내기: Roblox로 가져오면 Blender (x, y, z) → Roblox (-x, z, y)로 X가 거울처럼 뒤집힌다 (2026-12-12 Studio에서 잼:
+#   간판 SignL이 +X로 감). 손잡이가 Roblox +X에 오도록 내보낼 때만 X를 뒤집고(면 방향도 뒤집음) 다시 되돌린다.
+#   그래서 Roblox에서 = (x, z, y): 손잡이 +X, 손님 -Z, 위 +Y. 접은 것은 Roblox x +24에 놓임.
+MIR = Matrix.Scale(-1, 4, (1, 0, 0))
+
+
+def mirror_all():
+    for o in OBJ.values():
+        o.data.transform(MIR)
+        o.data.flip_normals()
+
+
+mirror_all()
 for name, o in OBJ.items():
     if name.startswith("Cart1Stand_"):
-        o.location.x = 24
+        o.location.x = -24
 bpy.ops.object.select_all(action="DESELECT")
 for o in OBJ.values():
     o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "dalgona_cart.glb"), export_format="GLB", use_selection=True)
 for name, o in OBJ.items():
     o.location.x = 0
+mirror_all()
 
 
 # ───────────── 미리보기 ─────────────
