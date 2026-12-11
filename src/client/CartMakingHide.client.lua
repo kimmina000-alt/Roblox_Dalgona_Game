@@ -2,22 +2,23 @@
 --   출장지에서는 작업대가 리어카 윗판에 0.43배로 올라가 만들기 카메라(윗판 위 y 9~11)가 파라솔 천 안에 들어간다.
 --   내가 만드는 동안(속성 Making) 내 출장 공간(workspace.Trips.Trip_<내 UserId>) 안에서
 --   속성 HideInMaking이 켜진 부품(파라솔 천·기둥·전구 줄, 전구 폴더 Bulbs 안 전부)을 내 화면에서만 숨긴다.
---   서버 값은 그대로 (LocalTransparencyModifier, 빛은 Enabled만 잠깐 끔).
+--   서버 값은 그대로 (LocalTransparencyModifier). 전구 빛(PointLight)은 화면을 가리지 않아 건드리지 않음
+--   (Enabled를 껐다 켜면 만든 뒤 꺼진 채 남은 일이 있었음, 2026-12-12 시험).
 
 local Players = game:GetService("Players")
 
 local player = Players.LocalPlayer
-local hidden = {} -- [Instance] = 원래 값 (빛만)
+local hidden = {} -- [BasePart] = true
 local active = false
 
 local function eachTarget(root, fn)
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:GetAttribute("HideInMaking") then
-			if d:IsA("BasePart") or d:IsA("Light") then
+			if d:IsA("BasePart") then
 				fn(d)
 			end
 			for _, k in ipairs(d:GetDescendants()) do
-				if k:IsA("BasePart") or k:IsA("Light") then
+				if k:IsA("BasePart") then
 					fn(k)
 				end
 			end
@@ -26,26 +27,17 @@ local function eachTarget(root, fn)
 end
 
 local function hide(x)
-	if hidden[x] ~= nil then
+	if hidden[x] then
 		return
 	end
-	if x:IsA("Light") then
-		hidden[x] = x.Enabled
-		x.Enabled = false
-	else
-		hidden[x] = true
-		x.LocalTransparencyModifier = 1
-	end
+	hidden[x] = true
+	x.LocalTransparencyModifier = 1
 end
 
 local function showAll()
-	for x, v in pairs(hidden) do
+	for x in pairs(hidden) do
 		if x.Parent then
-			if x:IsA("Light") then
-				x.Enabled = v
-			else
-				x.LocalTransparencyModifier = 0
-			end
+			x.LocalTransparencyModifier = 0
 		end
 	end
 	table.clear(hidden)
