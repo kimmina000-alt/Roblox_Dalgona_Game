@@ -87,7 +87,21 @@ def raster(me, M, size):
     P = co[tv[idx[m]]]
     fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
     fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
-    return m, np.einsum("ij,ijk->ik", bw[m], P), fn
+    # 이어진 껍질 번호 (가방처럼 따로 얹은 조각이 몸 색을 따라가지 않게)
+    root = {}
+
+    def find(a):
+        while root.setdefault(a, a) != a:
+            root[a] = a = root[root[a]]
+        return a
+    key = [tuple(np.round(c, 4)) for c in co]
+    for t in tv:
+        a = find(key[t[0]])
+        for i in t[1:]:
+            root[find(key[i])] = a
+    names = {}
+    shell = np.array([names.setdefault(find(key[t[0]]), len(names)) for t in tv])
+    return m, np.einsum("ij,ijk->ik", bw[m], P), fn, shell[idx[m]]
 
 
 def run(cid):
@@ -121,7 +135,7 @@ def run(cid):
             x, y = ii, jj
         mm = ma[y, x]
         iou = (mm & mb).sum() / max((mm | mb).sum(), 1)
-        v["ok"] = erode(mm & mb, 3)
+        v["ok"] = erode(mb & (mm | erode(mb, 12)), 3)             # 안쪽의 흰 옷깃·흰 털은 배경으로 치지 않음
         v["a"] = a
         sx, sy = v["map"][0][0], v["map"][1][0]
         print(f"[project] {cid} {k}: 윤곽 일치 {iou * 100:.1f}%, 배율 {sx:.3f}×{sy:.3f}" + ("  ← 확인 필요" if iou < 0.95 or abs(sx / sy - 1) > 0.03 else ""))
@@ -137,7 +151,7 @@ def run(cid):
         px = px.reshape(s, s, 4)
         done = np.zeros((s, s), dtype=bool)
         for o in obs:
-            m, P, Nn = raster(o.data, o.matrix_world, s)
+            m, P, Nn, shell = raster(o.data, o.matrix_world, s)
             col, wt = np.zeros((len(P), 3)), np.zeros(len(P))
             for k, v in V.items():
                 if "a" not in v:
@@ -155,6 +169,18 @@ def run(cid):
                 dv = Vector(d)
                 vis = np.array([tree.ray_cast(Vector(P[i] + Nn[i] * 0.004 + d * 0.006), dv)[0] is None for i in c], dtype=bool)
                 c = c[vis] if len(c) else c
+                # 2.5칸 옆에 다른 깊이의 것이 있으면(팔·가방의 테두리) 그 색이 묻어나므로 안 씀
+                px1 = 2.5 * v["ortho"] / N
+                offs = [Vector(right * px1), Vector(-right * px1), Vector((0, 0, px1)), Vector((0, 0, -px1))]
+
+                def clean(p):
+                    for e in offs:
+                        h = tree.ray_cast(p + e + dv * 8, -dv)
+                        if h[0] is None or abs(h[3] - 8) > 0.07:
+                            return False
+                    return True
+                keep = np.array([clean(Vector(P[i])) for i in c], dtype=bool)
+                c = c[keep] if len(c) else c
                 bb, _ = bbox(pic[k][1])
                 (sx, ax, bx), (sy, ay, by) = v["map"]
                 q = fac[c] ** 3 * (12 if k == "face" else 1)
@@ -163,29 +189,30 @@ def run(cid):
             base = px[m][:, :3]
             t = np.clip(wt / 0.06, 0, 1)[:, None]                # 비스듬해서 흐린 곳은 원래 그림과 섞음
             new = np.where(wt[:, None] > 0, col / np.maximum(wt, 1e-9)[:, None], base) * t + base * (1 - t)
-            lost = np.where(t[:, 0] < 1)[0]
-            good = np.where(wt > 0.15)[0]
-            if len(lost) and len(good) > 50:
-                # 안 보인 곳: (자리 + 예전 색)이 가까운 보인 곳 8개에서 색이 바뀐 양을 가져옴 → 색이 끊기지 않게
-                good = good[np.linspace(0, len(good) - 1, min(len(good), 30000)).astype(int)]
-                # KD트리는 3차원이라 예전 색이 다른 이웃은 뒤에서 걸러 냄
-                kd = KDTree(len(good))
-                for i, g in enumerate(good):
-                    kd.insert(P[g], i)
-                kd.balance()
-                soft = np.stack([np.round(P[lost] / 0.03), np.zeros_like(P[lost])], 1)[:, 0]
-                _, first, inv = np.unique(np.c_[soft, np.round(base[lost] * 8)], axis=0, return_index=True, return_inverse=True)
-                dif = np.zeros((len(first), 3))
-                for i, f0 in enumerate(first):
-                    j = lost[f0]
-                    g = good[[h[1] for h in kd.find_n(P[j], 160)]]
-                    dc = np.abs(base[g] - base[j]).sum(1)
-                    g = g[np.argsort(dc)[:12]]
-                    dif[i] = (new[g] - base[g]).mean(0)
-                fill = np.clip(base[lost] + dif[inv.ravel()], 0, 1)
-                tl = t[lost]
-                vis_c = np.where(wt[lost][:, None] > 0, col[lost] / np.maximum(wt[lost], 1e-9)[:, None], fill)
-                new[lost] = vis_c * tl + fill * (1 - tl)
+            for sh in np.unique(shell):
+                lost = np.where((t[:, 0] < 1) & (shell == sh))[0]
+                good = np.where((wt > 0.15) & (shell == sh))[0]
+                if len(lost) and len(good) > 50:
+                    # 안 보인 곳: (자리 + 예전 색)이 가까운 보인 곳 8개에서 색이 바뀐 양을 가져옴 → 색이 끊기지 않게
+                    good = good[np.linspace(0, len(good) - 1, min(len(good), 30000)).astype(int)]
+                    # KD트리는 3차원이라 예전 색이 다른 이웃은 뒤에서 걸러 냄
+                    kd = KDTree(len(good))
+                    for i, g in enumerate(good):
+                        kd.insert(P[g], i)
+                    kd.balance()
+                    soft = np.stack([np.round(P[lost] / 0.03), np.zeros_like(P[lost])], 1)[:, 0]
+                    _, first, inv = np.unique(np.c_[soft, np.round(base[lost] * 8)], axis=0, return_index=True, return_inverse=True)
+                    dif = np.zeros((len(first), 3))
+                    for i, f0 in enumerate(first):
+                        j = lost[f0]
+                        g = good[[h[1] for h in kd.find_n(P[j], 160)]]
+                        dc = np.abs(base[g] - base[j]).sum(1)
+                        g = g[np.argsort(dc, kind="stable")[:12]]        # 색이 같으면 가까운 순서 그대로
+                        dif[i] = (new[g] - base[g]).mean(0)
+                    fill = np.clip(base[lost] + dif[inv.ravel()], 0, 1)
+                    tl = t[lost]
+                    vis_c = np.where(wt[lost][:, None] > 0, col[lost] / np.maximum(wt[lost], 1e-9)[:, None], fill)
+                    new[lost] = vis_c * tl + fill * (1 - tl)
             q = px[m]
             q[:, :3] = new
             px[m] = q
