@@ -5,6 +5,7 @@
 --      k 1~3 = 가져온 메시(경사면마다 하나, MatGroup "roof") + 원래 나무 테두리 복제(MatGroup "wood.001" 그대로, 나무 색을 따라감)
 --      k 4   = Part 옥상: 바닥판만 MatGroup "roof", 난간·물탱크는 칠하지 않음 (속성 RoofPart)
 --   3) 마을 슈퍼(1 회색)·문방구(2 파랑): 윗면 부품만 새 메시로 (에셋 + 편집 미리보기). 원래 부품은 Backup_1293_Roofs
+-- 2026-12-11: 가져온 원본(Backup_1293_Roofs.Imported)은 다 놓은 뒤 지움. 1~3번·마을 지붕을 새로 만들려면 glb를 다시 가져온다.
 -- 메시는 레퍼런스/roofs_1293/dalgona_roofs_1293.glb (tools/blender/roofs_1293.py)를 가져온 뒤에 있으면 놓고, 없으면 4번만 만듦.
 local DATA = DATA or require(script.roofs_1293_data) -- execute_luau로 돌릴 때는 위에 DATA 표를 붙여 넣음
 
@@ -112,9 +113,6 @@ end
 
 -- 2) 개인 부지 가게 지붕
 local old = A:FindFirstChild("Roofs1293")
-if old then
-	old:Destroy()
-end
 local R = Instance.new("Folder")
 R.Name = "Roofs1293"
 
@@ -235,27 +233,32 @@ for n = 3, 5 do
 		m.WorldPivot = CFrame.new()
 		m:SetAttribute("Stage", n)
 		m:SetAttribute("Roof", k)
+		local prev = old and old:FindFirstChild(m.Name)
 		if cnt > 0 then
 			m.Parent = R
+		elseif prev then -- 가져온 메시가 없으면 이미 만든 지붕을 그대로 둠
+			prev.Parent = R
 		end
 		table.insert(report, m.Name .. "=" .. cnt)
 	end
+end
+if old then
+	old:Destroy()
 end
 R.Parent = A
 
 -- 3) 마을 슈퍼·문방구 (메시가 있을 때만)
 local function village(model, b, k, tops, keep)
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:GetAttribute("Roof1293") then
-			d:Destroy()
-		end
-	end
 	local holder = Instance.new("Model")
 	holder.Name = "Roof1293"
 	holder:SetAttribute("Roof1293", k)
 	local n = meshes(b, k, model:GetPivot(), holder, false)
 	if n == 0 then
-		return n
+		return n -- 가져온 메시가 없으면 지금 지붕을 그대로 둠
+	end
+	local prev = model:FindFirstChild("Roof1293")
+	if prev then
+		prev:Destroy()
 	end
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("MeshPart") and tops[d.Name] and not d:GetAttribute("Roof1293") then
