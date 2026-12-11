@@ -12,7 +12,7 @@ PAL = {
  'Bark': '#7C6E62', 'BarkDark': '#5E5249', 'Leaf': '#7FA35E', 'LeafDark': '#5E8A4C', 'LeafLight': '#A3C27A',
  'Blossom': '#F4C3D0', 'BlossomDeep': '#E79DB3', 'CherryBark': '#6E4E3E',
  'StoneLight': '#D2C8B6', 'StoneMid': '#B9AE9B', 'StoneDark': '#9F9482', 'Grass': '#8FA86E', 'Soil': '#7A5A40',
- 'Wood': '#C77533', 'WoodDark': '#9B5C2A', 'Iron': '#4A4744',
+ 'Wood': '#C77533', 'WoodDark': '#9B5C2A', 'Iron': '#4A4744', 'Mortar': '#A59C8C',
 }
 def lin(h): h = h.lstrip('#'); return [((int(h[i:i+2], 16)/255)**2.2) for i in (0, 2, 4)]+[1]
 MAT = {}
@@ -154,6 +154,140 @@ def ring_bench(R=10.6, gap=60, H=1.6):  # 둘레 원형 나무 의자: 돌 턱 �
             tm = (t0+t1)/2; c = V3((math.cos(tm)*(R+1.4), math.sin(tm)*(R+1.4), H/2-0.08))
             box('WoodDark', c, (0.5, 0.5, H-0.15), tm)
 
+
+# ================= v2 (사용자 "블렌더로 만들어", 1안을 실제로 들어갈 모델로) =================
+def frame(t):
+    t = t.normalized(); up = V3((0, 0, 1)) if abs(t.z) < 0.95 else V3((1, 0, 0))
+    u = t.cross(up).normalized(); return u, t.cross(u)
+def loft(mn, pts, radii, sides, rnd, lobes=None, wob=0.05, cap=False):
+    # 길 pts를 따라 원 고리를 이어 붙인 관 (가지·줄기). lobes[i] = (갈래 수, 세기, 위상) → 뿌리 벌어짐
+    vs = []; prev_u = None
+    for i, p in enumerate(pts):
+        t = (pts[min(i+1, len(pts)-1)]-pts[max(i-1, 0)])
+        u, w = frame(t)
+        if prev_u is not None:  # 고리가 꼬이지 않게 앞 고리 방향을 이어 받음
+            u = (prev_u - t.normalized()*prev_u.dot(t.normalized())).normalized(); w = t.normalized().cross(u)
+        prev_u = u
+        for k in range(sides):
+            a = k/sides*6.2832; r = radii[i]*(1+rnd.uniform(-wob, wob))
+            if lobes and lobes[i][1] > 0:
+                n, amp, ph = lobes[i]; r *= 1+amp*max(0.0, math.cos(n*(a-ph)))**2
+            vs.append(p+(u*math.cos(a)+w*math.sin(a))*r)
+    fs = []
+    for i in range(len(pts)-1):
+        for k in range(sides):
+            k2 = (k+1) % sides; fs.append((i*sides+k, i*sides+k2, (i+1)*sides+k2, (i+1)*sides+k))
+    if cap: fs.append(tuple(range((len(pts)-1)*sides, len(pts)*sides)))
+    add(mn, vs, fs)
+def bez(a, b, c, n):
+    return [a*(1-t)**2+b*2*t*(1-t)+c*t*t for t in (i/(n-1) for i in range(n))]
+def cloud(mn, c, r, sz, rnd, flat=0.35):  # 잎 덩어리: 울퉁불퉁 + 바닥 평평 (사진 느티나무 잎 층)
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
+    ph = [rnd.uniform(0, 6.28) for _ in range(3)]; vs = []
+    for v in bm.verts:
+        d = v.co.normalized()
+        k = 1+0.13*math.sin(3*d.x+ph[0])*math.cos(3*d.y+ph[1])+0.08*math.sin(4*d.z+ph[2])+rnd.uniform(-0.05, 0.05)
+        q = V3((d.x*r*k, d.y*r*k, d.z*r*sz*k))
+        q.z = max(q.z, -r*sz*flat); vs.append(c+q)
+    fs = [tuple(v.index for v in f.verts) for f in bm.faces]; bm.free(); add(mn, vs, fs)
+
+def zelkova2(seed=11):
+    rnd = random.Random(seed)
+    # 줄기: 굵고 짧음, 밑동 5갈래 뿌리 벌어짐, 살짝 기울어짐 (사진: 왼쪽으로 기운 줄기)
+    # 턱 안 잔디(높이 1.4) 위로 뿌리 벌어짐이 보이게 1.3~3.2에서 벌어짐
+    zs = [-0.3, 1.25, 1.9, 2.6, 3.5, 4.5, 5.4, 6.2]
+    pts = [V3((0.05*z, 0.02*z, z)) for z in zs]
+    radii = [4.0, 3.9, 3.15, 2.8, 2.6, 2.55, 2.5, 2.3]
+    lob = [(5, 0.5, 0.3), (5, 0.5, 0.3), (5, 0.28, 0.3), (5, 0.1, 0.3), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)]
+    loft('Bark', pts, radii, 12, rnd, lob, 0.04)
+    top = pts[-1]; tips = []; secs = []
+    limbs = [(0.35, 20, 12), (1.35, 16, 17), (2.3, 19, 13), (3.3, 17, 16), (4.3, 21, 11), (5.35, 15, 18)]
+    for a, out, up in limbs:
+        a += rnd.uniform(-0.12, 0.12)
+        d = V3((math.cos(a), math.sin(a), 0))
+        p0 = top - V3((0, 0, 1.2)) + d*0.6
+        p1 = p0 + d*out*0.5 + V3((0, 0, up*0.38))
+        p2 = V3((d.x*out, d.y*out, top.z+up))
+        path = bez(p0, p1, p2, 6)
+        loft('Bark', path, [1.35, 1.1, 0.9, 0.7, 0.5, 0.3], 8, rnd, None, 0.06)
+        tips.append(p2)
+        for j, side in enumerate((-1, 1)):  # 잔가지 2: 가지 중간에서 양옆 위로
+            t = 0.45+0.2*j; st = bez(p0, p1, p2, 11)[int(t*10)]
+            b = a+side*rnd.uniform(0.55, 0.85); L = rnd.uniform(6.5, 8.5)
+            e = st+V3((math.cos(b)*L, math.sin(b)*L, rnd.uniform(3.5, 5.5)))
+            m = st.lerp(e, 0.5)+V3((0, 0, 0.6))
+            loft('BarkDark', [st, m, e], [0.5, 0.33, 0.16], 6, rnd, None, 0.05)
+            secs.append(e)
+    # 잎: 가지 끝 덩어리 3, 잔가지 끝 2, 위 가운데 3 — 바닥 평평한 층층 구름 (아래 층은 진한 색)
+    for t in tips:
+        cloud('LeafDark', t+V3((0, 0, -0.6)), rnd.uniform(5.2, 6.2), 0.5, rnd)
+        for k in range(2):
+            o = V3((rnd.uniform(-2.5, 2.5), rnd.uniform(-2.5, 2.5), rnd.uniform(1.6, 2.6)))
+            cloud(rnd.choice(('Leaf', 'LeafLight')), t+o, rnd.uniform(4.2, 5.2), 0.55, rnd)
+    for e in secs:
+        cloud('LeafDark', e+V3((0, 0, -0.4)), rnd.uniform(4.0, 4.8), 0.5, rnd)
+        cloud(rnd.choice(('Leaf', 'Leaf', 'LeafLight')), e+V3((rnd.uniform(-1.5, 1.5), rnd.uniform(-1.5, 1.5), 1.8)), rnd.uniform(3.4, 4.2), 0.55, rnd)
+    for k in range(3):
+        a = k*2.09+0.4; cloud('LeafLight' if k else 'Leaf', V3((math.cos(a)*5, math.sin(a)*5, top.z+19)), rnd.uniform(6, 7), 0.45, rnd)
+
+def stone_ring2(R=10.0, H=1.4, seed=12):  # 막돌 쌓은 낮은 턱: 크기 다른 둥근 돌 2켜, 사이로 줄눈(회색) + 안쪽 흙·잔디
+    rnd = random.Random(seed)
+    T = 0.95
+    loft('Mortar', [V3((0, 0, -0.02)), V3((0, 0, H-0.12))], [R-0.05, R-0.08], 32, rnd, None, 0.0)  # 줄눈 벽 (돌 사이로 보임)
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=0, radius=1)
+    ico_v = [v.co.copy() for v in bm.verts]; ico_f = [tuple(v.index for v in f.verts) for f in bm.faces]; bm.free()
+    def stone(c, L, h, dep, yaw):
+        rot = mathutils.Matrix.Rotation(yaw, 3, 'Z'); vs = []
+        for v in ico_v:
+            q = V3((v.x*dep/2*rnd.uniform(0.85, 1.1), v.y*L/2*rnd.uniform(0.9, 1.05), v.z*h/2*rnd.uniform(0.85, 1.05)))
+            q.z = max(min(q.z, h*0.42), -h*0.45)  # 위아래 조금 평평 (쌓은 돌)
+            vs.append(c+rot @ q)
+        add(rnd.choice(('StoneLight', 'StoneLight', 'StoneMid', 'StoneMid', 'StoneDark')), vs, ico_f)
+    z = 0.0
+    for k, h in enumerate((0.75, 0.7)):
+        a0 = rnd.random(); cum = 0.0; circ = 2*math.pi*R
+        while cum < 1.0:
+            L = rnd.uniform(1.4, 2.2); da = L/circ
+            ang = (a0+cum+da/2)*6.2832
+            hh = h*rnd.uniform(0.85, 1.1)
+            stone(V3((math.cos(ang)*R, math.sin(ang)*R, z+hh/2)), L*1.06, hh, T*rnd.uniform(0.95, 1.1), ang)
+            cum += da
+        z += h*0.93
+    # 안쪽 흙 + 잔디 (줄기 자리 비움)
+    seg = 24; vs = []; fs = []
+    for i in range(seg):
+        a = i/seg*6.2832
+        vs += [V3((math.cos(a)*(R-0.3), math.sin(a)*(R-0.3), H-0.15)), V3((math.cos(a)*3.2, math.sin(a)*3.2, H+0.05))]
+    for i in range(seg):
+        j = (i+1) % seg; fs.append((2*i, 2*j, 2*j+1, 2*i+1))
+    add('Grass', vs, fs)
+
+def obox(mn, c, u, v, w, s):  # 기울어진 상자: 축 u·v·w, 크기 s
+    vs = []
+    for dx in (-1, 1):
+        for dy in (-1, 1):
+            for dz in (-1, 1):
+                vs.append(c+u*(dx*s[0]/2)+v*(dy*s[1]/2)+w*(dz*s[2]/2))
+    add(mn, vs, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+def bench2(c, a):  # 사진 같은 나무 등받이 벤치: 앉는 판 3 + 등받이 판 2 (주황 원목), 검은 쇠 옆틀 (앞다리·뒷다리 겸 등받이 기둥·앉는 받침)
+    out = V3((math.cos(a), math.sin(a), 0)); X = V3((-math.sin(a), math.cos(a), 0)); Z = V3((0, 0, 1))
+    Lb = 5.6; seat = 1.65
+    for j in range(3):
+        obox('Wood', c+out*(0.62*(j-1)+0.05)+Z*seat, X, out, Z, (Lb, 0.52, 0.16))
+    rec = math.radians(12); bu = (Z*math.cos(rec)-out*math.sin(rec)); bo = out*math.cos(rec)+Z*math.sin(rec)
+    for j, hz in enumerate((2.45, 3.05)):
+        obox('Wood', c-out*(0.88+0.17*(hz-2.45)/0.6)+Z*hz, X, bo, bu, (Lb, 0.14, 0.42))
+    for sx in (-2.3, 2.3):
+        s0 = c+X*sx
+        obox('Iron', s0+out*0.72+Z*(seat/2-0.05), X, out, Z, (0.16, 0.2, seat-0.1))  # 앞다리
+        b0 = s0-out*0.72; b1 = s0-out*1.12+Z*3.3  # 뒷다리 → 등받이 기둥
+        m = (b0+b1)/2; ww = (b1-b0).normalized(); vv = ww.cross(X).normalized()
+        obox('Iron', m, X, vv, ww, (0.16, 0.2, (b1-b0).length))
+        obox('Iron', s0+Z*(seat-0.14), X, out, Z, (0.16, 1.7, 0.14))  # 앉는 받침
+def benches2(R=13.2, angles=(-150, -110, -70, -30, 30, 150)):
+    for adeg in angles:
+        a = math.radians(adeg); bench2(V3((math.cos(a)*R, math.sin(a)*R, 0)), a)
+
 REPORT = []
 def export(name, note=''):
     root = bpy.data.objects.new(name, None); bpy.context.scene.collection.objects.link(root)
@@ -162,7 +296,7 @@ def export(name, note=''):
         me = bpy.data.meshes.new(name+'_'+mn); me.from_pydata([tuple(p) for p in v], [], f); me.validate(); me.update()
         o = bpy.data.objects.new(name+'_'+mn, me); bpy.context.scene.collection.objects.link(o)
         o.data.materials.append(M(mn)); o.parent = root; kids.append(o)
-        for p in o.data.polygons: p.use_smooth = mn.startswith('Leaf') or mn.startswith('Blossom')
+        for p in o.data.polygons: p.use_smooth = mn.startswith('Leaf') or mn.startswith('Blossom') or mn.startswith('Bark')
         o.data.calc_loop_triangles(); tris += len(o.data.loop_triangles)
     bpy.ops.object.select_all(action='DESELECT'); root.select_set(True)
     for k in kids: k.select_set(True)
@@ -173,10 +307,10 @@ def export(name, note=''):
                    'max': [round(max(p[i] for p in vs), 3) for i in range(3)], 'note': note})
     print('EXPORT', name, tris); GEO.clear()
 
-reset(); zelkova(); export('PZ02_Zelkova', '느티나무 정자나무, 원점 = 줄기 가운데 바닥')
+reset(); zelkova2(); export('PZ02_Zelkova', 'v2 느티나무 정자나무 (뿌리 벌어짐·굽은 가지·층진 잎), 원점 = 줄기 가운데 바닥')
 reset(); cherry(); export('PZ02_Cherry', '비교용 벚나무 (3안)')
 reset(); stone_ring(R=10); export('PZ02_StoneRing', '막돌 둘레 턱 반지름 10 높이 1.8 + 안쪽 잔디')
-reset(); stone_ring(R=10, H=1.4, seed=6); export('PZ02_StoneRingLow', '2·3안용 낮은 턱 반지름 10 높이 1.4 (둘레 의자 안쪽)')
-reset(); benches(); export('PZ02_Benches', '사진처럼 따로 놓인 나무 벤치 6, 반지름 13, 북쪽 비움')
+reset(); stone_ring2(); export('PZ02_StoneRingLow', 'v2 막돌 쌓은 낮은 턱 반지름 10 높이 1.4 + 줄눈 + 안쪽 잔디')
+reset(); benches2(); export('PZ02_Benches', 'v2 나무 등받이 벤치 6 (쇠 옆틀), 반지름 13.2, 북쪽 비움')
 reset(); ring_bench(); export('PZ02_RingBench', '둘레 원형 나무 의자 반지름 10.6~12.4, 북쪽 60° 비움')
 json.dump(REPORT, open(os.path.join(OUT, '_report_1302.json'), 'w'), ensure_ascii=False, indent=1)
