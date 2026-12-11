@@ -34,7 +34,7 @@ local BASIN_TUB = { { 0, -0.020 }, { 0, -0.051 }, { 0, 0 }, { 0, 0 }, { 0, 0 } }
 local TEXTURED = { BrickWall = true, Cap = true, Soil = true }
 local PAL = {
 	Stem = "6E8F4E", Leaf = "6F9A5A", LeafDark = "4F7A45", LeafLight = "8DB36C",
-	Salvia = "C7322E", Cockscomb = "A8355F", Balsam = "E987A8", BalsamDeep = "D2557E", Yellow = "E8B84A", White = "F4EFE2",
+	Salvia = "C7322E", Cockscomb = "9E2342", Balsam = "E987A8", BalsamDeep = "D2557E", Yellow = "E8B84A", White = "F4EFE2",
 }
 
 ---------------------------------------------------------------- 1) 에셋

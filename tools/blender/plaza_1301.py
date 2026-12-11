@@ -10,7 +10,7 @@ os.makedirs(OUT, exist_ok=True)
 PAL = {  # 넓은 면 바랜 색, 꽃은 중간 채도 (DESIGN_CONCEPT 7장 7번). 그림 있는 재질은 흰색(그림 그대로)
  'BrickWall': '#FFFFFF', 'Cap': '#FFFFFF', 'Soil': '#FFFFFF', 'Stem': '#6E8F4E',
  'Leaf': '#6F9A5A', 'LeafDark': '#4F7A45', 'LeafLight': '#8DB36C',
- 'Salvia': '#C7322E', 'Cockscomb': '#A8355F', 'Balsam': '#E987A8', 'BalsamDeep': '#D2557E', 'Yellow': '#E8B84A', 'White': '#F4EFE2',
+ 'Salvia': '#C7322E', 'Cockscomb': '#9E2342', 'Balsam': '#E987A8', 'BalsamDeep': '#D2557E', 'Yellow': '#E8B84A', 'White': '#F4EFE2',
  'Dirt': '#FFFFFF', 'Block': '#FFFFFF',
 }
 TEX = {'Dirt': 'dirt_1301.png', 'Block': 'block_1301.png', 'BrickWall': 'wall_1301.png', 'Cap': 'cap_1301.png', 'Soil': 'soil_1301.png'}
@@ -48,6 +48,7 @@ def reset():
 #   틀: 시멘트 벽돌 190×90×57 (KS F 4004 콘크리트 벽돌) 6켜 ≈ 0.4 m + 위 미장 턱, 흰 석회 칠이 바래 벗겨지고 아래는 흙 얼룩
 #   흙: 턱보다 조금 낮게 가운데가 볼록, 포기 사이로 흙이 조금 보임
 #   꽃: 관공서·학교 화단은 한해살이를 빽빽하게 구획 지어 심음. 키 순서 띠(뒤 봉숭아·샐비어, 가운데 맨드라미, 앞 채송화),
+#       (v2.1: 기획 세션 참고 사진 1301-plaza-refs.png 6번 — 교정 맨드라미가 길고 볏이 큼 → 맨 뒤 줄, 진홍)
 #       띠 경계는 들쭉날쭉, 포기는 엇갈린 격자 + 흔들림, 몇 포기는 옆 띠에 섞임
 #   잎·꽃은 원뿔·공 대신 잎 한 장(사각 2삼각형)씩 → 덩어리감·높낮이. Studio에서 잎·꽃 MeshPart는 DoubleSided
 import bmesh, mathutils
@@ -106,14 +107,20 @@ def p_salvia(c, rnd, k):  # 30~40 cm 둥근 덤불 (마주나는 넓은 달걀�
         for yaw in (a, a+1.05, a+2.1):  # 세 장 겹쳐 둥근 이삭, 아래 넓고 위 좁게
             sd = V3((math.cos(yaw), math.sin(yaw), 0))
             quad('Salvia', b-sd*0.075*k, b+sd*0.075*k, t+sd*0.045*k, t-sd*0.045*k)
-def p_cockscomb(c, rnd, k):  # 30~40 cm, 어긋나는 긴 타원 잎 덤불, 위에 넓고 주름진 볏 (닭볏·뇌 모양)
-    dome(rnd.choice(('LeafDark', 'Leaf')), c, 0.34*k, 0.42*k, rnd, 6)
+def p_cockscomb(c, rnd, k):  # 교정 맨드라미 사진(한국교육신문 2011): 긴 줄기 끝에 크고 주름진 진홍 볏, 줄기를 따라 긴 타원 잎
+    top = rnd.uniform(1.25, 1.55)*k
+    quad('Stem', c+V3((-.05, 0, 0)), c+V3((.05, 0, 0)), c+V3((.04, 0, top)), c+V3((-.04, 0, top)))
+    quad('Stem', c+V3((0, -.05, 0)), c+V3((0, .05, 0)), c+V3((0, .04, top)), c+V3((0, -.04, top)))
     for i in range(3):
-        a = i*2.1+rnd.random()*0.5; h = rnd.uniform(0.12, 0.3)*k
-        leafq(rnd.choice(('LeafDark', 'Leaf')), c+V3((0, 0, h)), a, rnd.uniform(0.05, 0.35), 0.58*k, 0.22*k, 0.5)
-    yaw = rnd.random()*6.28
-    ribbon('Cockscomb', c+V3((0, 0, 0.42*k)), rnd.uniform(0.8, 0.95)*k, rnd.uniform(0.34, 0.42)*k, yaw, rnd, 8)
-    ribbon('Cockscomb', c+V3((0.04*k, 0.03*k, 0.44*k)), rnd.uniform(0.55, 0.65)*k, rnd.uniform(0.3, 0.36)*k, yaw+0.6, rnd, 6)
+        t = (i+1)/4; a = i*2.4+rnd.random()*0.5
+        leafq(rnd.choice(('LeafDark', 'Leaf')), c+V3((0, 0, t*top*0.85)), a, rnd.uniform(0.0, 0.4), (0.6-0.15*t)*k, 0.22*k, 0.5)
+    # 볏: 옆으로 넓고 납작한 울퉁불퉁 덩어리(뇌 모양) + 위에 물결 띠 한 겹 (컵·튤립 모양이 안 되게)
+    yaw = rnd.random()*6.28; tc = c+V3((0, 0, top-0.12*k))
+    o0 = len(G('Cockscomb')[0])
+    dome('Cockscomb', tc, 0.4*k, 0.34*k, rnd, 7, 0.55)
+    vs = G('Cockscomb')[0]; rot = mathutils.Matrix.Rotation(yaw, 3, 'Z')
+    for i in range(o0, len(vs)): vs[i] = tc + rot @ (vs[i]-tc)
+    ribbon('Cockscomb', tc+V3((0, 0, 0.18*k)), rnd.uniform(0.6, 0.72)*k, 0.2*k, yaw, rnd, 7)
 def p_balsam(c, rnd, k):  # 50~60 cm 곧게 선 잎 기둥 (피침형 잎이 촘촘), 잎겨드랑이에 아래로 늘어진 꽃
     top = 1.3*k
     dome(rnd.choice(('Leaf', 'LeafDark')), c, 0.36*k, top*0.55, rnd, 7)
@@ -130,8 +137,8 @@ def p_balsam(c, rnd, k):  # 50~60 cm 곧게 선 잎 기둥 (피침형 잎이 촘
             quad(col, fc-q, fc+q, fc+q*0.35+V3((0, 0, -0.16*k)), fc-q*0.35+V3((0, 0, -0.16*k)))
 def p_moss(c, rnd, k, cols):  # 10 cm 안팎으로 낮게 깔려 퍼짐, 가는 다육 잎, 장미 같은 꽃이 위를 봄
     dome(rnd.choice(('Leaf', 'LeafLight')), c, 0.34*k, 0.15*k, rnd, 6)
-    for i in range(5):
-        a = i*1.25+rnd.random()*0.4
+    for i in range(4):
+        a = i*1.57+rnd.random()*0.4
         leafq(rnd.choice(('Leaf', 'LeafLight')), c+V3((0, 0, 0.05)), a, rnd.uniform(0.1, 0.4), 0.42*k, 0.09*k, 0.6, True)
     for i in range(rnd.choice((3, 4))):
         a = rnd.random()*6.28; r = rnd.uniform(0.05, 0.28)*k
@@ -187,7 +194,7 @@ def planter(W, D, seed):
     sp = 1.25
     mx, my = iw/2-0.5, idp/2-0.45
     ph = rnd.random()*6
-    kinds = ['moss', 'cockscomb', 'salvia', 'balsam']  # 앞(-Y) → 뒤(+Y)
+    kinds = ['moss', 'salvia', 'balsam', 'cockscomb']  # 앞(-Y) → 뒤(+Y), 키 순서 (맨드라미는 교정 사진처럼 키가 큼)
     y = -my; row = 0
     while y <= my+1e-6:
         x = -mx + (sp/2 if row % 2 else 0)
