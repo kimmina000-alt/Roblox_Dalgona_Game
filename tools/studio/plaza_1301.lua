@@ -55,7 +55,7 @@ local PAL = {
 }
 -- 1302 가운데 색 (plaza_1302_center.py PAL과 같음, 귀여움 먼저: 밝은 잎·주황 원목 = DESIGN_CONCEPT 나무 #C77533)
 local PAL02 = {
-	Bark = { "7C6E62", "Wood" }, BarkDark = { "5E5249", "Wood" }, CherryBark = { "6E4E3E", "Wood" },
+	Bark = { "9C8775", "Wood" }, BarkDark = { "7A6858", "Wood" }, CherryBark = { "6E4E3E", "Wood" },
 	Leaf = { "7FA35E", "SmoothPlastic" }, LeafDark = { "5E8A4C", "SmoothPlastic" }, LeafLight = { "A3C27A", "SmoothPlastic" },
 	Blossom = { "F4C3D0", "SmoothPlastic" }, BlossomDeep = { "E79DB3", "SmoothPlastic" },
 	StoneLight = { "D2C8B6", "Slate" }, StoneMid = { "B9AE9B", "Slate" }, StoneDark = { "9F9482", "Slate" }, Grass = { "8FA86E", "Grass" },

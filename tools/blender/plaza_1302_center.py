@@ -9,7 +9,7 @@ import bpy, bmesh, sys, os, math, random, json, mathutils
 V3 = mathutils.Vector
 OUT = sys.argv[sys.argv.index('--')+1:][0]; os.makedirs(OUT, exist_ok=True)
 PAL = {
- 'Bark': '#7C6E62', 'BarkDark': '#5E5249', 'Leaf': '#7FA35E', 'LeafDark': '#5E8A4C', 'LeafLight': '#A3C27A',
+ 'Bark': '#9C8775', 'BarkDark': '#7A6858', 'Leaf': '#7FA35E', 'LeafDark': '#5E8A4C', 'LeafLight': '#A3C27A',
  'Blossom': '#F4C3D0', 'BlossomDeep': '#E79DB3', 'CherryBark': '#6E4E3E',
  'StoneLight': '#D2C8B6', 'StoneMid': '#B9AE9B', 'StoneDark': '#9F9482', 'Grass': '#8FA86E', 'Soil': '#7A5A40',
  'Wood': '#C77533', 'WoodDark': '#9B5C2A', 'Iron': '#4A4744', 'Mortar': '#A59C8C',
