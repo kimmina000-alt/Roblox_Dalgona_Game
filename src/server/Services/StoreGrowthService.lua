@@ -373,11 +373,96 @@ local function setSign(m, ownerName)
 	end
 end
 
+---------------------------------------------------------------- 지붕 (1293, 번호 뜻은 StoreGrowthRules.ROOFS)
+local ROOF_NAME = "RoofStyle" -- 단계 모델 안에 넣는 새 지붕 모델 이름
+local warnedRoof = {}
+
+local function roofTemplate(n, k)
+	local assets = ServerStorage:FindFirstChild("Assets")
+	local holder = assets and assets:FindFirstChild("Roofs1293")
+	return holder and holder:FindFirstChild("Stage" .. n .. "_Roof" .. k)
+end
+
+-- 지붕을 바꿀 수 있는 단계인지 (새 지붕 모델이 하나라도 있으면). 1·2단계는 지붕이 없음
+local function hasRoof(n)
+	for k = 1, #R.ROOFS do
+		if roofTemplate(n, k) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 원래 지붕 부품(속성 RoofOrig) 숨기기·되돌리기 (부품에 붙은 그림·글씨·빛도)
+local function showOrigRoof(m, show)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and d:GetAttribute("RoofOrig") then
+			if not show and d:GetAttribute("RoofT") == nil then
+				d:SetAttribute("RoofT", d.Transparency)
+				d:SetAttribute("RoofC", d.CanCollide)
+				d:SetAttribute("RoofQ", d.CanQuery)
+				d.Transparency = 1
+				d.CanCollide = false
+				d.CanQuery = false
+			elseif show and d:GetAttribute("RoofT") ~= nil then
+				d.Transparency = d:GetAttribute("RoofT")
+				d.CanCollide = d:GetAttribute("RoofC")
+				d.CanQuery = d:GetAttribute("RoofQ")
+				d:SetAttribute("RoofT", nil)
+				d:SetAttribute("RoofC", nil)
+				d:SetAttribute("RoofQ", nil)
+			end
+			for _, c in ipairs(d:GetDescendants()) do
+				if c:IsA("Decal") then -- Texture도 Decal
+					if not show and c:GetAttribute("RoofT") == nil then
+						c:SetAttribute("RoofT", c.Transparency)
+						c.Transparency = 1
+					elseif show and c:GetAttribute("RoofT") ~= nil then
+						c.Transparency = c:GetAttribute("RoofT")
+						c:SetAttribute("RoofT", nil)
+					end
+				end
+			end
+		end
+	end
+end
+
+-- 단계 모델 m에 지붕 k 씌우기 (0·nil = 원래 지붕). 새 지붕 모델이 없으면 원래 지붕 + 경고 한 번
+local function applyRoof(m, n, k)
+	local old = m:FindFirstChild(ROOF_NAME)
+	if old then
+		old:Destroy()
+	end
+	local tpl
+	if k and k > 0 and hasRoof(n) then
+		tpl = roofTemplate(n, k)
+		if not tpl and not warnedRoof[n .. "_" .. k] then
+			warnedRoof[n .. "_" .. k] = true
+			warn(string.format("[StoreGrowth] Assets.Roofs1293.Stage%d_Roof%d 없음 → 원래 지붕", n, k))
+		end
+	end
+	if not tpl then
+		showOrigRoof(m, true)
+		return
+	end
+	local roof = tpl:Clone()
+	roof.Name = ROOF_NAME
+	for _, d in ipairs(roof:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	roof:PivotTo(m:GetPivot())
+	showOrigRoof(m, false)
+	roof.Parent = m
+end
+
 -- 가게 n단계 겉모습 하나 (게임 put()과 편집 화면 미리보기 tools/studio/edit_preview_village.lua가 같이 씀, 1280)
-local function buildLook(template, n, site, colors, ownerName)
+local function buildLook(template, n, site, colors, ownerName, roof)
 	local m = template:Clone()
 	m.Name = "Stage" .. n
 	m:PivotTo(site)
+	applyRoof(m, n, roof) -- 칠하기 전에: 새 지붕의 나무 테두리(Trim, MatGroup wood.001)도 고른 나무 색으로
 	paint(m, colors)
 	-- 1260 시험: 5단계 안쪽 벽(*_Inner)은 바깥 벽 바로 안쪽 얇은 그림 판인데 충돌 모양이 창문 구멍까지 막아
 	-- 가게 안에서 옆 창문(WindowA·B) 클릭이 안 됨 → 겉모습만 (부딪힘은 바깥 벽이 함)
@@ -496,6 +581,7 @@ function StoreGrowth.start()
 		local busy = false
 		local info -- 지금 단계 안쪽 범위
 		local colors = {} -- [MatGroup] = 팔레트 번호
+		local roof = 0 -- 1293 지붕 번호 (R.ROOFS, 0 = 원래 지붕). 지붕 없는 1·2단계에서도 기억함
 		local ownerName = ""
 		local items = {} -- 놓은 가구 { id, key, x, z, r, hx, hz, model }
 		local nextId = 1
@@ -523,9 +609,10 @@ function StoreGrowth.start()
 				cols[g] = v
 			end
 			local n = stage
+			local roofId = roof
 			pcall(Data.update, owner, function(d)
 				d.storeStage = n
-				d.storeDecor = { colors = cols, furn = furn }
+				d.storeDecor = { colors = cols, furn = furn, roof = roofId > 0 and roofId or nil } -- roof 없음 = 기본 지붕 (1293)
 			end)
 		end
 
@@ -636,6 +723,7 @@ function StoreGrowth.start()
 						colors[g] = math.floor(tonumber(v))
 					end
 				end
+				roof = R.roofId(dec.roof) or 0 -- 1293 전 저장은 값이 없음 = 기본
 				busy = false
 				info = nil -- 예전 단계 가구를 옮기지 않게 (저장된 자리 그대로)
 				place(math.clamp(math.floor(tonumber(d.storeStage) or 1), 1, MAX_STAGE), false)
@@ -683,6 +771,7 @@ function StoreGrowth.start()
 					-- 주인이 나감: 빈 1단계로 (저장은 주인 데이터에 남음)
 					clearItems()
 					table.clear(colors)
+					roof = 0
 					busy = false
 					place(1, false)
 					bump()
@@ -709,7 +798,7 @@ function StoreGrowth.start()
 			prompt.Enabled = false
 
 			local function put()
-				local m = buildLook(templates[n], n, site, colors, ownerName)
+				local m = buildLook(templates[n], n, site, colors, ownerName, roof)
 				if animate then
 					m:SetAttribute("GrowAt", workspace:GetServerTimeNow())
 				end
@@ -850,6 +939,8 @@ function StoreGrowth.start()
 				busy = busy,
 				info = info,
 				colors = colors,
+				roof = roof,
+				hasRoof = hasRoof(stage), -- 1293: 지붕을 고를 수 있는 단계면 꾸미기 창에 [지붕]
 				furn = list,
 				catalog = catalog,
 				store = store, -- 1258: 마을 자리면 { [가구 key] = 보관함 개수 } (가구는 가구 상점에서 삼)
@@ -956,6 +1047,25 @@ function StoreGrowth.start()
 				end
 				bump()
 				persist()
+				return state()
+			elseif what == "roof" then -- 1293: a = 지붕 번호 (0 = 기본)
+				local k = R.roofId(a)
+				if not k then
+					return fail("없는 지붕")
+				end
+				if not hasRoof(stage) then
+					return fail("이 단계에는 지붕이 없어요")
+				end
+				if busy or not current then
+					return fail("가게가 크는 중이에요") -- 성장 연출이 부품 자리를 움직이는 동안은 안 바꿈
+				end
+				if k ~= roof then
+					roof = k
+					applyRoof(current, stage, roof)
+					paint(current, colors) -- 새 지붕 나무 테두리도 고른 색
+					bump()
+					persist()
+				end
 				return state()
 			elseif what == "add" then
 				local key = a

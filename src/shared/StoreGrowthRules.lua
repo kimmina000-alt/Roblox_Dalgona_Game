@@ -79,6 +79,24 @@ function R.pick(colors, group)
 	return v
 end
 
+-- 1293 사용자 "4가지 지붕 스타일 개인 부지 가게에도 적용": 지붕 번호 0 = 기본(단계 모델 원래 지붕), 1~4 = 아래 (무료, 지붕마다 색 하나).
+--   3D = ServerStorage.Assets.Roofs1293의 Model "Stage<n>_Roof<k>" (단계 모델과 같은 기준점), 단계 모델의 원래 지붕 부품 = 속성 RoofOrig true.
+--   color = 꾸미기 창 카드 그림 색 (3D 모델 지붕 색과 같게)
+R.ROOFS = {
+	{ name = "슬레이트", color = rgb(189, 182, 168) },
+	{ name = "기와", color = rgb(111, 147, 181) },
+	{ name = "함석", color = rgb(217, 117, 106) },
+	{ name = "초록 옥상", color = rgb(111, 174, 140) },
+}
+
+-- 지붕 번호로 맞는 값이면 그 번호(0~4), 아니면 nil
+function R.roofId(v)
+	if v == 0 or (type(v) == "number" and R.ROOFS[v]) then
+		return v
+	end
+	return nil
+end
+
 -- 시험 자리에 놓을 수 있는 가구 (ServerStorage.Assets.Furniture.<asset>, 바닥에 놓는 것만)
 R.FURNITURE = {
 	{ key = "stool", name = "손님 의자" },
