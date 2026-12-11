@@ -118,6 +118,10 @@ def normal_from(h, dx, dy):
     return n * 0.5 + 0.5
 
 
+def half(a):
+    return (a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]) / 4
+
+
 def build(name, V, F, UV, mat, normals=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(map(float, v)) for v in V], [], [tuple(f) for f in F])
@@ -138,8 +142,8 @@ class Tub:
     """a,b = 테두리 안쪽 반지름(가로, 세로), H = 높이, taper = 바닥이 안으로 들어간 길이, corner = 바닥 모서리 둥글기
     warp(th) → (바깥으로, 위로): 오래 써서 휜 모양, 위로 갈수록 커짐"""
 
-    def __init__(s, i, a, b, H, taper, corner, soil, lip=0.024, pw=2.0, warp=None, seed=1, seg=64):
-        s.i, s.a, s.b, s.H, s.taper, s.corner, s.soil, s.lip, s.pw, s.seed, s.seg = i, a, b, H, taper, corner, soil, lip, pw, seed, seg
+    def __init__(s, i, a, b, H, taper, corner, soil, lip=0.024, pw=2.0, warp=None, seed=1, seg=48, rep=1):
+        s.i, s.a, s.b, s.H, s.taper, s.corner, s.soil, s.lip, s.pw, s.seed, s.seg, s.rep = i, a, b, H, taper, corner, soil, lip, pw, seed, seg, rep
         s.warp = warp
         s.profile()
 
@@ -236,7 +240,7 @@ class Tub:
         col = mix(col, srgb(88, 62, 50), under * 0.8)
         # 테두리 닳은 자국
         wear = sstep(0.60, 0.74, fbm(P, 38, sd + 51, 3)) * rim
-        col = mix(col, srgb(190, 130, 112), wear * 0.5)
+        col = mix(col, srgb(176, 118, 100), wear * 0.28)
 
         h = (gr - 0.5) * 0.0007 + (band - 0.5) * 0.00045 * outer + (big - 0.5) * 0.004 - wear * 0.0002
         # 긁힌 자국
@@ -257,12 +261,13 @@ class Tub:
         rough = 0.60 + 0.16 * (fbm(P, 20, sd + 61, 3) - 0.5) + 0.25 * low + 0.15 * inner + 0.1 * wear - 0.10 * rim
         rough = np.clip(rough, 0.42, 0.95)
         dv = np.maximum(np.gradient(np.interp(v, s.v, s.real)), 1e-5)[:, None]
-        n = normal_from(h, circ / W, dv)
-        nm = f"Basin{s.i}_Tub"
+        n = half(normal_from(h, circ / W, dv))  # 요철·거칠기는 반 크기로
+        n = (n - 0.5) / np.linalg.norm(n - 0.5, axis=-1, keepdims=True) * 0.5 + 0.5
+        rough = half(rough)
         mr = np.stack([0 * rough + 1, rough, 0 * rough], -1)
-        return material(nm, image(nm + "_Color", col), image(nm + "_Normal", n, True), image(nm + "_Rough", mr, True))
+        return material("BasinTub", image("BasinTub_Color", col), image("BasinTub_Normal", n, True), image("BasinTub_Rough", mr, True))
 
-    def mesh(s):
+    def mesh(s, mat):
         n, m = s.seg, len(s.p)
         th = np.arange(n) / n * 2 * np.pi
         V = np.concatenate([s.pos(th, np.full(n, d), np.full(n, z)) for d, z in s.p])
@@ -271,19 +276,21 @@ class Tub:
             for i in range(n):
                 i2 = (i + 1) % n
                 F.append((j * n + i, j * n + i2, (j + 1) * n + i2, (j + 1) * n + i))
-                UV.append([(i / n, s.v[j]), ((i + 1) / n, s.v[j]), ((i + 1) / n, s.v[j + 1]), (i / n, s.v[j + 1])])
+                q = s.rep / n
+                UV.append([(i * q, s.v[j]), ((i + 1) * q, s.v[j]), ((i + 1) * q, s.v[j + 1]), (i * q, s.v[j + 1])])
         c = len(V)  # 밑면 가운데
         V = np.concatenate([V, [[0, 0, 0.010]]])
         for i in range(n):
             F.append(((i + 1) % n, i, c))
-            UV.append([((i + 1) / n, s.v[0]), (i / n, s.v[0]), ((i + 0.5) / n, 0.0)])
-        return build(f"Basin{s.i}_Tub", V, F, UV, s.texture())
+            q = s.rep / n
+            UV.append([((i + 1) * q, s.v[0]), (i * q, s.v[0]), ((i + 0.5) * q, 0.0)])
+        return build(f"Basin{s.i}_Tub", V, F, UV, mat)
 
     def soil_mesh(s, mat):
         rng = np.random.default_rng(s.seed + 40)
         z0 = s.soil
         dw = float(np.interp(z0, s.p[8:13, 1], s.p[8:13, 0])) - 0.006
-        n, rings = 40, 7
+        n, rings = 28, 4
         V, F = [], []
         th = np.arange(n) / n * 2 * np.pi
         edge = s.pos(th, np.full(n, dw), np.full(n, z0))
@@ -302,7 +309,7 @@ class Tub:
             for i in range(n):
                 i2 = (i + 1) % n
                 F.append((r * n + i, (r + 1) * n + i, (r + 1) * n + i2, r * n + i2))
-        for _ in range(26):  # 흙덩이·잔돌
+        for _ in range(14):  # 흙덩이·잔돌
             t, f = rng.uniform(0, 6.28), rng.uniform(0, 0.93) ** 0.5
             e = s.pos(np.array([t]), np.array([dw]), np.array([z0]))[0]
             o = Vector((e[0] * f, e[1] * f, z0 + (e[2] - z0) * f + 0.006))
@@ -328,7 +335,7 @@ def soil_material():
     col = mix(col, srgb(112, 88, 66), sstep(0.56, 0.75, h) * 0.8)
     col = mix(col, srgb(150, 138, 118), sstep(0.74, 0.8, fbm(P, 95, 930, 2)) * 0.8)
     col = mix(col, srgb(66, 72, 36), sstep(0.6, 0.75, fbm(P, 9, 950, 3)) * 0.4)
-    nr = normal_from(h * 0.02, 1.3 / n, 1.3 / n)
+    nr = half(normal_from(h * 0.02, 1.3 / n, 1.3 / n))
     return material("BasinSoil", image("BasinSoil_Color", col), image("BasinSoil_Normal", nr, True), None, 0.95)
 
 
@@ -440,7 +447,7 @@ class Plant:
 
     def fan(s, o, along, up, size, cell, bias):
         """매발톱 작은잎: 쐐기 밑동 + 끝이 세 갈래"""
-        out = [(0, 0), (.36, .28), (.53, .50), (.47, .69), (.26, .67), (.25, .86), (.09, .99), (-.10, .98), (-.25, .85), (-.26, .66), (-.48, .70), (-.53, .49), (-.36, .27)]
+        out = [(0, 0), (.40, .34), (.52, .62), (.29, .69), (.19, .96), (-.18, .96), (-.29, .68), (-.52, .62), (-.40, .33)]
         j = s.r.uniform
         pts = [(x * j(.9, 1.1), y * j(.95, 1.05), -0.20 * x * x - 0.32 * max(0, y - .45) ** 2 + j(-.025, .025)) for x, y in out] + [(0, .50, .045)]
         n = len(out)
@@ -454,9 +461,9 @@ class Plant:
 
     def lance(s, o, along, up, size, cell, bias, width=1.0, droop=.25):
         w = .13 * width
-        pts = [(0, 0, 0), (w, .38, .04 - droop * .14), (0, .40, -droop * .16), (-w, .38, .04 - droop * .14), (w * .7, .72, .03 - droop * .5), (0, .74, -droop * .54), (-w * .7, .72, .03 - droop * .5), (0, 1, -droop)]
-        tr = [(0, 1, 2), (0, 2, 3), (1, 4, 5), (1, 5, 2), (2, 5, 6), (2, 6, 3), (4, 7, 5), (5, 7, 6)]
-        s.blade(pts, tr, [(0, 0), (.9, .38), (0, .4), (-.9, .38), (.7, .72), (0, .74), (-.7, .72), (0, 1)], cell, s.frame(o, along, up, size), bias)
+        pts = [(0, 0, 0), (w, .45, .03 - droop * .2), (0, .5, -droop * .24), (-w, .45, .03 - droop * .2), (0, 1, -droop)]
+        tr = [(0, 1, 2), (0, 2, 3), (1, 4, 2), (2, 4, 3)]
+        s.blade(pts, tr, [(0, 0), (.9, .45), (0, .5), (-.9, .45), (0, 1)], cell, s.frame(o, along, up, size), bias)
 
     def stem(s, pts, r0, r1, q=0):
         base = len(s.V)
@@ -497,8 +504,8 @@ class Plant:
             s.UV += [[c] * 3] * 2
 
     def petal(s, o, along, up, size, width, cell, curl=0.0):
-        pts = [(0, 0, 0), (width, .55, .06), (0, 1, curl), (-width, .55, .06), (0, .5, 0)]
-        s.blade(pts, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], [(0, 0), (.8, .55), (0, 1), (-.8, .55), (0, .5)], cell, s.frame(o, along, up, size), up)
+        pts = [(0, 0, 0), (width, .55, .06), (0, 1, curl), (-width, .55, .06)]
+        s.blade(pts, [(0, 1, 2), (0, 2, 3)], [(0, 0), (.8, .55), (0, 1), (-.8, .55)], cell, s.frame(o, along, up, size), up)
 
     def blob(s, c, rad, cell, rings=4, seg=12):
         """잎 속을 채우는 어두운 덩어리"""
@@ -557,8 +564,8 @@ def columbine(t, seed):
     z0 = t.H - 0.02
     A, B, Hh = t.a, t.b, t.H * 0.56
     p.blob((-.01, 0, z0 - .03), (A * .84, B * .84, Hh * .86), "fan3")
-    total = 205
-    for k in range(total + 40):
+    total = 112
+    for k in range(total + 10):
         inner = k >= total
         el = r.uniform(.0, 1.2) if inner else math.asin(min(1, ((k + .5) / total) ** 1.08))
         az = k * 2.39996 + r.uniform(-.25, .25)
@@ -568,14 +575,14 @@ def columbine(t, seed):
         d = Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)))
         o = Vector((d.x * A * lump, d.y * B * lump, z0 + d.z * Hh * lump - .01))
         if el < .25:
-            o.z -= r.uniform(0, .05)  # 테두리 밖으로 늘어진 잎
+            o.z -= r.uniform(0, .02)  # 테두리 밖으로 늘어진 잎
         nrm = Vector((d.x / A, d.y / B, d.z / Hh)).normalized()
         up = (nrm * .55 + UP * .75 + p.rnd(.24)).normalized()
         out = Vector((d.x, d.y, 0)) if el < 1.3 else p.rnd()
         along = out.normalized() + p.rnd(.35) + Vector((0, 0, -.25))
         along = (along - up * along.dot(up)).normalized()
         side = along.cross(up)
-        size = r.uniform(.052, .074)
+        size = r.uniform(.066, .088)
         if inner:
             shade = r.choice(("fan3", "fan2"))
         elif el < .22 and r.random() < .6:
@@ -587,17 +594,17 @@ def columbine(t, seed):
             a2 = (along * .25 + side * q + p.rnd(.08)).normalized()
             p.fan(o - along * .006, a2, (up - side * .12 * q + p.rnd(.07)).normalized(), size * r.uniform(.85, 1), shade, nrm)
     # 꼬투리 줄기: 사진처럼 가운데와 뒤쪽에 몰림
-    for k in range(34):
+    for k in range(20):
         x, y = max(-.75 * A, min(.6 * A, r.gauss(-.04, A * .34))), max(-.4 * B, min(.7 * B, r.gauss(B * .22, B * .28)))
         q = math.sqrt(max(0.05, 1 - (x / A) ** 2 - (y / B) ** 2))
         zb = z0 + Hh * q * .75
         top = Vector((x * 1.15 + r.uniform(-.03, .03), y * 1.1 + r.uniform(-.03, .03), z0 + Hh * q + r.uniform(.08, .20)))
         p.stem([(x, y, zb), (x * 1.05, y * 1.04, (zb + top.z) / 2), top], .0022, .0014)
-        for m in range(r.choice((1, 2, 2, 3))):
+        for m in range(r.choice((1, 1, 2))):
             off = Vector((r.uniform(-.022, .022), r.uniform(-.022, .022), r.uniform(-.045, 0))) if m else Vector((0, 0, 0))
             if m:
                 p.stem([top - Vector((0, 0, .06)), top + off], .0013, .0012)
-            for _ in range(2):
+            for _ in range(1):
                 p.spindle(top + off, Vector((r.uniform(-.18, .18), r.uniform(-.18, .18), 1)), r.uniform(.026, .038), .0044, 1)
     for x, y, h in ((-.22, -.05, .13), (.02, .02, .17), (.10, .10, .13), (.22, -.06, .07), (.06, -.18, .06), (-.10, -.16, .07), (.12, -.12, .05), (-.05, .18, .15)):
         z = z0 + Hh * math.sqrt(max(.05, 1 - (x / A) ** 2 - (y / B) ** 2))
@@ -646,14 +653,14 @@ def daisies(t, seed):
     """흰 데이지: 길고 가는 줄기가 바깥으로 벌어짐"""
     p = Plant(seed)
     r = p.r
-    for k in range(64):
+    for k in range(44):
         o = inside(t, r, .82)
-        big = k < 26
+        big = k < 20
         h = r.uniform(.30, .56) if big else r.uniform(.14, .30)
         out = Vector((o.x * .55 + r.gauss(0, .06), o.y * .55 + r.gauss(0, .06), 0))
         pts = [o, o + out * .35 + UP * h * .55, o + out + UP * h]
         p.stem(pts, .0032, .0018)
-        for q in range(10 if big else 9):
+        for q in range(9 if big else 8):
             g = r.uniform(.05, .80 if big else .98)
             an = q * 2.4 + k
             d = Vector((math.cos(an), math.sin(an), r.uniform(.2, .9)))
@@ -663,8 +670,8 @@ def daisies(t, seed):
             face = (UP * .9 + Vector((out.x, out.y - .1, 0)) * 1.5 + p.rnd(.18)).normalized()
             e1 = face.orthogonal().normalized()
             e2 = face.cross(e1)
-            for m in range(13):
-                an = m * 2 * math.pi / 13
+            for m in range(11):
+                an = m * 2 * math.pi / 11
                 d = e1 * math.cos(an) + e2 * math.sin(an)
                 p.petal(c + d * .006, d + face * r.uniform(-.12, .10), face, r.uniform(.026, .031), .17, "white", -.06)
             base = len(p.V)
@@ -684,15 +691,16 @@ def redbush(t, seed):
     """붉은 꽃: 가는 잎 무성한 포기 + 위쪽에 붉은 꽃송이 무리"""
     p = Plant(seed)
     r = p.r
-    for k in range(60):
+    for k in range(38):
         a, f = k * 2.39996, ((k + .5) / 58) ** .5
         o = Vector((math.cos(a) * f * t.a * .7, math.sin(a) * f * t.b * .7, t.soil))
         tall = k % 3 == 0
+        f = f * 1.08
         h = (r.uniform(.40, .58) if tall else r.uniform(.22, .38)) * (1 - .28 * f) + (t.H - t.soil)
         out = Vector((math.cos(a), math.sin(a), 0)) * f * r.uniform(.09, .20)
         pts = [o, o + out * .4 + UP * h * .6, o + out + UP * h]
         p.stem(pts, .003, .0016, 3 if tall else 0)
-        for q in range(9 if tall else 15):
+        for q in range(9 if tall else 13):
             b = along_path(pts, r.uniform(.30, .80) if tall else r.uniform(.12, 1), .6)
             an = q * 2.4 + k
             d = Vector((math.cos(an), math.sin(an), r.uniform(.0, .8)))
@@ -700,7 +708,7 @@ def redbush(t, seed):
             p.lance(b, d, UP, r.uniform(.055, .095), r.choice(("lance0", "lance1", "lance1", "lance2", "lance2")), n, 1.35, .3)
         if tall:
             c = pts[2]
-            for q in range(r.randint(6, 9)):
+            for q in range(r.randint(5, 7)):
                 fo = c + Vector((r.gauss(0, .019), r.gauss(0, .019), r.uniform(-.024, .016)))
                 face = ((fo - c) * 18 + UP * .7 + Vector((0, -.3, 0)) + p.rnd(.2)).normalized()
                 e1 = face.orthogonal().normalized()
@@ -721,16 +729,21 @@ def warp2(a):  # 사진 2번째 대야: 앞은 배가 나오며 내려앉고, �
     return .030 * f ** 2 - .012 * C(2 * a + .4) + .012 * S(a) ** 2, .058 * np.maximum(0, np.sin(a - .35)) ** 1.5 - .018 * f ** 2 + .012 * C(a + .6)
 
 
+# 대야 그림은 한 벌을 같이 씀: 키 큰 고무통 비율(둘레 1.5 m × 높이 0.55 m)로 그리고, 낮은 대야는 둘레에 rep번 되풀이해
+# 가로·세로 줄어드는 비율을 맞춤 (그림은 3D 자리로 뽑아 u 0과 1이 이어지므로 되풀이해도 이음매 없음). 단면 점 순서가 같아서 v도 같이 씀.
+REF = Tub(0, .24, .24, .55, .030, .040, .50, warp=lambda a: (.005 * C(2 * a), .004 * C(a)), seed=3)
 TUBS = [
-    Tub(1, .435, .405, .47, .072, .080, .435, warp=lambda a: (.010 * C(2 * a + .5) + .006 * S(3 * a), .012 * C(a - .2) + .006 * C(2 * a)), seed=3),
-    Tub(2, .56, .37, .42, .085, .085, .315, pw=2.25, warp=warp2, seed=8, seg=72),
-    Tub(3, .30, .265, .25, .062, .045, .175, warp=lambda a: (.006 * C(2 * a), .008 * C(a)), seed=14, seg=56, lip=.020),
-    Tub(4, .49, .275, .24, .060, .055, .195, pw=2.2, warp=lambda a: (.010 * S(a) ** 2, .012 * C(2 * a)), seed=21, seg=64, lip=.018),
-    Tub(5, .240, .235, .58, .026, .030, .540, warp=lambda a: (.005 * C(2 * a + 1), .005 * C(a)), seed=27, seg=52, lip=.013),
+    Tub(1, .435, .405, .47, .072, .080, .435, warp=lambda a: (.010 * C(2 * a + .5) + .006 * S(3 * a), .012 * C(a - .2) + .006 * C(2 * a)), seed=3, rep=2),
+    Tub(2, .56, .37, .42, .085, .085, .315, pw=2.25, warp=warp2, seed=8, seg=56, rep=2),
+    Tub(3, .30, .265, .25, .062, .045, .175, warp=lambda a: (.006 * C(2 * a), .008 * C(a)), seed=14, seg=40, lip=.020, rep=3),
+    Tub(4, .49, .275, .24, .060, .055, .195, pw=2.2, warp=lambda a: (.010 * S(a) ** 2, .012 * C(2 * a)), seed=21, seg=48, lip=.018, rep=4),
+    Tub(5, .240, .235, .58, .026, .030, .540, warp=lambda a: (.005 * C(2 * a + 1), .005 * C(a)), seed=27, seg=40, lip=.013),
 ]
-SOIL, PLANT = soil_material(), plant_material()
+SOIL, PLANT, TUBMAT = soil_material(), plant_material(), REF.texture()
+for t in TUBS:
+    t.v = REF.v
 PL = [columbine(TUBS[0], 5), sprouts(TUBS[1], 12, 20), sprouts(TUBS[2], 13, 9, .7), daisies(TUBS[3], 14), redbush(TUBS[4], 15)]
-SETS = [[t.mesh(), t.soil_mesh(SOIL), p.done(f"Basin{t.i}_Plant", PLANT, t)] for t, p in zip(TUBS, PL)]
+SETS = [[t.mesh(TUBMAT), t.soil_mesh(SOIL), p.done(f"Basin{t.i}_Plant", PLANT, t)] for t, p in zip(TUBS, PL)]
 
 # 내보내기: 스터드 크기, 나란히
 lines = ["이름 | 크기(스터드 X·Y·Z, Roblox) | 삼각형 | 원점(바닥 가운데)에서 경계 상자 가운데까지 (Blender x,y,z 스터드)"]
