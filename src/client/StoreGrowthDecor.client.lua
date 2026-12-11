@@ -1,6 +1,7 @@
 -- 가게 성장 시험(1230) [꾸미기] 창: 서버 StoreGrowthService와 짝 (Remotes.StoreGrowthAction, 저장 안 함)
 --   가게 앞 [꾸미기] 버튼(DecorPrompt, F) → 넓고 낮은 창 (휴대폰 가로 약 750x310에 들어가게)
 --     [색] 탭: 재질 종류(나무·색 1~4·벽·조명·파라솔) 고르고 → 팔레트 칸 하나 누르면 바로 칠함. "기본" = 원래 모습
+--     [지붕] 탭 (1293): 기본 + 4가지 카드, 누르면 바로 바뀜. 지붕이 없는 단계(서버 상태 hasRoof)에서는 탭을 숨김
 --     [가구] 탭: 가구 카드 누르면 가게 안 빈자리에 놓고 바로 옮기기. [놓은 가구 옮기기] = 땅에 놓인 가구를 눌러 고름
 --   옮기기: 창을 닫고 아래 띠 [돌리기] [치우기] [다 됐어요]. 화면을 누르거나 끌면 고른 가구가 그 자리로 (내 화면에서 먼저 움직이고
 --           초록/빨강 테두리로 놓을 수 있는지 보여 줌, 판정은 shared/StoreGrowthRules와 서버가 같이 함). [다 됐어요]를 누르면 서버에 놓음.
@@ -83,16 +84,18 @@ local function say(text)
 	end)
 end
 
--- 왼쪽 탭 두 개
+-- 왼쪽 탭
 local tabs = {}
 local pages = {}
+local curTab = "color"
 local function showTab(name)
+	curTab = name
 	for k, b in pairs(tabs) do
 		UI.setButton(b, { Color = k == name and C.teal or C.grey })
 		pages[k].Visible = k == name
 	end
 end
-for i, t in ipairs({ { "color", "색" }, { "furn", "가구" } }) do
+for i, t in ipairs({ { "color", "색" }, { "furn", "가구" }, { "roof", "지붕" } }) do
 	tabs[t[1]] = UI.button({
 		Text = t[2],
 		Color = C.grey,
@@ -237,6 +240,91 @@ refreshColors = function()
 	end
 	groupHint.Text = groupPresent((R.ONLY_IF_PRESENT and R.ONLY_IF_PRESENT[curGroup]) or curGroup) and (name .. " 색을 골라요. 가게가 커져도 그대로예요")
 		or (name .. " 부품은 이 단계에 없어요. 골라 두면 다음 단계에서 칠해져요")
+end
+
+---------------------------------------------------------------- [지붕] 탭 (1293)
+local roofPage = pages.roof
+local roofRow = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 150), Position = UDim2.fromOffset(0, 8), ZIndex = Z, Parent = roofPage }, {
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+UI.text({ Text = "지붕을 골라요. 가게가 커져도 그대로예요", TextSize = 16, TextColor3 = C.soft, Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 22), ZIndex = Z, Parent = roofPage })
+
+-- 카드 안 지붕 그림: 무늬를 네모 몇 개로
+local function roofArt(card, k)
+	local col = k == 0 and C.tan or R.ROOFS[k].color
+	local art = new("Frame", { Position = UDim2.fromOffset(8, 10), Size = UDim2.fromOffset(94, 78), BackgroundColor3 = col, ClipsDescendants = true, ZIndex = Z + 2, Parent = card }, { UI.corner(12) })
+	local function bar(x, y, w, h, c, r)
+		new("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = c, BorderSizePixel = 0, ZIndex = Z + 3, Parent = art }, r and { UI.corner(r) } or {})
+	end
+	local dark = UI.darker(col, 0.86)
+	if k == 1 then -- 슬레이트: 촘촘한 물결 골 + 겹친 줄
+		for x = 6, 88, 10 do
+			bar(x, 4, 4, 70, dark)
+		end
+		bar(4, 38, 86, 3, UI.darker(col, 0.72))
+	elseif k == 2 then -- 기와: 둥근 칸을 엇갈려
+		for row = 0, 3 do
+			for i = 0, 5 do
+				bar(i * 18 - (row % 2) * 9 + 3, row * 18 + 5, 15, 15, dark, 6)
+			end
+		end
+	elseif k == 3 then -- 함석: 넓은 세로 골
+		for x = 14, 80, 16 do
+			bar(x, 4, 3, 70, dark)
+		end
+	elseif k == 4 then -- 초록 옥상: 흰 난간 안 초록 바닥 + 노란 물탱크
+		art.BackgroundColor3 = Color3.fromRGB(226, 224, 214)
+		bar(8, 8, 78, 62, col, 6)
+		bar(58, 16, 20, 20, Color3.fromRGB(236, 200, 92), 10)
+	end
+end
+
+local refreshRoof
+refreshRoof = function()
+	local on = st ~= nil and st.hasRoof == true
+	tabs.roof.Visible = on
+	if not on and curTab == "roof" then
+		showTab("color")
+	end
+	for _, c in ipairs(roofRow:GetChildren()) do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	if not on then
+		return
+	end
+	local picked = st.roof or 0
+	for k = 0, #R.ROOFS do
+		local card = new("TextButton", {
+			Name = "Roof" .. k,
+			Text = "",
+			AutoButtonColor = true,
+			BackgroundColor3 = k == picked and C.teal or C.cream, -- 고른 카드 = 청록 바탕
+			Size = UDim2.fromOffset(110, 132),
+			LayoutOrder = k,
+			ZIndex = Z + 1,
+			Parent = roofRow,
+		}, { UI.corner(16) })
+		roofArt(card, k)
+		UI.text({
+			Text = k == 0 and "기본" or R.ROOFS[k].name,
+			TextSize = 18,
+			TextColor3 = k == picked and C.white or nil,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Position = UDim2.fromOffset(4, 94),
+			Size = UDim2.new(1, -8, 0, 30),
+			ZIndex = Z + 2,
+			Parent = card,
+		})
+		card.MouseButton1Click:Connect(function()
+			local res = call("roof", k)
+			if res and not res.ok then
+				say(res.reason or "못 바꿨어요")
+			end
+			refreshRoof()
+		end)
+	end
 end
 
 ---------------------------------------------------------------- [가구] 탭
@@ -425,6 +513,7 @@ local function openWindow()
 	win.Visible = true
 	refreshColors()
 	refreshFurn()
+	refreshRoof()
 end
 
 local function endMove(reopen)
@@ -610,7 +699,7 @@ local oldBuildBtn = UI.button({
 	Color = C.woodLight,
 	TextSize = 16,
 	Size = UDim2.fromOffset(90, 56),
-	Position = UDim2.fromOffset(0, 8 + 2 * 66),
+	Position = UDim2.fromOffset(0, 8 + 3 * 66), -- 1293: 세 번째 칸 = [지붕] 탭 (이 버튼은 마을이 없을 때만 보임)
 	ZIndex = Z,
 	Parent = body,
 })
@@ -668,6 +757,7 @@ local function hook(f)
 			call("get")
 			refreshColors()
 			refreshFurn()
+			refreshRoof()
 		elseif moving then
 			local before = st and st.stage
 			call("get")
