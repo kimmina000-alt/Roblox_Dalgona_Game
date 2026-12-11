@@ -1578,6 +1578,8 @@ G.Trips = {
 	spacing = Vector3.new(0, 0, 400),
 	maxQueue = 8, -- 리어카 앞 줄 (School QueueSpot1~8, 넘으면 손님이 안 옴)
 	walkSpeed = 10, -- 손님 걷는 빠르기 (스터드/초)
+	-- 1302 사용자 "1 안내 띄우기": 출장 시간이 끝났을 때 만드는 중이면 이만큼(초) 기다렸다가 가게로 (예전 600). 그동안 화면 위에 안내
+	makingWait = 120,
 	places = {
 		school = {
 			name = "학교 앞",
