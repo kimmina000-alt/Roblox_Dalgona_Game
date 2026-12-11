@@ -117,6 +117,29 @@ local function sparkles(at, foot)
 	return p, e
 end
 
+-- 부품에 붙은 글씨판(이름 간판 OwnerSign)은 LocalTransparencyModifier로 안 숨겨져서 글씨만 먼저 떠 보임 (1295 사용자 "고쳐줘").
+--   Enabled 대신 보이는 거리(MaxDistance)로 숨김: 성장 중에 제작을 시작하면 StageScene이 Enabled = false를 원래 값으로 기억해
+--   나온 뒤에도 꺼진 채 남기 때문. 원래 꺼져 있던 글씨판도 그대로 꺼져 있음
+local HIDE_DIST = 0.01
+
+local function hideGuis(p)
+	local list
+	for _, g in ipairs(p:GetChildren()) do
+		if g:IsA("SurfaceGui") then
+			list = list or {}
+			list[g] = g.MaxDistance -- 0 = 끝없이 보임
+			g.MaxDistance = HIDE_DIST
+		end
+	end
+	return list
+end
+
+local function showGuis(list)
+	for g, dist in pairs(list or {}) do
+		g.MaxDistance = dist
+	end
+end
+
 local function grow(m)
 	local list = parts(m)
 	if #list == 0 then
@@ -133,7 +156,7 @@ local function grow(m)
 		local h = math.clamp(bottom / math.max(foot.Y, 1), 0, 1)
 		-- 위쪽 넓은 부품(지붕·차양·파라솔 갓·간판판)은 위에서, 나머지는 아래에서
 		local fromTop = h > 0.45 and math.max(p.Size.X, p.Size.Z) > p.Size.Y
-		table.insert(info, { part = p, home = p.CFrame, h = h, fromTop = fromTop })
+		table.insert(info, { part = p, home = p.CFrame, h = h, fromTop = fromTop, guis = hideGuis(p) })
 		p.LocalTransparencyModifier = 1
 	end
 	table.sort(info, function(a, b)
@@ -151,6 +174,7 @@ local function grow(m)
 		local delay = e.h * SPREAD + (i % 3) * 0.04
 		last = math.max(last, delay)
 		task.delay(delay, function()
+			showGuis(e.guis) -- 판이 나타나는 순간 글씨도
 			local p = e.part
 			if not p.Parent then
 				return
@@ -169,6 +193,9 @@ local function grow(m)
 	-- 다 맞춰지면 통통 튀기 (기준점 = 바닥 가운데라 바닥에 붙은 채 커졌다 작아짐)
 	task.delay(last + PART_TIME + 0.05, function()
 		sparkE.Rate = 0
+		for _, e in ipairs(info) do
+			showGuis(e.guis) -- 글씨가 숨은 채 남지 않게 한 번 더
+		end
 		if not m.Parent then
 			return
 		end
@@ -221,6 +248,18 @@ local function leave(m)
 			CFrame = p.CFrame - Vector3.new(0, foot.Y * 0.6, 0),
 			Transparency = 1,
 		}):Play()
+		-- 간판 글씨도 판과 같이 흐려짐 (1295: 판은 투명한데 글씨만 또렷하게 남았음)
+		for _, g in ipairs(p:GetChildren()) do
+			if g:IsA("SurfaceGui") then
+				for _, t in ipairs(g:GetDescendants()) do
+					if t:IsA("TextLabel") then
+						TweenService:Create(t, ti, { TextTransparency = 1 }):Play()
+					elseif t:IsA("UIStroke") then
+						TweenService:Create(t, ti, { Transparency = 1 }):Play()
+					end
+				end
+			end
+		end
 	end
 	task.delay(2, function()
 		dustPart:Destroy()
