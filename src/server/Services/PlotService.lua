@@ -998,21 +998,58 @@ local function setOwner(i, player)
 	plot.signLabel.Text = player and (player.DisplayName .. "의 달고나 가게") or EMPTY_TEXT
 end
 
-local function teleport(player, i)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
+-- i번 부지 입구에 서는 CFrame (발밑 + 3, 가게를 봄). 입구가 없으면 nil
+local function entryCF(i)
 	local entry = plots[i] and plots[i].model:FindFirstChild("Entry")
-	if not (root and entry) then
-		return
+	if not entry then
+		return nil
 	end
 	local pos = entry.Position + Vector3.new(0, 3, 0)
-	local cf
 	if entry:GetAttribute("Facing") then
 		-- 1258 마을: 입구 부품이 보는 쪽(LookVector, 가게 쪽)을 봄
 		local look = Vector3.new(entry.CFrame.LookVector.X, 0, entry.CFrame.LookVector.Z)
-		cf = CFrame.lookAt(pos, pos + (look.Magnitude > 1e-3 and look.Unit or Vector3.zAxis))
-	else
-		cf = CFrame.lookAt(pos, pos + (entry.Position - plots[i].model.Floor.Position).Unit * -1)
+		return CFrame.lookAt(pos, pos + (look.Magnitude > 1e-3 and look.Unit or Vector3.zAxis))
+	end
+	return CFrame.lookAt(pos, pos + (entry.Position - plots[i].model.Floor.Position).Unit * -1)
+end
+
+-- 1300 사용자 "사람들 스폰 위치 각자 자기 부지 앞에서 스폰되게": 부지마다 안 보이는 SpawnLocation을 입구에 두고
+-- 주인의 RespawnLocation으로 정함 → 처음 들어올 때·쓰러져 다시 날 때 골목 공용 스폰을 거치지 않고 바로 부지 앞에서 나타남.
+-- Neutral = false라 다른 사람(부지 없는 사람 포함)은 여기서 안 나고 공용 스폰에서 남
+local function ownSpawn(i)
+	local plot = plots[i]
+	local cf = entryCF(i)
+	if not (plot and cf) then
+		return nil
+	end
+	local sp = plot.spawn
+	if not (sp and sp.Parent) then
+		sp = Instance.new("SpawnLocation")
+		sp.Name = "OwnerSpawn"
+		sp.Size = Vector3.new(4, 0.2, 4)
+		sp.Anchored = true
+		sp.CanCollide = false
+		sp.CanTouch = false
+		sp.CanQuery = false
+		sp.CastShadow = false
+		sp.Transparency = 1
+		sp.Neutral = false
+		sp.AllowTeamChangeOnTouch = false
+		sp.Duration = 0 -- 나타날 때 보호막(ForceField) 없음
+		sp.Parent = plot.model
+		plot.spawn = sp
+	end
+	-- 입구 바닥 높이에 놓음 (cf는 발밑 + 3)
+	sp.CFrame = cf * CFrame.new(0, -3 + sp.Size.Y / 2, 0)
+	return sp
+end
+
+local function teleport(player, i)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local cf = entryCF(i)
+	if not (root and cf) then
+		return
 	end
 	-- 스트리밍(반경 256): 마을은 골목·스폰에서 멀어 도착 자리 둘레를 먼저 받게 함 (1258)
 	pcall(function()
@@ -1162,12 +1199,23 @@ function PlotService.init(opts)
 	local function onAdded(player)
 		local i = PlotService.assign(player)
 		if i and P.teleportOnSpawn then
-			player.CharacterAdded:Connect(function()
+			player.RespawnLocation = ownSpawn(i)
+			-- 예비: 스폰 자리가 없었거나 캐릭터가 배정 전에 이미 생겼으면 순간이동.
+			-- 출장 중(OnTrip)에 다시 나면 CartService가 출장 자리로 옮기므로 건드리지 않음 (1300)
+			local function settle(char)
 				task.wait(0.2)
-				teleport(player, i)
-			end)
+				if player.Parent == nil or player.Character ~= char or player:GetAttribute("OnTrip") ~= nil then
+					return
+				end
+				local root = char:FindFirstChild("HumanoidRootPart")
+				local cf = entryCF(i)
+				if root and cf and (root.Position - cf.Position).Magnitude > 12 then
+					teleport(player, i)
+				end
+			end
+			player.CharacterAdded:Connect(settle)
 			if player.Character then
-				task.spawn(teleport, player, i)
+				task.spawn(settle, player.Character)
 			end
 		end
 	end

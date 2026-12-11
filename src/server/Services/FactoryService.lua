@@ -302,8 +302,8 @@ local function sendHome(player)
 		return
 	end
 	if plot then
-		local at = plot.cframe * CFrame.new(G.Plots.entry) * CFrame.new(0, G.Plots.size.Y + 3, 0)
-		char:PivotTo(CFrame.lookAt(at.Position, at.Position - plot.cframe.LookVector))
+		-- 1300: 마을 부지에서도 접속·다시 날 때와 같은 자리(부지 입구 Entry)로
+		Plots.teleportHome(player)
 	else
 		player:LoadCharacter()
 	end
