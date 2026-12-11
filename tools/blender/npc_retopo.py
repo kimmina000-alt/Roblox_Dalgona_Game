@@ -18,6 +18,7 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -45,7 +46,8 @@ CHARS = [
     dict(id="Godeungeo", label="고등어 아저씨", new="고양이.glb", new_name="Godeungeo", old="rig/dalgona_customers_npc.glb", old_name="Godeungeo"),
     # 퐁퐁이: 새 몸·팔이 아주 단순해(몸 468면) 면 방향 맞춰 옮기기는 빈 곳·줄무늬가 남음 → Cycles 굽기 (cage, ray),
     #   날개는 예전보다 위에 붙어 있어 색 원본 날개를 새 자리로 옮겨 구움 (align)
-    dict(id="Pongpong", label="퐁퐁이", new="병아리.glb", new_name="Pongpong", old="rig/dalgona_customers_npc.glb", old_name="Pongpong", cycles=(0.25, 0.6), align=("ArmL", "ArmR")),
+    dict(id="Pongpong", label="퐁퐁이", new="병아리.glb", new_name="Pongpong", old="rig/dalgona_customers_npc.glb", old_name="Pongpong", cycles=(0.25, 0.6), align=("ArmL", "ArmR"),
+         plain=dict(parts=("Body", "ArmL", "ArmR"))),   # 2026-12-11 사용자: 몸·날개는 노란색 (하늘색 옷·가방끈 없음)
 ]
 
 scene = bpy.context.scene
@@ -59,6 +61,63 @@ def imported(path):
 
 def lohi(ps):
     return Vector([min(p[i] for p in ps) for i in range(3)]), Vector([max(p[i] for p in ps) for i in range(3)])
+
+
+def uv_mask(me, size, keep):
+    """keep(면 번호)인 삼각형이 덮는 텍셀 (가장자리 1.5텍셀 넉넉히)"""
+    mask = np.zeros((size, size), dtype=bool)
+    uvd = me.uv_layers.active.data
+    me.calc_loop_triangles()
+    for t in me.loop_triangles:
+        if not keep(t.polygon_index):
+            continue
+        q = np.array([uvd[l].uv[:] for l in t.loops]) * size - 0.5
+        x0, y0 = np.maximum(np.floor(q.min(0)).astype(int) - 2, 0)
+        x1, y1 = np.minimum(np.ceil(q.max(0)).astype(int) + 2, size - 1)
+        if x1 < x0 or y1 < y0:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+        area = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0])
+        if abs(area) < 1e-9:
+            continue
+        ok = np.ones(gx.shape, dtype=bool)
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            e = q[b] - q[a]
+            d = (e[0] * (gy - q[a][1]) - e[1] * (gx - q[a][0])) * np.sign(area) / max(np.hypot(*e), 1e-9)
+            ok &= d >= -1.5
+        mask[y0:y1 + 1, x0:x1 + 1] |= ok
+    return mask
+
+
+def head_base(o):
+    """머리 아래 절반 털색 중 밝은 쪽(얼굴색) → 몸을 같은 색으로"""
+    me = o.data
+    im = next(n.image for n in me.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
+    W = o.matrix_world
+    zs = [(W @ v.co).z for v in me.vertices]
+    cut = min(zs) + (max(zs) - min(zs)) * 0.5
+    m = uv_mask(me, im.size[0], lambda i: (W @ me.polygons[i].center).z < cut)
+    px = np.empty(im.size[0] * im.size[1] * 4, dtype=np.float32)
+    im.pixels.foreach_get(px)
+    c = px.reshape(im.size[1], im.size[0], 4)[m][:, :3]
+    c = c[(c[:, 0] > 0.6) & (c[:, 0] - c[:, 2] > 0.15)]   # 노란 털만 (모자 하늘색·그늘 빼고)
+    return np.array([np.percentile(c[:, 0], 75), np.percentile(c[:, 1], 75), np.percentile(c[:, 2], 12)])  # 파랑은 낮은 쪽 = 얼굴의 노란빛
+
+
+def paint_plain(me, img, ids, rgb):
+    """part 번호가 ids인 면의 그림을 한 색으로"""
+    part = me.attributes["part"].data
+    m = uv_mask(me, img.size[0], lambda i: part[i].value in ids)
+    others = uv_mask(me, img.size[0], lambda i: part[i].value not in ids)
+    m &= ~others
+    px = np.empty(img.size[0] * img.size[1] * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    a = px.reshape(img.size[1], img.size[0], 4)
+    a[m, :3] = rgb
+    a[m, 3] = 1
+    img.pixels.foreach_set(a.ravel())
+    img.update()
+    print("[npc] 한 색으로 칠함", [round(float(v) * 255) for v in rgb], int(m.sum()), "텍셀")
 
 
 def rbx(v):
@@ -161,7 +220,16 @@ def build(cfg):
                 bmesh.ops.reverse_faces(b, faces=b.faces[:])
             for uv in list(b.loops.layers.uv.values()):
                 b.loops.layers.uv.remove(uv)
+            # 2026-12-11 사용자 "병아리 친구 메시 뒤집어짐?": 자동 면 방향 계산이 병아리 몸통을 거꾸로(안쪽이 앞면) 만들어
+            #   게임에서 몸 앞면이 안 그려지고 속의 다리·반대쪽 안벽이 보였음 → 부피가 줄면(= 뒤집히면) 원본 방향을 씀
+            v0 = b.calc_volume(signed=True)
+            orig = [f.normal.copy() for f in b.faces]
             bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+            b.normal_update()
+            if b.calc_volume(signed=True) < v0 - 1e-3:
+                bmesh.ops.reverse_faces(b, faces=[f for f, n in zip(b.faces[:], orig) if f.normal.dot(n) < 0])
+                b.normal_update()
+                print(f"[npc] {cid}_{p} 면 방향 계산이 뒤집어서 원본 방향으로 되돌림 (부피 {b.calc_volume(signed=True):.3f})")
             t = bpy.data.meshes.new("t")
             b.to_mesh(t)
             b.free()
@@ -209,6 +277,8 @@ def build(cfg):
         else:
             got, miss = npc_bake.transfer(joined, high, img, hi.z - lo.z, margin=8, part_attr="part", bury=False, off=cfg.get("off", 0.05), ray=cfg.get("ray", 0.15))
             print(f"[npc] {cid} 색 옮김 {got} 텍셀, 못 찾아 메움 {miss} ({tsize}²)")
+        if cfg.get("plain"):
+            paint_plain(jme, img, [PARTS.index(p) for p in cfg["plain"]["parts"]], head_base(src["Head"][1]))
         img.filepath_raw = os.path.join(OUT, cid + "_body_color.png")
         img.file_format = "PNG"
         img.save()
