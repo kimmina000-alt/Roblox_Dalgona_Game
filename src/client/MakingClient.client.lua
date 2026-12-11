@@ -750,6 +750,21 @@ function startMaking(restart)
 	if not station then
 		return -- 가게(작업대)를 아직 못 받음
 	end
+	if not restart then
+		-- 1296: 가게가 커지는 중이면 연출을 바로 끝내고 들어감 (안 그러면 나온 뒤 지붕·간판이 숨은 채 남음)
+		local grew = require(Making:WaitForChild("GrowSkip")).settle()
+		if grew == "busy" then
+			return
+		end
+		-- 단계가 바뀌며 서버가 작업대를 옮겼으면 아래 감시(1초마다)가 새 자리로 다시 연결할 때까지 기다림
+		local t0 = os.clock()
+		while grew and station and station.model:GetAttribute("ViewOrigin") ~= station.boundOrigin and os.clock() - t0 < 2 do
+			task.wait(0.05)
+		end
+		if running or not station then
+			return
+		end
+	end
 	if current then
 		current.aborted = true
 		current = nil
