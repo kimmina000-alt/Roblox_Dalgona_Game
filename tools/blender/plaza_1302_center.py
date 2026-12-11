@@ -230,9 +230,9 @@ def zelkova2(seed=11):
     for k in range(3):
         a = k*2.09+0.4; cloud('LeafLight' if k else 'Leaf', V3((math.cos(a)*5, math.sin(a)*5, top.z+19)), rnd.uniform(6, 7), 0.45, rnd)
 
-def stone_ring2(R=10.0, H=1.4, seed=12, courses=(0.75, 0.7), Lr=(1.4, 2.2)):  # 막돌 쌓은 턱: 크기 다른 둥근 돌 여러 켜, 사이로 줄눈(회색) + 안쪽 흙·잔디
+def stone_ring2(R=10.0, H=1.4, seed=12, courses=(0.75, 0.7), Lr=(1.4, 2.2), T=None):  # 막돌 쌓은 턱: 크기 다른 둥근 돌 여러 켜, 사이로 줄눈(회색) + 안쪽 흙·잔디
     rnd = random.Random(seed)
-    T = 0.95 if H < 2 else 1.15  # 높은 턱(1303)은 조금 두껍게
+    if T is None: T = 0.95 if H < 2 else 1.15  # 높은 턱(1303)은 조금 두껍게
     loft('Mortar', [V3((0, 0, -0.02)), V3((0, 0, H-0.12))], [R-0.05, R-0.08], 32, rnd, None, 0.0)  # 줄눈 벽 (돌 사이로 보임)
     bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=0, radius=1)
     ico_v = [v.co.copy() for v in bm.verts]; ico_f = [tuple(v.index for v in f.verts) for f in bm.faces]; bm.free()
@@ -368,7 +368,16 @@ reset(); zelkova3(); export('PZ02_Zelkova', 'v3 느티나무 (사용자 줄기 �
 reset(); cherry(); export('PZ02_Cherry', '비교용 벚나무 (3안)')
 reset(); stone_ring(R=10); export('PZ02_StoneRing', '막돌 둘레 턱 반지름 10 높이 1.8 + 안쪽 잔디')
 # 1303 사용자 "돌 턱 더 높게 해": 1.4 → 2.5 (사진 ② 돌 턱 = 어른 무릎~허리, 앉을 수 있는 높이). 돌을 키워 3켜, 삼각형은 크게 안 늚
-reset(); stone_ring2(R=11.5, H=2.5, courses=(0.95, 0.9, 0.85), Lr=(1.8, 2.7)); export('PZ02_StoneRingLow', 'v4 (1303) 막돌 쌓은 턱 반지름 11.5 높이 2.5 (3켜) + 줄눈 + 안쪽 잔디')
+def high_ring(H):  # 1303 v2 "더 높게": 4켜, 두께는 높이에 비례 (2.5에서 1.15), 바깥 끝은 지금(약 12.1) 그대로 두고 안쪽으로 두꺼워짐
+    T = 1.15*(H/2.5)**0.6; Rc = 12.1 - T*0.55
+    h = H/4/0.93
+    stone_ring2(R=Rc, H=H, courses=(h*1.06, h*1.01, h*0.98, h*0.95), Lr=(2.0, 2.9), T=T)
+    return Rc, T
+RING_H = 3.5  # 1303 v2 추천 (3.0 / 3.5 / 4.0 비교 → 노트 1303-stone-ring-v2.png)
+reset(); rc, rt = high_ring(RING_H); export('PZ02_StoneRingLow', 'v5 (1303) 막돌 쌓은 턱 높이 %.1f (4켜), 가운데 반지름 %.2f 두께 %.2f + 줄눈 + 안쪽 잔디' % (RING_H, rc, rt))
+if 'cmp' in sys.argv:  # 비교용 (저장소 밖)
+    for hh in (3.0, 3.5, 4.0):
+        reset(); high_ring(hh); export('PZ02_StoneRingH%d' % int(hh*10), '비교용 높이 %.1f' % hh)
 reset(); benches2(R=14.8); export('PZ02_Benches', 'v3 나무 등받이 벤치 6 (쇠 옆틀), 반지름 14.8, 북쪽 비움')
 reset(); ring_bench(); export('PZ02_RingBench', '둘레 원형 나무 의자 반지름 10.6~12.4, 북쪽 60° 비움')
 json.dump(REPORT, open(os.path.join(OUT, '_report_1302.json'), 'w'), ensure_ascii=False, indent=1)
