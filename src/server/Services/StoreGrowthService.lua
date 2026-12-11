@@ -462,6 +462,7 @@ local function buildLook(template, n, site, colors, ownerName, roof)
 	local m = template:Clone()
 	m.Name = "Stage" .. n
 	m:PivotTo(site)
+	applyRoof(m, n, roof) -- 칠하기 전에: 새 지붕의 나무 테두리(Trim, MatGroup wood.001)도 고른 나무 색으로
 	paint(m, colors)
 	-- 1260 시험: 5단계 안쪽 벽(*_Inner)은 바깥 벽 바로 안쪽 얇은 그림 판인데 충돌 모양이 창문 구멍까지 막아
 	-- 가게 안에서 옆 창문(WindowA·B) 클릭이 안 됨 → 겉모습만 (부딪힘은 바깥 벽이 함)
@@ -473,7 +474,6 @@ local function buildLook(template, n, site, colors, ownerName, roof)
 		end
 	end
 	setSign(m, ownerName)
-	applyRoof(m, n, roof)
 	return m
 end
 
@@ -1062,6 +1062,7 @@ function StoreGrowth.start()
 				if k ~= roof then
 					roof = k
 					applyRoof(current, stage, roof)
+					paint(current, colors) -- 새 지붕 나무 테두리도 고른 색
 					bump()
 					persist()
 				end
