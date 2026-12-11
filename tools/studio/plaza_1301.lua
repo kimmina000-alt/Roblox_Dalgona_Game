@@ -424,6 +424,32 @@ for i, r in ipairs(PLACE) do
 end
 say("놓음 " .. #PLACE)
 
+-- 1302 벤치에 앉는 자리 (Seat, 안 보임): plaza_1302_center.py benches2(R=14.8) 각도·앉는 높이 1.65 그대로.
+-- glb 가져오면 Roblox X = −Blender X, Z = Blender Y → 벤치 가운데 (−cos a·R, sin a·R), 앞(밖) = 같은 방향
+if CENTER[3] == "PZ02_Benches" then
+	local bm = F:FindFirstChild(string.format("%02d_%s", 3, "Benches"))
+	local seats = 0
+	if bm then
+		local base = bm:GetPivot()
+		for _, adeg in ipairs({ -150, -110, -70, -30, 30, 150 }) do
+			local a = math.rad(adeg)
+			local out = Vector3.new(-math.cos(a), 0, math.sin(a))
+			local c = out * 14.8 + out * 0.05 + Vector3.new(0, 1.65 + 0.08 + 0.15, 0)
+			local st = Instance.new("Seat")
+			st.Name = "BenchSeat1302"
+			st.Size = Vector3.new(5.2, 0.3, 1.6)
+			st.Transparency = 1
+			st.Anchored = true
+			st.CanCollide = false
+			st.CastShadow = false
+			st.CFrame = base * CFrame.lookAt(c, c + out)
+			st.Parent = bm
+			seats += 1
+		end
+	end
+	say("벤치 앉는 자리 " .. seats)
+end
+
 ---------------------------------------------------------------- 6) 검사: 삼각형 어림·파트 수·겹침
 local parts, tris = 0, 0
 for _, d in ipairs(F:GetDescendants()) do
