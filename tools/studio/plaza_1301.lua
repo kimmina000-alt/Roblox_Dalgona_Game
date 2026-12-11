@@ -33,11 +33,11 @@ local REPORT = {
 	PZ01_Yard = { cx = 0.119, cy = -0.134, minz = 0 },
 	PZ01_BlockSwatch = { cx = 0, cy = 0, minz = 0.02 },
 	-- 1302 (레퍼런스\plaza_1302\_report_1302.json: 상자 가운데 x·y, 바닥 min z)
-	PZ02_Zelkova = { cx = 2.069, cy = -2.505, minz = -0.589 },
+	PZ02_Zelkova = { cx = -0.678, cy = -0.353, minz = -0.3 },
 	PZ02_Cherry = { cx = 0.292, cy = 0.835, minz = -0.3 },
-	PZ02_StoneRingLow = { cx = 0.006, cy = 0.034, minz = -0.02 },
+	PZ02_StoneRingLow = { cx = -0.024, cy = 0.007, minz = -0.02 },
 	PZ02_StoneRing = { cx = -0.01, cy = -0.002, minz = -0.022 },
-	PZ02_Benches = { cx = 0.0, cy = -2.373, minz = -0.012 },
+	PZ02_Benches = { cx = 0.0, cy = -2.725, minz = -0.012 },
 	PZ02_RingBench = { cx = 0.0, cy = -0.83, minz = -0.005 },
 }
 -- 꼭 가져와야 하는 것 (화단은 PLANTERS일 때만)

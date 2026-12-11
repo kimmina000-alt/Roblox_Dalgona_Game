@@ -257,7 +257,7 @@ def stone_ring2(R=10.0, H=1.4, seed=12):  # 막돌 쌓은 낮은 턱: 크기 다
     seg = 24; vs = []; fs = []
     for i in range(seg):
         a = i/seg*6.2832
-        vs += [V3((math.cos(a)*(R-0.3), math.sin(a)*(R-0.3), H-0.15)), V3((math.cos(a)*3.2, math.sin(a)*3.2, H+0.05))]
+        vs += [V3((math.cos(a)*(R-0.3), math.sin(a)*(R-0.3), H-0.15)), V3((math.cos(a)*4.6, math.sin(a)*4.6, H+0.05))]
     for i in range(seg):
         j = (i+1) % seg; fs.append((2*i, 2*j, 2*j+1, 2*i+1))
     add('Grass', vs, fs)
@@ -288,6 +288,63 @@ def benches2(R=13.2, angles=(-150, -110, -70, -30, 30, 150)):
     for adeg in angles:
         a = math.radians(adeg); bench2(V3((math.cos(a)*R, math.sin(a)*R, 0)), a)
 
+
+def trunk3(rnd, zs, base, sides=16):  # 우람한 줄기: 밑동 5갈래 뿌리 퍼짐 + 혹 + 비틀림 (갈래 위상이 위로 갈수록 돎)
+    vs = []
+    lumps = [(rnd.uniform(0, 6.28), rnd.uniform(1.5, 9), rnd.uniform(0.06, 0.12)) for _ in range(5)]  # 혹: (각도, 높이, 세기)
+    for i, z in enumerate(zs):
+        c = V3((0.45*math.sin(z/3.5), 0.25*math.sin(z/5+1), z))
+        for k in range(sides):
+            a = k/sides*6.2832; r = base[i]
+            fl = max(0.0, 1-max(z, 0)/4.5)  # 뿌리 퍼짐은 바닥에서 4.5까지
+            r *= 1+0.55*fl**1.6*max(0.0, math.cos(5*(a-0.3-0.06*z)))**2
+            r *= 1+0.07*math.sin(3*a+0.35*z)  # 비틀린 결
+            for la, lz, amp in lumps:
+                da = math.atan2(math.sin(a-la), math.cos(a-la))
+                r *= 1+amp*math.exp(-(da/0.45)**2-((z-lz)/1.3)**2)
+            r *= 1+rnd.uniform(-0.025, 0.025)
+            vs.append(c+V3((math.cos(a)*r, math.sin(a)*r, 0)))
+    fs = []
+    for i in range(len(zs)-1):
+        for k in range(sides):
+            k2 = (k+1) % sides; fs.append((i*sides+k, i*sides+k2, (i+1)*sides+k2, (i+1)*sides+k))
+    fs.append(tuple(range((len(zs)-1)*sides, len(zs)*sides)))  # 윗면 막음 (위에서 보면 구멍)
+    add('Bark', vs, fs)
+
+def zelkova3(seed=21):  # 사용자 "줄기 굵게": 밑동 지름 약 10(뿌리 퍼짐 약 15), 높이 약 9에서 굵은 원가지 3갈래 → 그 위에서 잔가지로 퍼짐
+    rnd = random.Random(seed)
+    zs = [-0.3, 0.6, 1.5, 2.6, 3.8, 5.0, 6.2, 7.4, 8.6, 9.6]
+    base = [5.6, 5.3, 5.0, 4.85, 4.75, 4.65, 4.55, 4.4, 4.1, 3.7]
+    trunk3(rnd, zs, base)
+    tips = []; twigs = []
+    for i, a in enumerate((0.5, 2.6, 4.5)):
+        a += rnd.uniform(-0.15, 0.15); d = V3((math.cos(a), math.sin(a), 0))
+        p0 = V3((0, 0, 8.2)) + d*0.8
+        p2 = p0 + d*rnd.uniform(7, 8.5) + V3((0, 0, rnd.uniform(6.5, 8)))
+        p1 = p0 + d*2.2 + V3((0, 0, 4.5))
+        loft('Bark', bez(p0, p1, p2, 5), [2.6, 2.3, 2.0, 1.75, 1.55], 10, rnd, None, 0.05)
+        # 원가지 끝에서 2~3갈래 (가운데 가지는 위로)
+        for j, (db, out, up) in enumerate(((-0.75, 9, 6), (0.05, 8, 9), (0.8, 9.5, 5.5))[: 3 if i == 0 else 3]):
+            b = a+db+rnd.uniform(-0.15, 0.15); e = V3((math.cos(b), math.sin(b), 0))
+            q0 = p2 - d*0.6; q2 = q0 + e*out + V3((0, 0, up)); q1 = q0 + e*out*0.45 + V3((0, 0, up*0.75))
+            loft('Bark', bez(q0, q1, q2, 4), [1.2, 0.85, 0.55, 0.3], 8, rnd, None, 0.06)
+            tips.append(q2)
+            # 잔가지 1
+            c = bez(q0, q1, q2, 7)[3]; b2 = b+rnd.choice((-1, 1))*0.9
+            t2 = c + V3((math.cos(b2)*4.5, math.sin(b2)*4.5, 3))
+            loft('BarkDark', [c, (c+t2)/2+V3((0, 0, 0.4)), t2], [0.38, 0.25, 0.12], 5, rnd, None, 0.05)
+            twigs.append(t2)
+    # 잎 (크기·색은 앞 판 그대로): 가지 끝 3 덩어리, 잔가지 끝 1, 위 가운데 3
+    for t in tips:
+        cloud('LeafDark', t+V3((0, 0, -0.6)), rnd.uniform(5.2, 6.2), 0.5, rnd)
+        for k in range(2):
+            o = V3((rnd.uniform(-2.5, 2.5), rnd.uniform(-2.5, 2.5), rnd.uniform(1.6, 2.6)))
+            cloud(rnd.choice(('Leaf', 'LeafLight')), t+o, rnd.uniform(4.2, 5.2), 0.55, rnd)
+    for e in twigs:
+        cloud(rnd.choice(('LeafDark', 'Leaf')), e+V3((0, 0, 0.3)), rnd.uniform(4.0, 4.8), 0.5, rnd)
+    for k in range(3):
+        a = k*2.09+1.4; cloud('LeafLight' if k else 'Leaf', V3((math.cos(a)*4.5, math.sin(a)*4.5, 27.5)), rnd.uniform(6, 7), 0.45, rnd)
+
 REPORT = []
 def export(name, note=''):
     root = bpy.data.objects.new(name, None); bpy.context.scene.collection.objects.link(root)
@@ -307,10 +364,10 @@ def export(name, note=''):
                    'max': [round(max(p[i] for p in vs), 3) for i in range(3)], 'note': note})
     print('EXPORT', name, tris); GEO.clear()
 
-reset(); zelkova2(); export('PZ02_Zelkova', 'v2 느티나무 정자나무 (뿌리 벌어짐·굽은 가지·층진 잎), 원점 = 줄기 가운데 바닥')
+reset(); zelkova3(); export('PZ02_Zelkova', 'v3 느티나무 (사용자 줄기 굵게: 밑동 지름 약 10, 높이 9에서 원가지 3), 원점 = 줄기 가운데 바닥')
 reset(); cherry(); export('PZ02_Cherry', '비교용 벚나무 (3안)')
 reset(); stone_ring(R=10); export('PZ02_StoneRing', '막돌 둘레 턱 반지름 10 높이 1.8 + 안쪽 잔디')
-reset(); stone_ring2(); export('PZ02_StoneRingLow', 'v2 막돌 쌓은 낮은 턱 반지름 10 높이 1.4 + 줄눈 + 안쪽 잔디')
-reset(); benches2(); export('PZ02_Benches', 'v2 나무 등받이 벤치 6 (쇠 옆틀), 반지름 13.2, 북쪽 비움')
+reset(); stone_ring2(R=11.5); export('PZ02_StoneRingLow', 'v3 막돌 쌓은 낮은 턱 반지름 11.5 높이 1.4 + 줄눈 + 안쪽 잔디')
+reset(); benches2(R=14.8); export('PZ02_Benches', 'v3 나무 등받이 벤치 6 (쇠 옆틀), 반지름 14.8, 북쪽 비움')
 reset(); ring_bench(); export('PZ02_RingBench', '둘레 원형 나무 의자 반지름 10.6~12.4, 북쪽 60° 비움')
 json.dump(REPORT, open(os.path.join(OUT, '_report_1302.json'), 'w'), ensure_ascii=False, indent=1)
