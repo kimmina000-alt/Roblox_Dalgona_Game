@@ -40,3 +40,74 @@ for _ in range(500):  # 잔 점 (결)
     d.ellipse((x - 1, y - 1, x + 1, y + 1), fill=hexc(c))
 img.save(os.path.join(OUT, 'block_1301.png'))
 print('ok')
+
+# ---- 화단 v2 (2026-12-12 사용자 "화단 실제 자료 조사하고 사실적으로") ----
+# 벽: 시멘트 벽돌(190×90×57 + 줄눈 10) 6켜 = 높이 0.4 m, 가로 벽돌 4장 = 0.8 m → 512×256 한 장 (가로만 반복)
+#   흰 석회 칠이 바래 군데군데 벗겨져 회색 벽돌이 보임, 아래쪽은 빗물에 튄 흙 얼룩
+rnd = random.Random(1302)
+W, H = 512, 256
+img = Image.new('RGB', (W, H)); px = img.load()
+# 칠 벗겨짐: 작은 무작위 격자를 키워 부드럽게 → 높은 곳만 벗겨짐 (가로 이음매 없이 3장 이어 붙여 가운데만 씀)
+small = Image.new('L', (24, 12)); sp = small.load()
+for i in range(24):
+    for j in range(12): sp[i, j] = rnd.randint(0, 255)
+wide = Image.new('L', (72, 12)); [wide.paste(small, (k*24, 0)) for k in range(3)]
+wide = wide.resize((W*3, H), Image.BICUBIC).crop((W, 0, W*2, H))
+fine = Image.effect_noise((W, H), 60).filter(ImageFilter.GaussianBlur(1.2))
+noise = Image.new('L', (W, H)); npx = noise.load(); wpx = wide.load(); fpx = fine.load()
+for y in range(H):
+    for x in range(W):
+        v = wpx[x, y]/255*0.8 + fpx[x, y]/255*0.2
+        npx[x, y] = int(max(0, min(1, (v-0.66)/0.1))*255)
+grain = Image.effect_noise((W, H), 18).filter(ImageFilter.GaussianBlur(0.8))
+bw, ch = W/4, H/6
+course_c = []
+for r in range(6):
+    course_c.append([rnd.choice([(168, 164, 155), (160, 156, 147), (175, 171, 162), (155, 152, 144)]) for _ in range(5)])
+for y in range(H):
+    r = int(y // ch); yy = y - r*ch
+    off = bw/2 if r % 2 else 0
+    for x in range(W):
+        xx = (x + off) % W; c = int(xx // bw); xb = xx - c*bw
+        joint = yy < 6 or xb < 6
+        brick = (196, 191, 181) if joint else course_c[r][c]
+        paint = (232, 228, 218) if not joint else (200, 195, 185)
+        peel = noise.getpixel((x, y))/255
+        a = 0.85*(1-peel*0.7)
+        g = (grain.getpixel((x, y))-128)/255*14
+        col = [brick[i]*(1-a)+paint[i]*a+g for i in range(3)]
+        h = 1 - y/H  # 0 = 위, 1 = 아래 → 아래쪽 흙 얼룩
+        if h > 0.72:
+            s = (h-0.72)/0.28*0.55
+            s *= 0.6 + 0.4*((grain.getpixel((x, (y*7) % H))-100)/155)
+            s = max(0, min(0.6, s))
+            col = [col[i]*(1-s)+(120, 92, 66)[i]*s for i in range(3)]
+        px[x, y] = tuple(int(max(0, min(255, v))) for v in col)
+img = img.transpose(Image.FLIP_TOP_BOTTOM)  # Blender UV v=0 이 아래라 그림 아래=흙 얼룩이 벽 아래로 가게: 위에서 그린 h는 y 위로 커짐
+img.save(os.path.join(OUT, 'wall_1301.png'))
+
+# 턱(미장): 0.8 m × 0.12 m → 512×128, 회색 모르타르 + 흙손 자국 + 이 빠진 자리
+rnd = random.Random(1303)
+img = Image.new('RGB', (512, 128), (186, 181, 172)); d = ImageDraw.Draw(img)
+for _ in range(40):
+    x, y = rnd.uniform(0, 512), rnd.uniform(0, 128); w = rnd.uniform(30, 90)
+    c = rnd.choice([(192, 187, 178), (180, 175, 166), (196, 191, 182)])
+    for ox in (-512, 0, 512): d.ellipse((x+ox-w, y-6, x+ox+w, y+6), fill=c)
+img = img.filter(ImageFilter.GaussianBlur(3)); d = ImageDraw.Draw(img)
+for _ in range(9):  # 모서리 이 빠짐 (가장자리 줄)
+    x = rnd.uniform(0, 512); y = rnd.choice([rnd.uniform(0, 14), rnd.uniform(114, 128)])
+    d.ellipse((x-8, y-5, x+8, y+5), fill=(150, 146, 138))
+g = Image.effect_noise((512, 128), 16).convert('RGB')
+img = Image.blend(img, Image.merge('RGB', [g.split()[0]]*3), 0.08)
+img.save(os.path.join(OUT, 'cap_1301.png'))
+
+# 화단 흙: 짙은 갈색 + 작은 돌·마른 흙 점
+rnd = random.Random(1304)
+img = Image.new('RGB', (256, 256), (98, 72, 52)); d = ImageDraw.Draw(img)
+for _ in range(400):
+    c = rnd.choice([(84, 61, 44), (112, 85, 62), (126, 100, 76), (75, 55, 40)])
+    x, y, r = rnd.uniform(0, 256), rnd.uniform(0, 256), rnd.uniform(0.8, 2.2)
+    for ox in (-256, 0, 256):
+        for oy in (-256, 0, 256): d.ellipse((x+ox-r, y+oy-r, x+ox+r, y+oy+r), fill=c)
+img.save(os.path.join(OUT, 'soil_1301.png'))
+print('v2 ok')

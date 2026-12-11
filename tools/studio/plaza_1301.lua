@@ -30,9 +30,11 @@ local REPORT = {
 -- 고무대야 먼 곳용: Tub 상자 가운데 - 원점 (Blender x,y) (1298 basins_parts.txt). 가져오면 X가 거울처럼 뒤집히지만 대야는 거의 대칭이라 그대로 씀
 local BASIN_TUB = { { 0, -0.020 }, { 0, -0.051 }, { 0, 0 }, { 0, 0 }, { 0, 0 } }
 
+-- 화단 v2 (실제 자료 조사 뒤): 벽 BrickWall·턱 Cap·흙 Soil은 그림(흰색 그대로), 잎·꽃은 한 장짜리라 DoubleSided
+local TEXTURED = { BrickWall = true, Cap = true, Soil = true }
 local PAL = {
-	Cement = "C9C4BA", CementCap = "DAD5CB", Soil = "6B4A33", Leaf = "7FA56A", LeafDark = "5F8A55",
-	Salvia = "D9534A", Cockscomb = "B5456F", Balsam = "EE93B3", Yellow = "E8B84A", Coral = "E57E6A", White = "FFF4E0",
+	Stem = "6E8F4E", Leaf = "6F9A5A", LeafDark = "4F7A45", LeafLight = "8DB36C",
+	Salvia = "C7322E", Cockscomb = "A8355F", Balsam = "E987A8", BalsamDeep = "D2557E", Yellow = "E8B84A", White = "F4EFE2",
 }
 
 ---------------------------------------------------------------- 1) 에셋
@@ -87,12 +89,16 @@ if not lib then
 				p.Name = mat
 				p.Anchored = true
 				p.CanTouch = false
-				if PAL[mat] then
+				if TEXTURED[mat] then
+					p.Color = Color3.new(1, 1, 1)
+				elseif PAL[mat] then
 					p.Color = Color3.fromHex(PAL[mat])
+					p.DoubleSided = true
+					p.CastShadow = mat ~= "Yellow" and mat ~= "White"
 				end
-				p.Material = (mat == "Cement" or mat == "CementCap") and Enum.Material.Concrete or Enum.Material.SmoothPlastic
-				p.CanCollide = mat == "Cement"
-				if mat == "Cement" then p.CollisionFidelity = Enum.CollisionFidelity.Box end
+				p.Material = Enum.Material.SmoothPlastic
+				p.CanCollide = mat == "BrickWall" or mat == "Cap"
+				if p.CanCollide then p.CollisionFidelity = Enum.CollisionFidelity.Box end
 				if name == "PZ01_Yard" or name == "PZ01_BlockSwatch" then
 					p.CanCollide = false
 					p.CastShadow = false

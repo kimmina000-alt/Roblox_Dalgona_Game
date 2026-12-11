@@ -7,12 +7,14 @@
 import bpy, sys, os, math, random, json
 OUT = sys.argv[sys.argv.index('--')+1:][0]
 os.makedirs(OUT, exist_ok=True)
-PAL = {  # 넓은 면 바랜 색, 꽃은 중간 채도 (DESIGN_CONCEPT 7장 7번)
- 'Cement': '#C9C4BA', 'CementCap': '#DAD5CB', 'Soil': '#6B4A33', 'Leaf': '#7FA56A', 'LeafDark': '#5F8A55',
- 'Salvia': '#D9534A', 'Cockscomb': '#B5456F', 'Balsam': '#EE93B3', 'Yellow': '#E8B84A', 'Coral': '#E57E6A', 'White': '#FFF4E0',
+PAL = {  # 넓은 면 바랜 색, 꽃은 중간 채도 (DESIGN_CONCEPT 7장 7번). 그림 있는 재질은 흰색(그림 그대로)
+ 'BrickWall': '#FFFFFF', 'Cap': '#FFFFFF', 'Soil': '#FFFFFF', 'Stem': '#6E8F4E',
+ 'Leaf': '#6F9A5A', 'LeafDark': '#4F7A45', 'LeafLight': '#8DB36C',
+ 'Salvia': '#C7322E', 'Cockscomb': '#A8355F', 'Balsam': '#E987A8', 'BalsamDeep': '#D2557E', 'Yellow': '#E8B84A', 'White': '#F4EFE2',
  'Dirt': '#FFFFFF', 'Block': '#FFFFFF',
 }
-TEX = {'Dirt': 'dirt_1301.png', 'Block': 'block_1301.png'}
+TEX = {'Dirt': 'dirt_1301.png', 'Block': 'block_1301.png', 'BrickWall': 'wall_1301.png', 'Cap': 'cap_1301.png', 'Soil': 'soil_1301.png'}
+DOUBLE = ('Leaf', 'LeafDark', 'LeafLight', 'Stem', 'Salvia', 'Cockscomb', 'Balsam', 'BalsamDeep', 'Yellow', 'White')  # 잎 한 장짜리 → 양면
 def lin(h): h = h.lstrip('#'); return [((int(h[i:i+2], 16)/255)**2.2) for i in (0, 2, 4)]+[1]
 MAT = {}
 def M(name):
@@ -22,6 +24,7 @@ def M(name):
         if name in TEX:
             t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(OUT, TEX[name]))
             nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
+        m.use_backface_culling = name not in DOUBLE  # glTF doubleSided
         MAT[name] = m
     return MAT[name]
 PARTS = []
@@ -40,66 +43,182 @@ def reset():
     PARTS.clear()
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 
-# ---- 꽃 (한 포기 삼각형 약 30~60). 모양 근거 (2026-12-12 조사, 링크는 커밋 메시지·PM 보고):
-#   샐비어(깨꽃): 빨간 통꽃이 꽃대에 빽빽이 돌려나 뭉툭한 이삭, 잎은 마주나는 둥근 달걀꼴, 키 30~60cm
-#   맨드라미: 얇게 물결치는 닭볏 꽃(뇌처럼 주름), 잎은 어긋나는 긴 타원, 키 15~60cm
-#   봉숭아: 키 60cm 안팎으로 가장 큼, 잎겨드랑이에서 꽃 2~3송이가 아래로 늘어져 핌 (분홍·빨강·흰)
-#   채송화: 땅에 낮게 깔림, 원통 다육 잎, 장미 같은 꽃 (분홍·빨강·노랑·흰)
-#   1 스터드 = 0.28 m 이지만 게임 그림체라 조금 크게 (K)
-K = 1.3
-def leaf(x, y, z, a, L, mn):  # 납작한 긴 타원 잎 하나 (a = 향하는 쪽)
-    ball(L/2, (x+math.cos(a)*L*0.45, y+math.sin(a)*L*0.45, z), mn, 0.12/(L/2)*0.5, 4, 3, 1.0, 0.36)
-    o = bpy.context.object
-    import mathutils
-    o.data.transform(mathutils.Matrix.Translation((-(x+math.cos(a)*L*0.45), -(y+math.sin(a)*L*0.45), -z)))
-    o.data.transform(mathutils.Matrix.Rotation(a, 4, 'Z'))
-    o.data.transform(mathutils.Matrix.Translation((x+math.cos(a)*L*0.45, y+math.sin(a)*L*0.45, z)))
-def salvia(x, y, z, rnd):  # 샐비어: 둥근 잎 덤불 + 빨간 뭉툭한 이삭 3
-    ball(0.34*K, (x, y, z+0.3*K), 'Leaf', 0.85, 5, 3)
-    for i in range(3):
-        a = i*2.1 + rnd.random()*0.5; d = 0.14*K
-        h = (0.55+rnd.uniform(-0.05, 0.1))*K
-        cone(0.12*K, h, (x+math.cos(a)*d, y+math.sin(a)*d, z+0.55*K+h/2), 'Salvia', 4, 0.07*K, rnd.random()*6)
-def cockscomb(x, y, z, rnd):  # 맨드라미: 줄기 + 긴 잎 2 + 얇고 넓은 물결 볏 (앞뒤로 얇게)
-    cone(0.06*K, 0.6*K, (x, y, z+0.3*K), 'LeafDark', 4, 0.05*K)
-    for i in range(2):
-        leaf(x, y, z+0.28*K, i*math.pi + rnd.uniform(-0.4, 0.4), 0.55*K, 'LeafDark')
-    w = (0.42+rnd.uniform(-0.04, 0.06))*K
-    ball(w, (x, y, z+0.78*K), 'Cockscomb', 0.62, 5, 4, 1.0, 0.42)
-def balsam(x, y, z, rnd):  # 봉숭아: 곧은 원뿔꼴 잎 무더기 (키 가장 큼) + 잎 사이 늘어진 분홍 꽃 4
-    cone(0.36*K, 1.5*K, (x, y, z+0.75*K), 'Leaf', 5, 0.1*K, rnd.random()*6)
-    for i in range(3):
-        a = i*2.2 + rnd.random()*0.6; hz = (0.5+0.3*i)*K; rr = (0.3-0.05*i)*K
-        ball(0.14*K, (x+math.cos(a)*rr, y+math.sin(a)*rr, z+hz), 'Balsam', 1.25, 4, 3)
-def mossrose(x, y, z, rnd, cols):  # 채송화: 낮게 깔린 잎 매트 + 위를 보는 꽃 3
-    ball(0.48*K, (x, y, z+0.08*K), 'LeafDark', 0.35, 5, 3)
-    for i in range(3):
-        a = i*2.1 + rnd.random()*0.7; d = (0.22+0.12*rnd.random())*K
-        ball(0.2*K, (x+math.cos(a)*d, y+math.sin(a)*d, z+0.2*K), cols[(i+int(x*3)) % len(cols)], 0.45, 5, 3)
+# ---- 화단 v2 (2026-12-12 사용자: "화단 별로야. 화단 실제 자료 조사하고 사실적으로 구현하라고")
+# 근거 (조사 요약은 노트 1301-planters-v2-notes.md, 링크는 커밋·PM 보고):
+#   틀: 시멘트 벽돌 190×90×57 (KS F 4004 콘크리트 벽돌) 6켜 ≈ 0.4 m + 위 미장 턱, 흰 석회 칠이 바래 벗겨지고 아래는 흙 얼룩
+#   흙: 턱보다 조금 낮게 가운데가 볼록, 포기 사이로 흙이 조금 보임
+#   꽃: 관공서·학교 화단은 한해살이를 빽빽하게 구획 지어 심음. 키 순서 띠(뒤 봉숭아·샐비어, 가운데 맨드라미, 앞 채송화),
+#       띠 경계는 들쭉날쭉, 포기는 엇갈린 격자 + 흔들림, 몇 포기는 옆 띠에 섞임
+#   잎·꽃은 원뿔·공 대신 잎 한 장(사각 2삼각형)씩 → 덩어리감·높낮이. Studio에서 잎·꽃 MeshPart는 DoubleSided
+import bmesh, mathutils
+ST = 1/0.28  # 1 m = 3.57 스터드
+GEO = {}
+def G(mn):
+    if mn not in GEO: GEO[mn] = ([], [], [])  # verts, faces, uvs(face별 루프)
+    return GEO[mn]
+def quad(mn, p0, p1, p2, p3, uv=((0, 0), (1, 0), (1, 1), (0, 1))):
+    v, f, u = G(mn); i = len(v); v.extend([p0, p1, p2, p3]); f.append((i, i+1, i+2, i+3)); u.append(uv)
+def tri(mn, p0, p1, p2):
+    v, f, u = G(mn); i = len(v); v.extend([p0, p1, p2]); f.append((i, i+1, i+2)); u.append(((0, 0), (1, 0), (0.5, 1)))
+V3 = mathutils.Vector
+def leafq(mn, base, yaw, pitch, L, W, droop=0.25, thin=False):  # 잎 한 장 (둥근 타원: 6점 4삼각형, 가는 잎은 4점 2삼각형). 끝이 처짐
+    d = V3((math.cos(yaw)*math.cos(pitch), math.sin(yaw)*math.cos(pitch), math.sin(pitch)))
+    side = V3((-math.sin(yaw), math.cos(yaw), 0))*(W/2)
+    P = lambda t: base + d*(L*t) + V3((0, 0, -droop*L*t*t*0.6))
+    tip = P(1.0)
+    if thin:
+        quad(mn, base, P(0.45)-side, tip, P(0.45)+side); return
+    a1, a2 = P(0.3), P(0.68)
+    tri(mn, base, a1-side*0.9, a1+side*0.9)
+    quad(mn, a1-side*0.9, a2-side, a2+side, a1+side*0.9)
+    tri(mn, a2+side, a2-side, tip)
+def dome(mn, c, r, h, rnd, seg=7, sq=1.0):  # 잎 덩어리 밑바탕 (울퉁불퉁 반구, 바닥 없음)
+    ph = rnd.random()*6
+    ring1 = [c+V3((math.cos(ph+i*6.283/seg)*r*rnd.uniform(0.85, 1.1), math.sin(ph+i*6.283/seg)*r*sq*rnd.uniform(0.85, 1.1), h*0.12)) for i in range(seg)]
+    ring2 = [c+V3((math.cos(ph+0.4+i*6.283/seg)*r*0.72*rnd.uniform(0.85, 1.1), math.sin(ph+0.4+i*6.283/seg)*r*0.72*sq, h*rnd.uniform(0.6, 0.75))) for i in range(seg)]
+    top = c+V3((rnd.uniform(-.05, .05)*r, rnd.uniform(-.05, .05)*r, h))
+    for i in range(seg):
+        j = (i+1) % seg
+        quad(mn, ring1[i], ring1[j], ring2[j], ring2[i])
+        tri(mn, ring2[i], ring2[j], top)
 
-def planter(W, D, seed):  # 네모 시멘트 턱 화단: 바깥 W×D, 높이 1.4, 벽 두께 0.45, 위 턱 0.15
+def ribbon(mn, c, w, h, yaw, rnd, nu=6):  # 맨드라미 볏: 물결치는 얇은 띠 (주름)
+    ax = V3((math.cos(yaw), math.sin(yaw), 0)); nrm = V3((-math.sin(yaw), math.cos(yaw), 0))
+    ph = rnd.random()*6
+    def P(u, v):
+        wav = 0.11*math.sin(u*math.pi*5+ph)*(0.3+v)
+        top = 0.1*math.sin(u*math.pi*4+ph*2)*v - 0.12*(2*u-1)**2*v
+        return c + ax*((u-0.5)*w*(0.7+0.3*v)) + nrm*wav + V3((0, 0, v*h+top))
+    for i in range(nu):
+        u0, u1 = i/nu, (i+1)/nu
+        quad(mn, P(u0, 0), P(u1, 0), P(u1, 1), P(u0, 1))
+
+LEAVES = ('Leaf', 'LeafDark', 'LeafLight')
+def lf(rnd): return rnd.choice(LEAVES)
+def p_salvia(c, rnd, k):  # 30~40 cm 둥근 덤불 (마주나는 넓은 달걀꼴 잎), 그 위로 빨간 이삭 3 (통꽃이 빽빽이 돌려남)
+    dome(rnd.choice(('LeafDark', 'Leaf')), c, 0.42*k, 0.5*k, rnd)
+    for i in range(4):
+        a = i*1.57+rnd.random()*0.5; h = rnd.uniform(0.25, 0.45)*k
+        leafq(lf(rnd), c+V3((math.cos(a)*0.2*k, math.sin(a)*0.2*k, h)), a, rnd.uniform(0.0, 0.35), 0.4*k, 0.32*k, 0.4)
+    for i in range(3):
+        a = i*2.1+rnd.random()*0.8; r = 0.13*k
+        b = c+V3((math.cos(a)*r, math.sin(a)*r, 0.4*k)); t = b+V3((rnd.uniform(-.05, .05), rnd.uniform(-.05, .05), rnd.uniform(0.3, 0.4)*k))
+        for yaw in (a, a+1.05, a+2.1):  # 세 장 겹쳐 둥근 이삭, 아래 넓고 위 좁게
+            sd = V3((math.cos(yaw), math.sin(yaw), 0))
+            quad('Salvia', b-sd*0.075*k, b+sd*0.075*k, t+sd*0.045*k, t-sd*0.045*k)
+def p_cockscomb(c, rnd, k):  # 30~40 cm, 어긋나는 긴 타원 잎 덤불, 위에 넓고 주름진 볏 (닭볏·뇌 모양)
+    dome(rnd.choice(('LeafDark', 'Leaf')), c, 0.34*k, 0.42*k, rnd, 6)
+    for i in range(3):
+        a = i*2.1+rnd.random()*0.5; h = rnd.uniform(0.12, 0.3)*k
+        leafq(rnd.choice(('LeafDark', 'Leaf')), c+V3((0, 0, h)), a, rnd.uniform(0.05, 0.35), 0.58*k, 0.22*k, 0.5)
+    yaw = rnd.random()*6.28
+    ribbon('Cockscomb', c+V3((0, 0, 0.42*k)), rnd.uniform(0.8, 0.95)*k, rnd.uniform(0.34, 0.42)*k, yaw, rnd, 8)
+    ribbon('Cockscomb', c+V3((0.04*k, 0.03*k, 0.44*k)), rnd.uniform(0.55, 0.65)*k, rnd.uniform(0.3, 0.36)*k, yaw+0.6, rnd, 6)
+def p_balsam(c, rnd, k):  # 50~60 cm 곧게 선 잎 기둥 (피침형 잎이 촘촘), 잎겨드랑이에 아래로 늘어진 꽃
+    top = 1.3*k
+    dome(rnd.choice(('Leaf', 'LeafDark')), c, 0.36*k, top*0.55, rnd, 7)
+    dome(rnd.choice(('Leaf', 'LeafLight')), c+V3((0, 0, top*0.4)), 0.26*k, top*0.58, rnd, 6)
+    for i in range(6):
+        t = i/5; h = (0.2+0.75*t)*top; a = i*2.4+rnd.random()*0.4
+        leafq(rnd.choice(('Leaf', 'LeafLight')), c+V3((math.cos(a)*0.12*k, math.sin(a)*0.12*k, h)), a, rnd.uniform(0.1, 0.5), (0.5-0.2*t)*k, 0.2*k, 0.55)
+    for i in range(5):  # 꽃: 짧은 꽃자루 끝에 아래로 늘어진 꽃 (꽃잎 두 장 십자), 잎 기둥 겉에
+        a = i*1.3+rnd.random()*0.6; h = rnd.uniform(0.35, 0.95)*top; rr = (0.3-0.12*(h/top))*k
+        fc = c+V3((math.cos(a)*rr, math.sin(a)*rr, h))
+        col = rnd.choice(('Balsam', 'Balsam', 'BalsamDeep', 'White'))
+        sd = V3((math.cos(a), math.sin(a), 0))*0.1*k; sd2 = V3((-sd.y, sd.x, 0))
+        for q in (sd, sd2):
+            quad(col, fc-q, fc+q, fc+q*0.35+V3((0, 0, -0.16*k)), fc-q*0.35+V3((0, 0, -0.16*k)))
+def p_moss(c, rnd, k, cols):  # 10 cm 안팎으로 낮게 깔려 퍼짐, 가는 다육 잎, 장미 같은 꽃이 위를 봄
+    dome(rnd.choice(('Leaf', 'LeafLight')), c, 0.34*k, 0.15*k, rnd, 6)
+    for i in range(5):
+        a = i*1.25+rnd.random()*0.4
+        leafq(rnd.choice(('Leaf', 'LeafLight')), c+V3((0, 0, 0.05)), a, rnd.uniform(0.1, 0.4), 0.42*k, 0.09*k, 0.6, True)
+    for i in range(rnd.choice((3, 4))):
+        a = rnd.random()*6.28; r = rnd.uniform(0.05, 0.28)*k
+        fc = c+V3((math.cos(a)*r, math.sin(a)*r, rnd.uniform(0.12, 0.17)*k)); col = rnd.choice(cols); R = 0.13*k
+        pts = [fc+V3((math.cos(j*1.2566)*R, math.sin(j*1.2566)*R, 0.02)) for j in range(5)]
+        for j in range(5): tri(col, fc, pts[j], pts[(j+1) % 5])
+
+def boxuv(mn, x0, x1, y0, y1, z0, z1, tu, tv, skip=()):  # 상자 (UV = 실제 길이/그림 한 장 크기, 세로는 높이 기준)
+    P = lambda x, y, z: V3((x, y, z))
+    faces = {
+        'f': ((P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)), x1-x0),
+        'b': ((P(x1, y1, z0), P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1)), x1-x0),
+        'l': ((P(x0, y1, z0), P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1)), y1-y0),
+        'r': ((P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)), y1-y0),
+        't': ((P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)), x1-x0),
+    }
+    for k_, (q, L) in faces.items():
+        if k_ in skip: continue
+        hz = (q[2].z - q[0].z) if k_ != 't' else (y1-y0)
+        quad(mn, *q, uv=((0, 0), (L/tu, 0), (L/tu, hz/tv), (0, hz/tv)))
+
+def planter(W, D, seed):
     rnd = random.Random(seed)
-    H, T = 1.4, 0.45
-    box(W, T, H, (0, -D/2+T/2, H/2), 'Cement'); box(W, T, H, (0, D/2-T/2, H/2), 'Cement')
-    box(T, D-2*T, H, (-W/2+T/2, 0, H/2), 'Cement'); box(T, D-2*T, H, (W/2-T/2, 0, H/2), 'Cement')
-    L = 0.06  # 위 턱: 살짝 밖으로
-    box(W+2*L, T+2*L, 0.15, (0, -D/2+T/2, H+0.075), 'CementCap'); box(W+2*L, T+2*L, 0.15, (0, D/2-T/2, H+0.075), 'CementCap')
-    box(T+2*L, D-2*T-2*L, 0.15, (-W/2+T/2, 0, H+0.075), 'CementCap'); box(T+2*L, D-2*T-2*L, 0.15, (W/2-T/2, 0, H+0.075), 'CementCap')
-    zs = H-0.05
-    box(W-2*T, D-2*T, 0.1, (0, 0, zs-0.05), 'Soil')
-    # 줄 맞춰 심기: 뒤(+Y)부터 키 순서 봉숭아 → 샐비어 → 맨드라미 → 앞 채송화
-    inW, inD = W-2*T-0.6, D-2*T-0.5
-    rows = [balsam, salvia, cockscomb, mossrose]
-    n = max(4, int(inW/1.8))
-    for ri, f in enumerate(rows):
-        y = inD/2 - ri*inD/(len(rows)-1)
-        # 줄마다 낮은 잎 둔덕 (흙 사이가 덜 비어 보이게)
-        r = inW/2+0.2
-        ball(r, (0, y, zs+0.05), 'LeafDark' if ri % 2 else 'Leaf', 0.32/r, 8, 4, 1.0, 0.6/r)
-        for i in range(n):
-            x = -inW/2 + (i+0.5)*inW/n + rnd.uniform(-0.08, 0.08)
-            if f is mossrose: f(x, y, zs, rnd, ['Yellow', 'Salvia', 'White', 'Balsam'])
-            else: f(x, y+rnd.uniform(-0.06, 0.06), zs, rnd)
+    H = 0.40*ST; T = 0.12*ST; CT = 0.035*ST; CO = 0.015*ST  # 벽 높이·두께, 미장 턱 두께·밖으로 나온 양
+    TW = 0.8*ST  # 벽 그림 한 장 가로
+    # 벽 4면 (안쪽 면은 흙에 가려 아랫부분만 보여도 같은 그림)
+    boxuv('BrickWall', -W/2, W/2, -D/2, -D/2+T, 0, H, TW, H, skip=('t',))
+    boxuv('BrickWall', -W/2, W/2, D/2-T, D/2, 0, H, TW, H, skip=('t',))
+    boxuv('BrickWall', -W/2, -W/2+T, -D/2+T, D/2-T, 0, H, TW, H, skip=('t', 'f', 'b'))
+    boxuv('BrickWall', W/2-T, W/2, -D/2+T, D/2-T, 0, H, TW, H, skip=('t', 'f', 'b'))
+    # 미장 턱 (모서리는 이 빠진 것처럼 살짝 낮춤)
+    cw = T+2*CO
+    for (x0, x1, y0, y1) in ((-W/2-CO, W/2+CO, -D/2-CO, -D/2-CO+cw), (-W/2-CO, W/2+CO, D/2+CO-cw, D/2+CO),
+                             (-W/2-CO, -W/2-CO+cw, -D/2-CO+cw, D/2+CO-cw), (W/2+CO-cw, W/2+CO, -D/2-CO+cw, D/2+CO-cw)):
+        boxuv('Cap', x0, x1, y0, y1, H, H+CT, TW, cw)
+    # 흙: 격자, 턱보다 0.06 m 아래, 가운데 볼록 + 울퉁불퉁
+    iw, idp = W-2*T, D-2*T; nx, ny = 10, 5
+    zs = H - 0.06*ST
+    def sz(i, j):
+        u, v = i/nx, j/ny
+        bump = math.sin(u*math.pi)*math.sin(v*math.pi)*0.05*ST
+        return zs + bump + (rnd.uniform(-0.012, 0.012)*ST if 0 < i < nx and 0 < j < ny else 0)
+    Z = [[sz(i, j) for j in range(ny+1)] for i in range(nx+1)]
+    for i in range(nx):
+        for j in range(ny):
+            pts = [V3((-iw/2+iw*a/nx, -idp/2+idp*b/ny, Z[a][b])) for a, b in ((i, j), (i+1, j), (i+1, j+1), (i, j+1))]
+            quad('Soil', *pts, uv=tuple(((p.x)/3.5, (p.y)/3.5) for p in pts))
+    def soilz(x, y):
+        i = min(nx-1, max(0, int((x+iw/2)/iw*nx))); j = min(ny-1, max(0, int((y+idp/2)/idp*ny)))
+        return Z[i][j]
+    # 심기: 엇갈린 격자 + 흔들림, 키 순서 띠 (경계 들쭉날쭉), 10%는 옆 띠 꽃
+    k = 1.25  # 게임 그림체라 실제보다 조금 크게 (한 포기 = 실제 2~3포기 무리)
+    sp = 1.25
+    mx, my = iw/2-0.5, idp/2-0.45
+    ph = rnd.random()*6
+    kinds = ['moss', 'cockscomb', 'salvia', 'balsam']  # 앞(-Y) → 뒤(+Y)
+    y = -my; row = 0
+    while y <= my+1e-6:
+        x = -mx + (sp/2 if row % 2 else 0)
+        while x <= mx+1e-6:
+            px_, py_ = x+rnd.uniform(-0.22, 0.22), y+rnd.uniform(-0.18, 0.18)
+            t = (py_+my)/(2*my) + 0.12*math.sin(px_*0.9+ph) + rnd.uniform(-0.05, 0.05)
+            band = min(3, max(0, int(t*4)))
+            if rnd.random() < 0.1: band = min(3, max(0, band+rnd.choice((-1, 1))))
+            if rnd.random() < 0.06: x += sp; continue  # 가끔 빈 자리 (흙이 보임)
+            c = V3((px_, py_, soilz(px_, py_)))
+            kk = k*rnd.uniform(0.85, 1.12)
+            kd = kinds[band]
+            if kd == 'moss': p_moss(c, rnd, kk, ('Yellow', 'Salvia', 'White', 'Balsam', 'BalsamDeep'))
+            elif kd == 'cockscomb': p_cockscomb(c, rnd, kk)
+            elif kd == 'salvia': p_salvia(c, rnd, kk)
+            else: p_balsam(c, rnd, kk)
+            x += sp
+        y += sp*0.87; row += 1
+    build()
+
+def build():  # GEO → 재질마다 객체 하나 (export가 합침)
+    for mn, (v, f, u) in GEO.items():
+        me = bpy.data.meshes.new(mn); bm = bmesh.new(); uvl = bm.loops.layers.uv.new()
+        vs = [bm.verts.new(p) for p in v]
+        for face, uvs in zip(f, u):
+            try: ff = bm.faces.new([vs[i] for i in face])
+            except ValueError: continue
+            for l, t in zip(ff.loops, uvs): l[uvl].uv = t
+        bm.to_mesh(me); bm.free()
+        o = bpy.data.objects.new(mn, me); bpy.context.scene.collection.objects.link(o); reg(o, mn)
+    GEO.clear()
 
 def yard(R, seg=96):  # 흙 마당 판 (두께 0.1, 가장자리 살짝 울퉁불퉁), 그림 16 스터드마다 반복
     import bmesh
@@ -134,7 +253,7 @@ def export(name, note=''):
         bpy.context.view_layer.objects.active = objs[0]
         if len(objs) > 1: bpy.ops.object.join()
         o = bpy.context.view_layer.objects.active; o.name = name+'_'+mn; o.data.name = o.name
-        (bpy.ops.object.shade_flat if mn.startswith('Cement') or mn in ('Soil', 'Dirt', 'Block') else bpy.ops.object.shade_smooth)(); o.parent = root; kids.append(o)
+        bpy.ops.object.shade_flat(); o.parent = root; kids.append(o)
         o.data.calc_loop_triangles(); tris += len(o.data.loop_triangles)
     vs = [k.matrix_world @ v.co for k in kids for v in k.data.vertices]
     mn_ = [min(v[i] for v in vs) for i in range(3)]; mx_ = [max(v[i] for v in vs) for i in range(3)]
