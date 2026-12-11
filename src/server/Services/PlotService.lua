@@ -1014,8 +1014,9 @@ local function entryCF(i)
 end
 
 -- 1300 사용자 "사람들 스폰 위치 각자 자기 부지 앞에서 스폰되게": 부지마다 안 보이는 SpawnLocation을 입구에 두고
--- 주인의 RespawnLocation으로 정함 → 처음 들어올 때·쓰러져 다시 날 때 골목 공용 스폰을 거치지 않고 바로 부지 앞에서 나타남.
--- Neutral = false라 다른 사람(부지 없는 사람 포함)은 여기서 안 나고 공용 스폰에서 남
+-- 주인의 RespawnLocation으로 정함 → 처음 들어올 때·쓰러져 다시 날 때 공용 스폰을 거치지 않고 바로 부지 앞에서 나타남.
+-- RespawnLocation은 팀이 없으면 Neutral 스폰만 받아 줌(Neutral = false면 무시하고 공용 스폰에서 남, 1300 Play로 확인).
+-- 그래서 Neutral = true이고, 남의 부지 스폰에 무작위로 나지 않게 부지 없는 사람은 RespawnLocation = 공용 스폰 (onAdded)
 local function ownSpawn(i)
 	local plot = plots[i]
 	local cf = entryCF(i)
@@ -1033,7 +1034,7 @@ local function ownSpawn(i)
 		sp.CanQuery = false
 		sp.CastShadow = false
 		sp.Transparency = 1
-		sp.Neutral = false
+		sp.Neutral = true
 		sp.AllowTeamChangeOnTouch = false
 		sp.Duration = 0 -- 나타날 때 보호막(ForceField) 없음
 		sp.Parent = plot.model
@@ -1198,7 +1199,13 @@ function PlotService.init(opts)
 
 	local function onAdded(player)
 		local i = PlotService.assign(player)
-		if i and P.teleportOnSpawn then
+		if not i then
+			-- 6칸이 다 참: 공용 스폰(마을 입구)에서 남. 부지 스폰이 Neutral이라 무작위로 남의 부지에 나지 않게 고정 (1300)
+			local common = workspace:FindFirstChild("SpawnLocation")
+			if common and common:IsA("SpawnLocation") then
+				player.RespawnLocation = common
+			end
+		elseif P.teleportOnSpawn then
 			player.RespawnLocation = ownSpawn(i)
 			-- 예비: 스폰 자리가 없었거나 캐릭터가 배정 전에 이미 생겼으면 순간이동.
 			-- 출장 중(OnTrip)에 다시 나면 CartService가 출장 자리로 옮기므로 건드리지 않음 (1300)
