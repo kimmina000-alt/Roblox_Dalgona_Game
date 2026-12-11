@@ -8,6 +8,7 @@
 local RunService = game:GetService("RunService")
 local SGR = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("StoreGrowthRules")) -- 1253 마을: 내 성장 자리 찾기
 local TweenService = game:GetService("TweenService")
+local GrowSkip = require(script.Parent:WaitForChild("Making"):WaitForChild("GrowSkip")) -- 1296: 제작을 시작하면 연출을 바로 끝냄
 
 local FRESH = 3 -- GrowAt이 이 초보다 오래됐으면 (늦게 들어온 사람) 연출 없이 그대로
 local PART_TIME = 0.5
@@ -141,6 +142,9 @@ local function showGuis(list)
 end
 
 local function grow(m)
+	if GrowSkip.isSkipped(m) then
+		return
+	end
 	local list = parts(m)
 	if #list == 0 then
 		return
@@ -169,11 +173,38 @@ local function grow(m)
 	sparkE.Rate = 45
 	playAt(dustPart, HAMMER_BURST, 0.45)
 
+	-- 바로 끝내기 (1296): 움직이던 것을 멈추고 완성된 모습으로. 남은 예약은 done을 보고 아무것도 안 함
+	local done = false
+	local tweens = {}
+	local conn
+	GrowSkip.began(m, function()
+		done = true
+		for _, tw in ipairs(tweens) do
+			tw:Cancel()
+		end
+		if conn then
+			conn:Disconnect()
+			if m.Parent then
+				m:ScaleTo(baseScale)
+			end
+		end
+		for _, e in ipairs(info) do
+			showGuis(e.guis)
+			e.part.CFrame = e.home
+			e.part.LocalTransparencyModifier = 0
+		end
+		dustPart:Destroy()
+		sparkPart:Destroy()
+	end)
+
 	local last = 0
 	for i, e in ipairs(info) do
 		local delay = e.h * SPREAD + (i % 3) * 0.04
 		last = math.max(last, delay)
 		task.delay(delay, function()
+			if done then
+				return
+			end
 			showGuis(e.guis) -- 판이 나타나는 순간 글씨도
 			local p = e.part
 			if not p.Parent then
@@ -186,17 +217,23 @@ local function grow(m)
 				playAt(dustPart, HAMMER_HITS[(i % #HAMMER_HITS) + 1], 0.55, 0.95 + (i % 3) * 0.05)
 			end
 			local style = e.fromTop and Enum.EasingStyle.Bounce or Enum.EasingStyle.Back
-			TweenService:Create(p, TweenInfo.new(PART_TIME, style, Enum.EasingDirection.Out), { CFrame = e.home }):Play()
+			local tw = TweenService:Create(p, TweenInfo.new(PART_TIME, style, Enum.EasingDirection.Out), { CFrame = e.home })
+			table.insert(tweens, tw)
+			tw:Play()
 		end)
 	end
 
 	-- 다 맞춰지면 통통 튀기 (기준점 = 바닥 가운데라 바닥에 붙은 채 커졌다 작아짐)
 	task.delay(last + PART_TIME + 0.05, function()
+		if done then
+			return
+		end
 		sparkE.Rate = 0
 		for _, e in ipairs(info) do
 			showGuis(e.guis) -- 글씨가 숨은 채 남지 않게 한 번 더
 		end
 		if not m.Parent then
+			GrowSkip.ended(m)
 			return
 		end
 		for _, e in ipairs(info) do
@@ -207,12 +244,12 @@ local function grow(m)
 		sparkE:Emit(40)
 		local keys = { { 0, 1 }, { 0.12, 1.08 }, { 0.26, 0.95 }, { 0.38, 1.03 }, { 0.5, 1 } }
 		local t0 = os.clock()
-		local conn
 		conn = RunService.RenderStepped:Connect(function()
 			local t = os.clock() - t0
 			local s = 1
 			if t >= keys[#keys][1] or not m.Parent then
 				conn:Disconnect()
+				GrowSkip.ended(m)
 				if m.Parent then
 					m:ScaleTo(baseScale)
 				end
