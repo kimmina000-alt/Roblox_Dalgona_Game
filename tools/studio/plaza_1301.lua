@@ -7,6 +7,9 @@
 --   4) 빼기: P89 대야 4 (±48,830)(±48,750), 바닥 원 PlazaRing·PlazaInner (흙 마당 아래라 안 보임 → 백업으로)
 --   5) 옮기기: 반달 안 벤치 2 (±22,728) → 게시판 옆 (±24,813), 장날 좌판 2 (±46,734) → 노점 자리 (±42,742) (둘 다 나무를 봄)
 --   6) 놓기: 흙 마당 1, 회색 블록 길 6 (부지 Entry1~6 → 마당), 네모 화단 4, 새 고무대야 8 → DalgonaVillage.Plaza.Plaza1301
+--   7) 1302 광장 가운데 (사용자: "화단 보류. 광장 가운데 2번 참고해서 구현할 것" — 참고 사진 2021 경북매일 마을 입구 느티나무와 의자):
+--      옛 가운데 (P89 막돌 축대·평상 2·금줄, 부품 벚나무 CenterTree) → Removed, 새 정자나무 + 낮은 막돌 턱 + 둘레 자리 (CENTER 고른 안)
+--      화단 PZ01_Planter*는 보류 (PLANTERS = false면 가져오지 않아도 되고 놓지 않음)
 -- 다시 돌리면 Plaza1301을 새로 놓음 (에셋·백업은 있으면 그대로 씀, 옮긴 것은 속성 Moved1301From 으로 다시 안 옮김).
 
 local SS = game:GetService("ServerStorage")
@@ -19,6 +22,9 @@ local function say(s) table.insert(out, s) end
 
 local TREE = Vector3.new(0.09, 0, 789.97)
 local YARD_R = 62
+local PLANTERS = false -- 1302: 화단 보류 (파일·커밋만 남김)
+-- 1302 가운데 안: 1 = 느티나무 + 낮은 막돌 턱 + 따로 놓인 벤치 6 (사진 그대로, 추천) / 2 = 느티나무 + 둘레 원형 의자 / 3 = 벚나무 + 둘레 원형 의자
+local CENTER = { "PZ02_Zelkova", "PZ02_StoneRingLow", "PZ02_Benches" }
 
 -- glb 만든 값 (_report.json): 상자 가운데 (Blender x,y), 바닥 min_z
 local REPORT = {
@@ -26,7 +32,18 @@ local REPORT = {
 	PZ01_PlanterS = { cx = 0, cy = 0, minz = 0 },
 	PZ01_Yard = { cx = 0.119, cy = -0.134, minz = 0 },
 	PZ01_BlockSwatch = { cx = 0, cy = 0, minz = 0.02 },
+	-- 1302 (레퍼런스\plaza_1302\_report_1302.json: 상자 가운데 x·y, 바닥 min z)
+	PZ02_Zelkova = { cx = -0.457, cy = -1.159, minz = -0.3 },
+	PZ02_Cherry = { cx = 0.292, cy = 0.835, minz = -0.3 },
+	PZ02_StoneRingLow = { cx = 0.004, cy = 0.001, minz = -0.027 },
+	PZ02_StoneRing = { cx = -0.01, cy = -0.002, minz = -0.022 },
+	PZ02_Benches = { cx = 0, cy = -2.346, minz = 0 },
+	PZ02_RingBench = { cx = 0, cy = -0.83, minz = -0.005 },
 }
+-- 꼭 가져와야 하는 것 (화단은 PLANTERS일 때만)
+local NEED = { PZ01_Yard = true, PZ01_BlockSwatch = true }
+if PLANTERS then NEED.PZ01_PlanterL, NEED.PZ01_PlanterS = true, true end
+for _, n in ipairs(CENTER) do NEED[n] = true end
 -- 고무대야 먼 곳용: Tub 상자 가운데 - 원점 (Blender x,y) (1298 basins_parts.txt). 가져오면 X가 거울처럼 뒤집히지만 대야는 거의 대칭이라 그대로 씀
 local BASIN_TUB = { { 0, -0.020 }, { 0, -0.051 }, { 0, 0 }, { 0, 0 }, { 0, 0 } }
 
@@ -36,6 +53,16 @@ local PAL = {
 	Stem = "6E8F4E", Leaf = "6F9A5A", LeafDark = "4F7A45", LeafLight = "8DB36C",
 	Salvia = "C7322E", Cockscomb = "9E2342", Balsam = "E987A8", BalsamDeep = "D2557E", Yellow = "E8B84A", White = "F4EFE2",
 }
+-- 1302 가운데 색 (plaza_1302_center.py PAL과 같음, 귀여움 먼저: 밝은 잎·주황 원목 = DESIGN_CONCEPT 나무 #C77533)
+local PAL02 = {
+	Bark = { "7C6E62", "Wood" }, BarkDark = { "5E5249", "Wood" }, CherryBark = { "6E4E3E", "Wood" },
+	Leaf = { "7FA35E", "SmoothPlastic" }, LeafDark = { "5E8A4C", "SmoothPlastic" }, LeafLight = { "A3C27A", "SmoothPlastic" },
+	Blossom = { "F4C3D0", "SmoothPlastic" }, BlossomDeep = { "E79DB3", "SmoothPlastic" },
+	StoneLight = { "D2C8B6", "Slate" }, StoneMid = { "B9AE9B", "Slate" }, StoneDark = { "9F9482", "Slate" }, Grass = { "8FA86E", "Grass" },
+	Wood = { "C77533", "Wood" }, WoodDark = { "9B5C2A", "Wood" }, Iron = { "4A4744", "Metal" },
+}
+-- 충돌: 줄기·돌 턱·의자만 (모양 그대로 Default: 둘레 고리라 Box·Hull이면 가운데가 막힘). 잎·꽃은 끔
+local SOLID02 = { Bark = true, CherryBark = true, StoneLight = true, StoneMid = true, StoneDark = true, Grass = true, Wood = true, WoodDark = true, Iron = true }
 
 ---------------------------------------------------------------- 1) 에셋
 local A = SS.Assets
@@ -54,6 +81,8 @@ local function moveOrigin(m, origin)
 	m.WorldPivot = CFrame.new()
 end
 local lib = A:FindFirstChild("Plaza1301")
+-- (1301 에셋을 1302 전에 이미 만들었으면 CENTER가 없으니 ServerStorage.Assets.Plaza1301을 지우고 다시 가져와 돌림)
+if lib then for _, n in ipairs(CENTER) do assert(lib:FindFirstChild(n), "Assets.Plaza1301에 " .. n .. " 없음: 지우고 glb를 다시 가져와 돌리기") end end
 if not lib then
 	local imp = bk:FindFirstChild("Imported") or Instance.new("Folder")
 	imp.Name = "Imported"
@@ -66,6 +95,7 @@ if not lib then
 		if m:IsA("Model") then
 			local mp = m:FindFirstChildWhichIsA("MeshPart", true)
 			local name = mp and mp.Name:match("^(PZ01_%a+)_")
+			if name == nil and mp then name = mp.Name:match("^(PZ02_%a+)_") end
 			if name and REPORT[name] then
 				found[name] = m
 			elseif m:FindFirstChild("Basin1_Far_Tub", true) then
@@ -73,10 +103,11 @@ if not lib then
 			end
 		end
 	end
-	for name in pairs(REPORT) do assert(found[name], "가져온 glb 없음: " .. name) end
+	for name in pairs(NEED) do assert(found[name], "가져온 glb 없음: " .. name) end
 	assert(basinSrc, "가져온 고무대야 glb 없음 (Basin1_Far_Tub)")
 	for name, info in pairs(REPORT) do
 		local src = found[name]
+		if not src then continue end
 		local cf, sz = src:GetBoundingBox()
 		local origin = Vector3.new(cf.X + info.cx, cf.Y - sz.Y / 2 - info.minz, cf.Z - info.cy)
 		local m = Instance.new("Model")
@@ -99,6 +130,17 @@ if not lib then
 				p.Material = Enum.Material.SmoothPlastic
 				p.CanCollide = mat == "BrickWall" or mat == "Cap"
 				if p.CanCollide then p.CollisionFidelity = Enum.CollisionFidelity.Box end
+				if name:find("^PZ02_") then
+					local c = PAL02[mat]
+					if c then
+						p.Color = Color3.fromHex(c[1])
+						p.Material = Enum.Material[c[2]]
+					end
+					p.CanCollide = SOLID02[mat] == true
+					p.CollisionFidelity = Enum.CollisionFidelity.Default
+					p.DoubleSided = false
+					p.CastShadow = true
+				end
 				if name == "PZ01_Yard" or name == "PZ01_BlockSwatch" then
 					p.CanCollide = false
 					p.CastShadow = false
@@ -185,6 +227,21 @@ if p89 then
 				end
 			end
 		end
+	end
+end
+-- 1302: 옛 가운데 (P89 막돌 축대·평상·금줄, 부품 벚나무 CenterTree, 나무 둘레 12 안의 줄기·꽃 덩어리)
+if p89 then
+	for _, m in ipairs(p89:GetChildren()) do
+		if m.Name:find("StoneRing") or m.Name:find("Pyeongsang") or m.Name:find("Geumjul") then
+			m.Parent = removed
+			gone += 1
+		end
+	end
+end
+for _, c in ipairs(plaza:GetChildren()) do
+	if c.Name == "CenterTree" or ((c:IsA("BasePart") or c:IsA("Model")) and (c.Name == "Trunk" or c.Name:find("^Blossom")) and (xz(posOf(c)) - xz(TREE)).Magnitude < 12) then
+		c.Parent = removed
+		gone += 1
 	end
 end
 if ground then
@@ -340,21 +397,26 @@ end
 say("블록 길 " .. paths)
 
 local PLACE = {
-	{ "PZ01_PlanterL", 64, 849, 0 }, { "PZ01_PlanterL", -64, 849, 0 },
-	{ "PZ01_PlanterS", 26, 707, 180 }, { "PZ01_PlanterS", -26, 707, 180 },
+	-- 1302 가운데: 나무 줄기 가운데 = TREE, 돌림 0 → 둘레 자리의 빈 북쪽이 게시판 (0,805) 쪽 (glb 앞 -Z = 노점 쪽)
+	{ CENTER[2], TREE.X, TREE.Z, 0 }, { CENTER[1], TREE.X, TREE.Z, 0 }, { CENTER[3], TREE.X, TREE.Z, 0 },
 	{ "RubberBasin1", 70, 788, 0 }, { "RubberBasin5", 70, 795, 0 },
 	{ "RubberBasin4", -70, 788, 0 }, { "RubberBasin3", -70, 795, 0 },
 	{ "RubberBasin3", 9, 812, 0 }, { "RubberBasin2", -9, 812, 0 },
 	{ "RubberBasin2", 57, 838, 0 }, { "RubberBasin4", -57, 838, 0 },
 }
+if PLANTERS then
+	for _, r in ipairs({ { "PZ01_PlanterL", 64, 849, 0 }, { "PZ01_PlanterL", -64, 849, 0 }, { "PZ01_PlanterS", 26, 707, 180 }, { "PZ01_PlanterS", -26, 707, 180 } }) do
+		table.insert(PLACE, r)
+	end
+end
 for i, r in ipairs(PLACE) do
 	local m = lib[r[1]]:Clone()
-	m.Name = string.format("%02d_%s", i, r[1]:gsub("^PZ01_", ""))
+	m.Name = string.format("%02d_%s", i, (r[1]:gsub("^PZ0%d_", "")))
 	local inYard = (Vector2.new(r[2], r[3]) - xz(TREE)).Magnitude < YARD_R
 	local y = inYard and yardTop or groundY(r[2], r[3])
 	-- 대야는 나무 쪽으로 돌려 앞모습이 광장을 보게 (화단은 표 돌림 그대로)
 	local cf = CFrame.new(r[2], y, r[3]) * CFrame.Angles(0, math.rad(r[4]), 0)
-	if r[1]:find("Basin") then
+	if r[1]:find("^RubberBasin") then
 		cf = CFrame.lookAt(Vector3.new(r[2], y, r[3]), Vector3.new(TREE.X, y, TREE.Z))
 	end
 	m:PivotTo(cf)
@@ -370,7 +432,7 @@ end
 say("Plaza1301 파트 " .. parts)
 local op = OverlapParams.new()
 op.FilterType = Enum.RaycastFilterType.Exclude
-op.FilterDescendantsInstances = { F, ground or V }
+op.FilterDescendantsInstances = { F, ground or V, removed }
 local hits = {}
 for _, m in ipairs(F:GetChildren()) do
 	if m.Name ~= "DirtYard" and not m.Name:find("^BlockPath") then
