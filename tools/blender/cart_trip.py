@@ -5,8 +5,11 @@
 #   그 뒤쪽 계단 윗면 y 3.55 (z -2.5 ~ -3.2), 바퀴 지름 2.6 (가운데 x 0, 양옆 z ±2.78), 손잡이 +X 끝, 장사하는 사람 +Z.
 #   1 Blender 단위 = 1 스터드. 앞 = Blender -Y (Roblox -Z), 위 = Blender +Z. 원점 = 바닥 가운데.
 # 결과: <출력>/dalgona_cart.glb
-#   Cart1_<재질> (펼친 모습: 파라솔 펴짐·전구·앞 진열 선반) / Cart1Stand_<재질> (접은 모습: 파라솔 접힘, 선반 접어 올림)
-#   재질: Frame(빨간 쇠틀) Wood(상자) Board(윗판·선반) Metal(테·바큇살·기둥·경첩) Tyre Fabric(파라솔) Bulb(전구, Roblox에서 Neon)
+#   Cart1_<재질> (펼친 모습: 파라솔 펴짐·전구·앞 진열 선반, 약 1.5만 삼각형) / Cart1Stand_<재질> (접은 모습: 파라솔 접힘, 선반 접어 올림,
+#   가게 옆이라 마을에 6대까지 보여서 가벼운 판 약 3,600)
+#   디자인 컨셉(docs/DESIGN_CONCEPT.md) 맞춤 2026-12-12: 파라솔 산호 #E57E6A·크림 줄무늬, 모서리 기둥 주황 원목 #C77533,
+#   물결 간판 SignL·SignR (크림 판, 앞 = Roblox Front, 글씨는 Studio SurfaceGui), 쇠틀 벽돌 빨강 #B4402F, 녹·때 적게.
+#   재질: Frame(빨간 쇠틀) Wood(상자) Post(주황 원목 기둥·간판 테) SignL/SignR(간판) Board(윗판·선반) Metal(테·바큇살·기둥·경첩) Tyre Fabric(파라솔) Bulb(전구, Roblox에서 Neon)
 #   그림은 numpy로 그림 (나무결은 긴 방향, 이어 붙여도 이음매 없는 그림). cart_parts.txt = 부품 크기·삼각형.
 # 실행: "D:\Blender 5.2\blender.exe" -b --factory-startup -P tools/blender/cart_trip.py -- <출력 폴더> [quick]
 import math
@@ -153,16 +156,16 @@ def tex_wood(base, dark, size=1024, seed=1, rings=26):
 def tex_paint(size=512):
     """빨간 칠 쇠: 칠 벗겨진 곳·녹·긁힘. 한 장 = 2 × 2 스터드"""
     U, V = grid(size)
-    base = rgb(178, 38, 34)
+    base = rgb(180, 64, 47)  # 골목 벽돌 빨강 #B4402F
     col = np.ones((size, size, 3)) * base
     col *= (0.88 + 0.22 * pfbm(U, V, 4, 4, 21, 4))[..., None]
-    chip = sstep(0.70, 0.73, pfbm(U, V, 16, 16, 23, 4))
+    chip = sstep(0.77, 0.79, pfbm(U, V, 16, 16, 23, 4))
     rust = sstep(0.62, 0.8, pfbm(U, V, 6, 6, 25, 4)) * (1 - chip)
-    col = mix(col, rgb(120, 60, 34), rust * 0.6)
+    col = mix(col, rgb(120, 60, 34), rust * 0.25)
     col = mix(col, rgb(70, 64, 60), chip)
     col = mix(col, rgb(120, 66, 40), sstep(0.5, 0.9, pfbm(U, V, 24, 24, 27, 2)) * chip * 0.8)
     h = -chip * 0.003 + (pfbm(U, V, 40, 40, 29, 2) - 0.5) * 0.0006
-    rough = 0.35 + 0.4 * chip + 0.35 * rust
+    rough = 0.35 + 0.4 * chip + 0.15 * rust
     return col, to_normal(h, 2, 2), rough
 
 
@@ -171,7 +174,7 @@ def tex_metal(size=256):
     s = pfbm(U, V, 2, 96, 31, 3)  # 가로로 쓸린 결
     col = np.ones((size, size, 3)) * rgb(196, 198, 202) * (0.86 + 0.22 * s)[..., None]
     grime = sstep(0.55, 0.85, pfbm(U, V, 4, 4, 33, 4))
-    col = mix(col, rgb(92, 88, 80), grime * 0.5)
+    col = mix(col, rgb(92, 88, 80), grime * 0.22)
     return col, None, 0.28 + 0.12 * s + 0.35 * grime
 
 
@@ -189,20 +192,21 @@ def tex_tyre(size=512):
 
 
 def tex_fabric(size=512):
-    """파라솔 천 한 조각(고어): u 0..0.86 = 파란 천 (u 0·0.86 = 박음질 솔기), u 0.9..1 = 흰 테두리 띠. v = 가운데 → 가장자리"""
+    """파라솔 천: u 0..0.42 = 산호 천, 0.44..0.86 = 크림 천 (고어 한 장씩 번갈아 = 줄무늬), u 0.9..1 = 크림 테두리 띠.
+    색 = 디자인 컨셉 팔레트 (산호 #E57E6A, 크림, 5단계 가게 천막과 같은 짝). v = 가운데 → 가장자리"""
     U, V = grid(size)
-    blue = rgb(34, 72, 168)
-    col = np.ones((size, size, 3)) * blue
+    col = np.where((U < 0.43)[..., None], rgb(229, 126, 106), rgb(246, 232, 204))
     weave = (np.sin(np.pi * U * 200) * np.sin(np.pi * V * 200))
     col *= (0.94 + 0.05 * weave + 0.10 * (pfbm(U, V, 4, 4, 51, 4) - 0.5))[..., None]
-    fade = sstep(0.2, 1.0, 1 - V) * 0.22  # 꼭대기 쪽이 햇빛에 바램
-    col = mix(col, rgb(92, 128, 196), fade)
-    stain = sstep(0.68, 0.82, pfbm(U, V, 3, 3, 53, 4))
-    col = mix(col, rgb(60, 70, 90), stain * 0.25)
-    seam = np.exp(-(np.minimum(np.abs(U - 0.004), np.abs(U - 0.856)) / 0.006) ** 2) * (U < 0.88)
-    col *= (1 - 0.25 * seam)[..., None]
+    fade = sstep(0.2, 1.0, 1 - V) * 0.12  # 꼭대기 쪽이 햇빛에 살짝 바램
+    col = mix(col, rgb(250, 240, 226), fade)
+    stain = sstep(0.72, 0.86, pfbm(U, V, 3, 3, 53, 4))
+    col = mix(col, rgb(150, 120, 100), stain * 0.12)
+    e = np.minimum.reduce([np.abs(U - c) for c in (0.004, 0.416, 0.444, 0.856)])
+    seam = np.exp(-(e / 0.006) ** 2) * (U < 0.88)
+    col *= (1 - 0.18 * seam)[..., None]
     white = U > 0.88
-    col[white] = (rgb(236, 236, 228) * (0.92 + 0.08 * pfbm(U, V, 8, 8, 55, 2))[..., None])[white]
+    col[white] = (rgb(250, 242, 224) * (0.92 + 0.08 * pfbm(U, V, 8, 8, 55, 2))[..., None])[white]
     h = weave * 0.0006 - seam * 0.004
     return col, to_normal(h, 3.2, 4.3), 0.85 + 0 * U
 
@@ -247,7 +251,7 @@ def box(g, c, size, rot=Matrix.Identity(4), bev=0.03, tile=4.0, grain=None, segs
     bmesh.ops.create_cube(bm, size=1.0)
     for v in bm.verts:
         v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
-    if bev > 0:
+    if bev > 0 and not LITE:
         bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bev, min(size) * 0.45), segments=segs, affect="EDGES", profile=0.5)
     long = grain if grain is not None else int(np.argmax(size))
     verts = [tuple(v.co) for v in bm.verts]
@@ -355,6 +359,7 @@ X = Vector((1, 0, 0))
 Y = Vector((0, 1, 0))
 Z = Vector((0, 0, 1))
 RW = 1.3  # 바퀴 반지름
+LITE = False  # 접은 모습(가게 옆, 마을에 6대까지 보임): 모서리 깎기 없음, 바퀴·파라솔 면 줄임
 WZ = 2.78  # 바퀴 가운데 (옆으로)
 
 
@@ -362,7 +367,7 @@ def wheel(pre, y):
     """자전거식 리어카 바퀴: 고무 타이어 + 쇠 테 + 바큇살 36개 + 허브. 축 = Blender Y"""
     M = Matrix.Translation((0, y, RW)) @ Matrix.Rotation(math.pi / 2, 4, "X")
     # 타이어: 단면 둥근 고리 (u = 둘레 4번 되풀이, v = 단면)
-    seg, sides, r = 56, 10, 0.13
+    seg, sides, r = (28, 6, 0.13) if LITE else (56, 10, 0.13)
     verts, faces, uvs = [], [], []
     for i in range(seg + 1):
         a = 2 * math.pi * i / seg
@@ -378,15 +383,20 @@ def wheel(pre, y):
     grp(pre + "Tyre").add(verts, faces, uvs, M)
     # 쇠 테 (오목한 단면)
     rim = [(RW - 0.24, -0.09), (RW - 0.20, -0.10), (RW - 0.25, -0.06), (RW - 0.28, 0), (RW - 0.25, 0.06), (RW - 0.20, 0.10), (RW - 0.24, 0.09), (RW - 0.30, 0.0), (RW - 0.24, -0.09)]
-    lathe(grp(pre + "Metal"), rim, 48, M, 8)
+    if LITE:
+        rim = [rim[0], rim[1], rim[3], rim[5], rim[6], rim[7], rim[0]]
+    lathe(grp(pre + "Metal"), rim, 20 if LITE else 48, M, 8)
     # 허브 + 축받이
     hub = [(0.0, -0.30), (0.08, -0.30), (0.08, -0.16), (0.14, -0.14), (0.14, -0.10), (0.07, -0.08), (0.07, 0.08), (0.14, 0.10), (0.14, 0.14), (0.08, 0.16), (0.08, 0.30), (0.0, 0.30)]
-    lathe(grp(pre + "Metal"), hub, 16, M, 1)
+    if LITE:
+        hub = [(0.0, -0.30), (0.1, -0.30), (0.1, 0.30), (0.0, 0.30)]
+    lathe(grp(pre + "Metal"), hub, 8 if LITE else 16, M, 1)
     # 바큇살: 허브 양쪽 판에서 테로 엇갈려
     g = grp(pre + "Metal")
-    for i in range(36):
+    ns = 16 if LITE else 36
+    for i in range(ns):
         side = 1 if i % 2 else -1
-        a = 2 * math.pi * i / 36
+        a = 2 * math.pi * i / ns
         h = Vector((math.cos(a) * 0.12, math.sin(a) * 0.12, side * 0.12))
         t = a + (0.35 if (i // 2) % 2 else -0.35)
         e = Vector((math.cos(t) * (RW - 0.27), math.sin(t) * (RW - 0.27), side * 0.025))
@@ -441,18 +451,41 @@ def cabinet(pre):
             box(gd, (0, y + out * 0.035, z), (x1 - x0 + 0.1, 0.1, 0.18), bev=0.02)
         for x in (-5.65, -2.95, 0, 2.95, 5.65) if out < 0 else (-5.65, 0, 5.65):
             box(gd, (x, y + out * 0.035, cz), (0.2, 0.1, h - 0.3), bev=0.02, grain=2)
+    gp = grp(pre + "Post")  # 모서리 기둥 = 마을 건물과 같은 주황 원목
     for x in (x0, x1):
-        for y in (y0 + 0.1, y1 - 0.1):
-            box(gd, (x + (0.035 if x < 0 else -0.035) * -1, y, cz), (0.1, 0.2, h), bev=0.02, grain=2)
+        for y in (y0, y1):
+            box(gp, (x, y, cz), (0.3, 0.3, h + 0.14), bev=0.03, grain=2)
     # 뒤 미닫이 문 두 짝 + 손잡이 홈
     for i, x in enumerate((-2.85, 2.85)):
         box(gw, (x, y1 + 0.09 + 0.05 * i, cz + 0.02), (5.3, 0.06, h - 0.45), bev=0.01)
         box(grp(pre + "Metal"), (x + (2.0 if i == 0 else -2.0), y1 + 0.14 + 0.05 * i, cz + 0.05), (0.12, 0.05, 0.55), bev=0.02, tile=1)
-    gm = grp(pre + "Metal")
-    for x in (-5.7, 5.7):  # 모서리 쇠 덧판
-        for y in (y0, y1):
-            for z in (z0 + 0.12, z1 - 0.12):
-                box(gm, (x, y, z), (0.24, 0.24, 0.24), bev=0.03, tile=1)
+
+
+def sign(pre, name, cx, y, cz, w=2.5, h=1.05):
+    """물결 간판 (컨셉 7-5 둥근 선): 크림 판(SignL/SignR, 앞 = -Y = Roblox Front, 글씨는 SurfaceGui) + 주황 원목 테(Post).
+    위 선은 가운데가 솟는 물결 2개."""
+    n = 16
+    top_z = [cz + h / 2 + 0.12 * math.sin(math.pi * k / n) + 0.05 * math.sin(2 * math.pi * k / n * 2) for k in range(n + 1)]
+    xs = [cx - w / 2 + w * k / n for k in range(n + 1)]
+    bot = cz - h / 2
+    verts, faces, uvs = [], [], []
+    for k in range(n + 1):  # 앞면(y) + 뒷면(y + 0.06)
+        verts += [(xs[k], y, bot), (xs[k], y, top_z[k]), (xs[k], y + 0.06, bot), (xs[k], y + 0.06, top_z[k])]
+    zmax = max(top_z)
+    for k in range(n):
+        a, b = 4 * k, 4 * (k + 1)
+        uv = lambda i, kk: ((xs[kk] - xs[0]) / w, (verts[i][2] - bot) / (zmax - bot))
+        faces.append([a, b, b + 1, a + 1]); uvs.append([uv(a, k), uv(b, k + 1), uv(b + 1, k + 1), uv(a + 1, k)])
+        faces.append([a + 2, a + 3, b + 3, b + 2]); uvs.append([uv(a + 2, k), uv(a + 3, k), uv(b + 3, k + 1), uv(b + 2, k + 1)])
+        faces.append([a + 1, b + 1, b + 3, a + 3]); uvs.append([(0, 0)] * 4)
+        faces.append([a, a + 2, b + 2, b]); uvs.append([(0, 0)] * 4)
+    faces.append([0, 1, 3, 2]); uvs.append([(0, 0)] * 4)
+    m = 4 * n
+    faces.append([m, m + 2, m + 3, m + 1]); uvs.append([(0, 0)] * 4)
+    grp(pre + name).add(verts, faces, uvs, smooth=False)
+    gp = grp(pre + "Post")
+    edge = [(xs[0], y - 0.03, bot)] + [(xs[k], y - 0.03, top_z[k]) for k in range(n + 1)] + [(xs[-1], y - 0.03, bot), (xs[0], y - 0.03, bot)]
+    tube(gp, edge, 0.06, 6 if LITE else 8, cap=False)
 
 
 def top(pre, stand=False):
@@ -493,6 +526,7 @@ def parasol(pre, cx, cy, apex, R=3.9, tilt=0.18, n=8):
         a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
         verts, faces, uvs = [], [], []
         across = 5
+        ub = 0.0 if i % 2 == 0 else 0.44  # 산호·크림 번갈아
         for j in range(rings + 1):
             f = 0.03 + 0.97 * j / rings
             for k in range(across + 1):
@@ -505,7 +539,7 @@ def parasol(pre, cx, cy, apex, R=3.9, tilt=0.18, n=8):
                 W = across + 1
                 faces.append([j * W + k, (j + 1) * W + k, (j + 1) * W + k + 1, j * W + k + 1])
                 v0, v1 = j / rings, (j + 1) / rings
-                uvs.append([(0.86 * k / across, 1 - v0), (0.86 * k / across, 1 - v1), (0.86 * (k + 1) / across, 1 - v1), (0.86 * (k + 1) / across, 1 - v0)])
+                uvs.append([(ub + 0.42 * k / across, 1 - v0), (ub + 0.42 * k / across, 1 - v1), (ub + 0.42 * (k + 1) / across, 1 - v1), (ub + 0.42 * (k + 1) / across, 1 - v0)])
         gf.add(verts, faces, uvs)
         # 가장자리 드림천 (곧은 띠) + 흰 테두리 관
         # 가장자리 물결 드림천 (살 사이 한 칸 = 물결 하나) + 흰 테두리 관
@@ -518,7 +552,7 @@ def parasol(pre, cx, cy, apex, R=3.9, tilt=0.18, n=8):
             bot_e.append(e - Z * (0.22 + 0.2 * math.sin(math.pi * t)))
         for k in range(cols):
             q = [top_e[k], top_e[k + 1], bot_e[k + 1], bot_e[k]]
-            uq = [(0.86 * k / cols, 0.06), (0.86 * (k + 1) / cols, 0.06), (0.86 * (k + 1) / cols, 0.0), (0.86 * k / cols, 0.0)]
+            uq = [(ub + 0.42 * k / cols, 0.06), (ub + 0.42 * (k + 1) / cols, 0.06), (ub + 0.42 * (k + 1) / cols, 0.0), (ub + 0.42 * k / cols, 0.0)]
             gf.add(q, [[0, 3, 2, 1]], [uq[::1]])
             gf.add(q, [[0, 1, 2, 3]], [uq])
         tube(gf, bot_e, 0.03, 4, cap=False, uv_u=(0.9, 1.0))
@@ -541,7 +575,7 @@ def parasol_closed(pre, cx, cy, top_z):
         box(gm, (cx, cy - 0.15, z), (0.3, 0.3, 0.16), bev=0.03, tile=1)
         box(gm, (cx, cy - 0.3, z), (0.5, 0.06, 0.24), bev=0.02, tile=1)
     L = 4.2
-    seg, rings = 16, 8
+    seg, rings = (10, 5) if LITE else (16, 8)
     verts, faces, uvs = [], [], []
     for j in range(rings + 1):
         t = j / rings
@@ -580,11 +614,17 @@ def bulbs(pre, pts, n_bulb=9, sag=0.55):
 
 
 def build(pre, stand):
+    global LITE
+    LITE = stand
     wheel(pre, -WZ)
     wheel(pre, WZ)
     frame(pre, stand)
     cabinet(pre)
     top(pre, stand)
+    sy = -2.48 if stand else -2.27  # 접은 모습은 세운 선반 앞
+    sz = 2.2 if stand else 2.05
+    sign(pre, "SignL", -3.45, sy, sz)
+    sign(pre, "SignR", 3.45, sy, sz)
     if stand:
         parasol_closed(pre, -3.3, 2.75, 9.4)
         parasol_closed(pre, 3.3, 2.75, 9.4)
@@ -602,6 +642,7 @@ build("Cart1Stand_", True)
 # ───────────── 재질 ─────────────
 wood = tex_wood((198, 132, 72), (120, 70, 34), seed=1)
 board = tex_wood((226, 196, 150), (176, 136, 92), seed=2, rings=34)
+post = tex_wood((199, 117, 51), (140, 72, 28), size=512, seed=4, rings=20)  # 주황 원목 #C77533
 paint = tex_paint()
 metal = tex_metal()
 tyre = tex_tyre()
@@ -610,12 +651,16 @@ bulb = tex_bulb()
 MATS = {
     "Wood": material("CartWood", wood[0], wood[1], wood[2]),
     "Board": material("CartBoard", board[0], board[1], board[2]),
+    "Post": material("CartPost", post[0], post[1], post[2]),
+    "SignL": None,
     "Frame": material("CartFrame", paint[0], paint[1], paint[2], 0.6),
     "Metal": material("CartMetal", metal[0], None, metal[2], 1.0),
     "Tyre": material("CartTyre", tyre[0], tyre[1], tyre[2]),
     "Fabric": material("CartFabric", fabric[0], fabric[1], fabric[2]),
     "Bulb": material("CartBulb", bulb[0], None, bulb[2], 0.0, emit=(1.0, 0.7, 0.35)),
 }
+sign_col = np.ones((64, 128, 3)) * rgb(250, 240, 220)  # 크림 간판 바탕 (글씨는 Studio SurfaceGui)
+MATS["SignL"] = MATS["SignR"] = material("CartSign", sign_col, None, np.full((64, 128), 0.8))
 OBJ = {}
 lines = ["이름 | 크기 (Roblox X·Y·Z 스터드) | 삼각형"]
 for name, g in G.items():
