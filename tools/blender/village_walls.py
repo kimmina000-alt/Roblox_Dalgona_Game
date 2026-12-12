@@ -5,7 +5,7 @@
 # 1 Blender 단위 = 1 스터드. 담은 X 방향으로 길게, 두께 Y, 위 +Z. 원점 = 담 한쪽 끝 바닥 가운데.
 # 휴대폰 가벼움: 담 한 줄을 한 메시(로프트)로, 돌·블록·잎은 그림(색·노멀)으로. 14 스터드 한 토막 약 100~300 삼각형.
 # 실행: "D:\Blender 5.2\blender.exe" -b --factory-startup -P tools/blender/village_walls.py -- <출력 폴더> [quick]
-#   → <출력>/wall_<번호>.png (후보 미리보기, 사람 키 5 스터드)
+#   → <출력>/wall_<번호>.png (후보 미리보기, 사람 키 5 스터드), <출력>/dalgona_wall_stone.glb (고른 1번 돌담 한 토막)
 import math
 import os
 import sys
@@ -462,6 +462,12 @@ for num, label, fn in KINDS:
     lines.append(f"{num} {label}: {LEN:.0f} 스터드 한 토막 삼각형 {tri}")
 open(os.path.join(OUT, "walls.txt"), "w", encoding="utf-8").write("\n".join(lines))
 print("\n".join(lines))
+
+# 사용자 고름 (2026-12-13): 1번 돌담 → 한 토막 glb (원점 = 한쪽 끝 바닥 가운데, X 방향 14 스터드). Studio에서 부지 둘레에 이어 붙임
+bpy.ops.object.select_all(action="DESELECT")
+for n, o in OBJ.items():
+    o.select_set(n.startswith("W1_"))
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "dalgona_wall_stone.glb"), export_format="GLB", use_selection=True)
 
 
 # ───────────── 미리보기 ─────────────

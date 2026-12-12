@@ -298,6 +298,7 @@ def tube(g, pts, r, sides=8, tile=2.0, cap=True):
 # ───────────── 계단 한 줄 ─────────────
 W_IN, W_OUT = 8.6, 9.6          # 안쪽 폭 끝 / 옆벽 바깥 (X ±)
 X_STEP0, X_STEP1 = -8.6, 2.6    # 계단 (폭 11.2)
+CURBS = False  # 2026-12-13 사용자: 비탈길 하얀 연석 블록 없앰
 X_RAMP0, X_RAMP1 = 2.6, 8.6     # 비탈길 (폭 6), 사이 연석 블록
 X_MID = -3.0                    # 가운데 난간 (계단을 둘로 나눔)
 RISE_N, LANDING = 16, 6.0       # 단 16개 (8 + 쉼참 + 8)
@@ -340,7 +341,7 @@ def flight(pre, H, R):
     s = math.atan2(H, R)
     n = 0
     t = 1.2
-    while t + 2.4 < L - 0.6:
+    while CURBS and t + 2.4 < L - 0.6:
         yc, zc = (t + 1.2) * math.cos(s), (t + 1.2) * math.sin(s)
         M = Matrix.Translation((X_RAMP0 + 0.4, yc, zc)) @ Matrix.Rotation(s, 4, "X")
         bm = bmesh.new()
@@ -405,6 +406,9 @@ MATS = {
 }
 OBJ = {}
 for name, g in G.items():
+    if not g.bm.faces:
+        g.bm.free()
+        continue
     me = bpy.data.meshes.new(name)
     bmesh.ops.remove_doubles(g.bm, verts=g.bm.verts[:], dist=1e-5) if name.endswith("Steel") is False and False else None
     g.bm.to_mesh(me)
