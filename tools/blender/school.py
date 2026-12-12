@@ -457,14 +457,17 @@ for ci in ORDER:
     x = x1
 
 
-def wbox(side, a0, a1, z0, z1, d0, d1, i, at):
-    """벽에 붙는 상자: side = 'f'(앞 -y), 'l'(왼 끝 -x), 'r'(오른 끝 +x); a = 벽 따라, d = 벽에서 바깥으로, at = 벽 위 기준 좌표"""
+def wbox(side, a0, a1, z0, z1, d0, d1, i, at, ends=False, caps=False):
+    """벽에 붙는 상자: side = 'f'(앞 -y), 'l'(왼 끝 -x), 'r'(오른 끝 +x); a = 벽 따라, d = 벽에서 바깥으로, at = 벽 위 기준 좌표
+    ends/caps = 벽 따라 양 끝면 / 위아래 면을 뺌 (다른 틀에 가려 안 보이는 면, 삼각형 줄이기)"""
+    ax = "x" if side == "f" else "y"
+    sk = ({"-" + ax, "+" + ax} if ends else set()) | ({"-z", "+z"} if caps else set())
     if side == "f":
-        palbox(paint, (at + a0, -d1, z0), (at + a1, -d0, z1), i, {"+y"})
+        palbox(paint, (at + a0, -d1, z0), (at + a1, -d0, z1), i, {"+y"} | sk)
     elif side == "l":
-        palbox(paint, (-48 - d1, at + a0, z0), (-48 - d0, at + a1, z1), i, {"+x"})
+        palbox(paint, (-48 - d1, at + a0, z0), (-48 - d0, at + a1, z1), i, {"+x"} | sk)
     else:
-        palbox(paint, (48 + d0, at + a0, z0), (48 + d1, at + a1, z1), i, {"-x"})
+        palbox(paint, (48 + d0, at + a0, z0), (48 + d1, at + a1, z1), i, {"-x"} | sk)
 
 
 def wquad(side, a0, a1, z0, z1, d, at, uv4):
@@ -480,20 +483,19 @@ n_win = 0
 
 
 def window(side, at, z0, w=3.3, h=4.2, box=False):
-    """입체 창: 유리(커튼) + 크림 창틀 + 십자 살 + 창턱, box = 청록 화분 상자 + 꽃"""
+    """입체 창: 유리(커튼) + 크림 창틀 + 가로 살 + 창턱, box = 청록 화분 상자 + 꽃"""
     global n_win
     k = n_win % 4
     n_win += 1
     wquad(side, -w / 2, w / 2, z0, z0 + h, 0.03, at, [(k / 4, 0), ((k + 1) / 4, 0), ((k + 1) / 4, 1), (k / 4, 1)])
     t = 0.3
-    wbox(side, -w / 2 - t, -w / 2, z0, z0 + h, 0, 0.32, WHITE, at)
-    wbox(side, w / 2, w / 2 + t, z0, z0 + h, 0, 0.32, WHITE, at)
+    wbox(side, -w / 2 - t, -w / 2, z0, z0 + h, 0, 0.32, WHITE, at, caps=True)
+    wbox(side, w / 2, w / 2 + t, z0, z0 + h, 0, 0.32, WHITE, at, caps=True)
     wbox(side, -w / 2 - t, w / 2 + t, z0 + h, z0 + h + t, 0, 0.36, WHITE, at)
     wbox(side, -w / 2 - 0.45, w / 2 + 0.45, z0 - 0.28, z0, 0, 0.6, WHITE, at)
-    wbox(side, -0.07, 0.07, z0, z0 + h, 0, 0.16, WHITE, at)
-    wbox(side, -w / 2, w / 2, z0 + h * 0.68 - 0.07, z0 + h * 0.68 + 0.07, 0, 0.16, WHITE, at)
+    wbox(side, -w / 2, w / 2, z0 + h * 0.68 - 0.07, z0 + h * 0.68 + 0.07, 0, 0.16, WHITE, at, ends=True)
     if box:
-        wbox(side, -w / 2 + 0.1, w / 2 - 0.1, z0 - 1.15, z0 - 0.3, 0.2, 1.05, BLUE, at)
+        wbox(side, -w / 2 + 0.1, w / 2 - 0.1, z0 - 1.15, z0 - 0.3, 0.2, 1.05, BLUE, at)  # 밑면은 보임 (아래서 올려다봄)
         c = {"f": Vector((at, -0.62, z0 - 0.2)), "l": Vector((-48.62, at, z0 - 0.2)), "r": Vector((48.62, at, z0 - 0.2))}[side]
         sc = (w / 2 - 0.1, 0.5, 0.42) if side == "f" else (0.5, w / 2 - 0.1, 0.42)
         q = (n_win % 2) * 0.5
@@ -599,7 +601,7 @@ palbox(paint, (-6.4, TY0 - 0.4, 8.0), (6.4, TY0, 8.45), BLUE, {"+y"})
 palbox(paint, (-6.5, TY0 - 0.5, TH - 0.6), (6.5, TY0, TH), WHITE, {"+y"})
 # 아치 창 테 (입체) + 창턱 + 살
 cz, r = 15.6, 3.6
-arch = [(-r, 9.6)] + [(-r * math.cos(t), cz + r * math.sin(t)) for t in np.linspace(0, math.pi, 13)] + [(r, 9.6)]
+arch = [(-r, 9.6)] + [(-r * math.cos(t), cz + r * math.sin(t)) for t in np.linspace(0, math.pi, 9)] + [(r, 9.6)]
 tube(paint, [(xx, TY0 - 0.2, zz) for xx, zz in arch], 0.26, 6, BLUE, cap=True)
 palbox(paint, (-r - 0.5, TY0 - 0.7, 9.25), (r + 0.5, TY0, 9.6), WHITE, {"+y"})
 for xx in (-1.2, 1.2):
@@ -614,15 +616,15 @@ for xx in (-4.6, 4.6):
     palbox(paint, (xx - 0.45, TY0 - 0.7, 5.6), (xx + 0.45, TY0 - 0.05, 5.85), NAVY)
 # 시계 (둥근 청록 테 + 작은 차양)
 clock = grp("Sch_Clock")
-cz2, cr, n = 20.9, 2.1, 20
+cz2, cr, n = 20.9, 2.1, 16
 ring = [(math.cos(2 * math.pi * j / n), math.sin(2 * math.pi * j / n)) for j in range(n)]
 clock.face([(cr * c, TY0 - 0.2, cz2 + cr * s) for c, s in ring][::-1], [(0.5 + 0.5 * c, 0.5 + 0.5 * s) for c, s in ring][::-1])
-tube(paint, [(cr * c, TY0 - 0.2, cz2 + cr * s) for c, s in ring + ring[:1]], 0.28, 8, BLUE, cap=False)
+tube(paint, [(cr * c, TY0 - 0.2, cz2 + cr * s) for c, s in ring + ring[:1]], 0.28, 6, BLUE, cap=False)
 # 청록 현관 지붕 (앞 끝 둥글게) + 크림 둥근 기둥
 palbox(paint, (-9, -7.3, 7.6), (9, TY0, 8.5), BLUE)
-tube(paint, [(-9.3, -7.4, 8.05), (9.3, -7.4, 8.05)], 0.5, 10, BLUE)
+tube(paint, [(-9.3, -7.4, 8.05), (9.3, -7.4, 8.05)], 0.5, 8, BLUE)
 for px in (-8.2, 8.2):
-    tube(paint, [(px, -6.8, 0), (px, -6.8, 7.6)], 0.38, 10, WHITE)
+    tube(paint, [(px, -6.8, 0), (px, -6.8, 7.6)], 0.38, 8, WHITE, cap=False)
     palbox(paint, (px - 0.55, -7.35, 0), (px + 0.55, -6.25, 0.4), CONC, {"-z"})
 
 # ── 화단 축대 (윗면 z 0, 앞 벽 y -10.6, 운동장 z -2.4) ──
@@ -665,7 +667,7 @@ for xx in np.arange(-TX + 2.2, TX - 1.5, 2.9):  # 사진처럼 빽빽한 둥근 
         if not free(xj, yy) or rng.uniform() < 0.12:
             continue
         r = rng.uniform(1.4, 2.0) * big
-        ico(leaf, Vector((xj, yy + rng.uniform(-0.4, 0.4), r * 0.5)), (r, r * 0.9, r * 0.8), 2, rot=rng.uniform(0, 3))
+        ico(leaf, Vector((xj, yy + rng.uniform(-0.4, 0.4), r * 0.5)), (r, r * 0.9, r * 0.8), 1, rot=rng.uniform(0, 3))
         n_shrub += 1
 
 
@@ -673,16 +675,16 @@ def pine(c, hgt, seed):
     rr = np.random.default_rng(seed)
     top = Vector((c[0] + rr.uniform(-0.8, 0.8), c[1] + rr.uniform(-0.4, 0.4), c[2] + hgt))
     mid = Vector(c).lerp(top, 0.5) + Vector((rr.uniform(-0.7, 0.7), 0, 0))
-    tube(bark, [c, mid, top], 0.32, 6, BARK)
-    ico(leaf, top + Vector((0, 0, 0.6)), (2.0, 1.7, 1.2), 2, rot=rr.uniform(0, 3))
+    tube(bark, [c, mid, top], 0.32, 5, BARK, cap=False)
+    ico(leaf, top + Vector((0, 0, 0.6)), (2.0, 1.7, 1.2), 1, rot=rr.uniform(0, 3))
     for k in range(4):
         t = 0.38 + 0.15 * k
         p = Vector(c).lerp(top, t)
         a = rr.uniform(0, 2 * math.pi) if k == 0 else a + rr.uniform(1.6, 2.6)
         L = rr.uniform(1.6, 2.6)
         tip = p + Vector((math.cos(a) * L, math.sin(a) * L * 0.6, 0.5))
-        tube(bark, [p, tip], 0.14, 5, BARK, cap=False)
-        ico(leaf, tip + Vector((0, 0, 0.4)), (rr.uniform(1.9, 2.5), rr.uniform(1.5, 1.9), 0.95), 2, rot=rr.uniform(0, 3))
+        tube(bark, [p, tip], 0.14, 4, BARK, cap=False)
+        ico(leaf, tip + Vector((0, 0, 0.4)), (rr.uniform(1.9, 2.5), rr.uniform(1.5, 1.9), 0.95), 1, rot=rr.uniform(0, 3))
 
 
 PINES = [(-44, -3.0, 9), (-26, -2.6, 11), (-14, -3.2, 10), (14, -3.0, 12), (24, -2.4, 9), (42, -3.0, 11), (-52.5, 6, 10), (52.5, 8, 10)]
@@ -726,9 +728,9 @@ for s in (-1, 1):  # 교문 돌기둥 (계단 2번 끝 양옆, 사진: 화강암
 pot = grp("Sch_Paint")
 n_pot = 0
 for px in (-30.0, -24.0, -18.0, 18.0, 24.0, 30.0):  # 꽃 화분 줄
-    prof = [(0.55, 0), (0.55, 0.2), (0.35, 0.3), (0.35, 0.6), (0.95, 0.8), (1.15, 1.5), (1.05, 1.55)]
-    lathe(pot, (px, Y0 + 4.0, ZY), prof, 10, POT)
-    ico(grp("Sch_Flower"), Vector((px, Y0 + 4.0, ZY + 1.55)), (1.0, 1.0, 0.45), 2,
+    prof = [(0.55, 0), (0.35, 0.3), (0.35, 0.6), (0.95, 0.8), (1.15, 1.5)]
+    lathe(pot, (px, Y0 + 4.0, ZY), prof, 8, POT)
+    ico(grp("Sch_Flower"), Vector((px, Y0 + 4.0, ZY + 1.55)), (1.0, 1.0, 0.45), 1,
         uvfn=(lambda co, nn, i=n_pot: (0.05 + 0.4 * ((co.x * 2 + co.y * 2) % 1), 0.5 * (i % 2) + 0.05 + 0.4 * ((co.z * 3) % 1))))
     n_pot += 1
 
