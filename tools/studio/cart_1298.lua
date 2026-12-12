@@ -7,6 +7,7 @@
 --      - 파라솔 천 Fabric DoubleSided, 금속이 아닌 부품의 금속도 그림을 검정으로 (가져오기가 흰 그림을 넣어 천·기둥이 금속처럼 하늘을 비춤)
 --      - 1298-2: 간판 없음 (사용자 "달고나랑 뽑기 저 판 자체 삭제"). 파라솔은 처음 높이로, 펼친 파라솔 부품
 --        (Fabric·ParasolMetal·ParasolWire·Bulbs)에 속성 HideInMaking = true → 클라이언트 CartMakingHide가 출장지 만들기 화면에서 숨김
+--      - 1298-3: 앞 계단은 Step으로 따로 (Board = 윗판·진열 선반, 출장 만들기 화면에서 윗판이 숨지 않게)
 --      - 전구 = Neon 공 Bulbs.Bulb1..11 (glb 빛은 Roblox로 안 넘어옴; 자리 = cart_parts.txt, Blender (x,y,z) → Roblox (x,z,y))
 --   3. Workspace.Scene 을 지움. 장소 저장은 하지 않는다.
 -- 가져온 방향: cart_trip.py가 내보낼 때 X를 뒤집어 두어 Roblox에서 (x, z, y) 그대로. 접은 것은 Roblox x +24 옆에 옴.
@@ -22,7 +23,7 @@ local BULBS = {
 	{ -3.30, 2.00, 6.84 }, { -3.30, 0.80, 6.73 }, { -3.30, -0.40, 6.97 },
 	{ 3.30, 2.00, 7.55 }, { 3.30, 0.80, 7.48 }, { 3.30, -0.40, 7.75 },
 }
-local NOT_METAL = { Tyre = true, Fabric = true, Post = true, Wood = true, Board = true, ParasolWire = true }
+local NOT_METAL = { Tyre = true, Fabric = true, Post = true, Wood = true, Board = true, Step = true, ParasolWire = true }
 local PARASOL = { Fabric = true, ParasolMetal = true, ParasolWire = true } -- 펼친 리어카에서 만들기 화면 동안 숨길 부품
 local BLACK = "rbxassetid://102025617009158" -- 검정(금속도 0) 그림, 1298에 확인
 
