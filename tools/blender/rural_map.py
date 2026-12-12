@@ -450,9 +450,9 @@ def greenhouse(x0, x1, y0, y1):
         ring = [(cx - r * math.cos(math.pi * j / seg), r * 1.1 * math.sin(math.pi * j / seg)) for j in range(seg + 1)]
         for j in range(seg):
             (xa, za), (xb, zb) = ring[j], ring[j + 1]
-            film.face([(xa, ya, za), (xa, yb, za), (xb, yb, zb), (xb, ya, zb)], [(j / seg, ya / 8), (j / seg, yb / 8), ((j + 1) / seg, yb / 8), ((j + 1) / seg, ya / 8)])
-        film.face([(xx, ya, zz) for xx, zz in ring], [(0.5, 0.5)] * (seg + 1))
-        film.face([(xx, yb, zz) for xx, zz in ring][::-1], [(0.5, 0.5)] * (seg + 1))
+            film.face([(xb, ya, zb), (xb, yb, zb), (xa, yb, za), (xa, ya, za)], [((j + 1) / seg, ya / 8), ((j + 1) / seg, yb / 8), (j / seg, yb / 8), (j / seg, ya / 8)])  # 바깥을 봄
+        film.face([(xx, ya, zz) for xx, zz in ring][::-1], [(0.5, 0.5)] * (seg + 1))
+        film.face([(xx, yb, zz) for xx, zz in ring], [(0.5, 0.5)] * (seg + 1))
 
 
 def tree(c, r, hgt=None, trunk=True):
@@ -696,7 +696,7 @@ def mountain(name, a0, a1, NA=36, NR=10, seed=0):
         for j in range(NR):
             q = [Vt[i][j], Vt[i + 1][j], Vt[i + 1][j + 1], Vt[i][j + 1]]
             uv = [(p.x / 400, p.y / 400) for p, _ in q]
-            g.face([tuple(p) for p, _ in q][::-1] if a1 > a0 else [tuple(p) for p, _ in q], uv[::-1] if a1 > a0 else uv, True)
+            g.face([tuple(p) for p, _ in q], uv, True)  # 각도·반지름 순서 = 위를 봄 (Roblox는 뒷면을 안 그림)
 
 
 mountain("Rur_MountE", -118, -60, NA=40, seed=1)
@@ -725,6 +725,8 @@ for name, g in G.items():
     OBJ[name] = o
     t = sum(len(p.vertices) - 2 for p in me.polygons)
     tot += t
+    down = sum(1 for p in me.polygons if p.normal.z < -0.3)
+    INFO.append(f"  {name} 아래 보는 면 {down}")
     xs_ = [v.co.x for v in me.vertices]
     ys_ = [v.co.y for v in me.vertices]
     INFO.append(f"{name}: 삼각형 {t}, 크기 {max(xs_) - min(xs_):.0f} × {max(ys_) - min(ys_):.0f}")
