@@ -155,22 +155,13 @@ def tex_facade(pw=512, ph=640, seed=1):
 
 
 def tex_window(w=256, ht=320, seed=3):
-    """유리창 속 (가로 4가지): 위쪽 하늘 비침, 커튼 (크림·분홍·노랑·하늘) 양옆으로 묶음, 아래 따뜻한 방 안 빛"""
+    """유리창 (단순, 2026-12-13 사용자: 파랑·분홍 커튼 없앰): 연한 미색 유리 + 사선 빛 한 줄"""
     U, V = grid(w * 4, ht)
-    k = np.floor(U * 4).astype(int)
     x = U * 4 % 1
-    room = mix(np.ones((ht, w * 4, 3)) * rgb(150, 120, 92), rgb(255, 214, 150), sstep(0.0, 0.6, 1 - V) * 0.7)
-    sky = mix(room, rgb(214, 232, 238), sstep(0.45, 1.0, V) * 0.6)
+    col = mix(np.ones((ht, w * 4, 3)) * rgb(196, 186, 168), rgb(240, 234, 220), sstep(0.0, 1.0, V))
     refl = sstep(0.55, 0.62, (x + V * 0.6) % 1) * (1 - sstep(0.62, 0.7, (x + V * 0.6) % 1))
-    col = mix(sky, rgb(250, 250, 246), refl * 0.35)
-    curc = np.array([(250, 238, 214), (244, 196, 196), (248, 226, 160), (196, 222, 232)], float)[k] / 255
-    sw = 0.16 + 0.08 * np.sin(V * 9)  # 묶어 둔 커튼 (가운데가 잘록)
-    cur = (x < sw) | (x > 1 - sw)
-    fold = 0.85 + 0.15 * np.sin(x * 90)
-    col = np.where(cur[..., None], curc * fold[..., None], col)
-    valance = V > 0.9
-    col = np.where(valance[..., None], curc * 0.95, col)
-    return col, to_normal(cur * 0.01, 4, 4), 0.15 + 0.6 * cur
+    col = mix(col, rgb(252, 250, 244), refl * 0.4)
+    return col, to_normal(np.zeros((ht, w * 4)), 4, 4), np.full((ht, w * 4), 0.15)
 
 
 def tex_tower(w=512, ht=1024, seed=11):
@@ -483,7 +474,7 @@ n_win = 0
 
 
 def window(side, at, z0, w=3.3, h=4.2, box=False):
-    """입체 창: 유리(커튼) + 크림 창틀 + 가로 살 + 창턱, box = 청록 화분 상자 + 꽃"""
+    """입체 창: 유리 + 크림 창틀 + 창턱, box = 청록 화분 상자 + 꽃"""
     global n_win
     k = n_win % 4
     n_win += 1
@@ -493,7 +484,6 @@ def window(side, at, z0, w=3.3, h=4.2, box=False):
     wbox(side, w / 2, w / 2 + t, z0, z0 + h, 0, 0.32, WHITE, at, caps=True)
     wbox(side, -w / 2 - t, w / 2 + t, z0 + h, z0 + h + t, 0, 0.36, WHITE, at)
     wbox(side, -w / 2 - 0.45, w / 2 + 0.45, z0 - 0.28, z0, 0, 0.6, WHITE, at)
-    wbox(side, -w / 2, w / 2, z0 + h * 0.68 - 0.07, z0 + h * 0.68 + 0.07, 0, 0.16, WHITE, at, ends=True)
     if box:
         wbox(side, -w / 2 + 0.1, w / 2 - 0.1, z0 - 1.15, z0 - 0.3, 0.2, 1.05, BLUE, at)  # 밑면은 보임 (아래서 올려다봄)
         c = {"f": Vector((at, -0.62, z0 - 0.2)), "l": Vector((-48.62, at, z0 - 0.2)), "r": Vector((48.62, at, z0 - 0.2))}[side]
@@ -505,11 +495,11 @@ def window(side, at, z0, w=3.3, h=4.2, box=False):
 for x0, x1, ci in BAYS:
     for f in range(2):
         for c in (BW / 6, BW / 2, BW * 5 / 6):
-            window("f", x0 + c, f * FH + 2.3, box=(f == 1))
+            window("f", x0 + c, f * FH + 2.3, box=False)  # 화분 상자 없앰 (단순화, 2026-12-13)
 for side in ("l", "r"):
     for f in range(2):
         for yy in (4.5, 11.5):
-            window(side, yy, f * FH + 2.3, box=(f == 1))
+            window(side, yy, f * FH + 2.3, box=False)  # 화분 상자 없앰 (단순화, 2026-12-13)
 # 크림 기둥 (칸 사이·끝), 층 띠, 처마 밑 몰딩, 돌 굽
 for xx in sorted({b[0] for b in BAYS} | {b[1] for b in BAYS}):
     if abs(abs(xx) - 6) < 0.01:
