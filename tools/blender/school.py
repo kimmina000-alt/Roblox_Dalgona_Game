@@ -135,89 +135,69 @@ def material(name, t, metal=0.0):
 
 # ───────────── 그림 ─────────────
 BW, WH, FH = 14.0, 16.6, 8.0  # 칸 폭, 벽 높이 (2층 + 처마 밑 띠), 층 높이
-BAY_COLORS = [(224, 190, 182), (166, 196, 152), (230, 212, 156), (236, 234, 226)]  # 분홍·초록·노랑·하양 (12-13 사용자 "너무 쨍해" → 빛바랜 파스텔)
+BAY_COLORS = [(240, 184, 164), (168, 204, 148), (246, 214, 136), (248, 241, 226)]  # 피치·세이지·버터·크림 (12-13 사용자 "너무 쨍해" → "좀 더 코지하게": 따뜻한 파스텔)
 
 
 def tex_facade(pw=512, ph=640, seed=1):
-    """칸 벽 모음 (가로 4칸 = 분홍·초록·노랑·하양). 한 칸 = BW × WH. 2층마다 창 3개 (회색 새시, 하늘색 유리, 커튼 몇 개)"""
+    """칸 벽 모음 (가로 4칸 = 피치·세이지·버터·크림). 한 칸 = BW × WH. 손으로 바른 회벽 결 + 아래쪽 빗물 자국 + 돌 굽. 창은 입체"""
     U, V = grid(pw * 4, ph)
     col_i = np.floor(U * 4).astype(int)
-    x = (U * 4 % 1) * BW
     z = V * WH
     base = np.array(BAY_COLORS, float)[col_i] / 255
-    col = base * (0.92 + 0.12 * pfbm(U, V, 16, 4, seed, 4))[..., None]
-    h = np.zeros_like(U)
-    # 층 사이 띠·처마 밑 띠·바닥 굽
-    band = ((z > FH) & (z < FH + 0.45)) | (z > WH - 0.6)
-    col = np.where(band[..., None], col * 0.86, col)
+    trow = pfbm(U, V, 24, 6, seed, 5)
+    col = base * (0.94 + 0.1 * trow)[..., None]
+    col *= (1 - 0.06 * sstep(0.5, 0.9, pfbm(U, V, 40, 3, seed + 4, 3)) * sstep(2.5, 0.8, z))[..., None]
     plinth = z < 1.0
-    col = np.where(plinth[..., None], rgb(132, 130, 126) * (0.9 + 0.15 * pfbm(U, V, 40, 4, seed + 2, 3))[..., None], col)
-    h += band * 0.03
-    # 창
-    for f in range(2):
-        z0, z1 = f * FH + 2.3, f * FH + 6.7
-        for c in (BW / 6, BW / 2, BW * 5 / 6):
-            x0, x1 = c - 1.85, c + 1.85
-            inwin = (x > x0) & (x < x1) & (z > z0) & (z < z1)
-            lx, lz = x - x0, z - z0
-            fr = (lx < 0.16) | (lx > x1 - x0 - 0.16) | (lz < 0.16) | (lz > z1 - z0 - 0.16)
-            mull = (np.abs(lx - (x1 - x0) / 2) < 0.07) | (np.abs(lz - (z1 - z0) * 0.72) < 0.07)
-            sky = 0.75 + 0.25 * (lz / (z1 - z0))
-            glass = rgb(126, 148, 160) * sky[..., None]
-            glass = mix(glass, rgb(205, 225, 235), sstep(0.55, 0.9, pfbm(U, V, 8, 3, seed + 5, 2)) * 0.35)
-            # 커튼 (창마다 다르게: 왼쪽 반·오른쪽 반·없음)
-            k = int(_h(int(c * 10), f, seed + 7) * 3)
-            cur = ((k == 0) & (lx < (x1 - x0) * 0.45)) | ((k == 1) & (lx > (x1 - x0) * 0.6))
-            cur = cur & (lz < (z1 - z0) * 0.7)
-            glass = np.where(cur[..., None], rgb(238, 230, 208) * (0.9 + 0.1 * np.sin(lx * 30))[..., None], glass)
-            win = np.where((fr | mull)[..., None], rgb(206, 210, 212), glass)
-            col = np.where(inwin[..., None], win, col)
-            h -= inwin * (~(fr | mull)) * 0.12
-            sill = (x > x0 - 0.2) & (x < x1 + 0.2) & (z > z0 - 0.3) & (z <= z0)
-            col = np.where(sill[..., None], rgb(214, 212, 206), col)
-            h += sill * 0.05
-    return col, to_normal(h, BW * 4, WH), 0.85 - 0.6 * (h < -0.05).astype(float)
+    stone = rgb(170, 160, 146) * (0.88 + 0.16 * pfbm(U, V, 40, 4, seed + 2, 3))[..., None]
+    col = np.where(plinth[..., None], stone, col)
+    h = trow * 0.02
+    return col, to_normal(h, BW * 4, WH), 0.9 + 0 * U
+
+
+def tex_window(w=256, ht=320, seed=3):
+    """유리창 속 (가로 4가지): 위쪽 하늘 비침, 커튼 (크림·분홍·노랑·하늘) 양옆으로 묶음, 아래 따뜻한 방 안 빛"""
+    U, V = grid(w * 4, ht)
+    k = np.floor(U * 4).astype(int)
+    x = U * 4 % 1
+    room = mix(np.ones((ht, w * 4, 3)) * rgb(150, 120, 92), rgb(255, 214, 150), sstep(0.0, 0.6, 1 - V) * 0.7)
+    sky = mix(room, rgb(214, 232, 238), sstep(0.45, 1.0, V) * 0.6)
+    refl = sstep(0.55, 0.62, (x + V * 0.6) % 1) * (1 - sstep(0.62, 0.7, (x + V * 0.6) % 1))
+    col = mix(sky, rgb(250, 250, 246), refl * 0.35)
+    curc = np.array([(250, 238, 214), (244, 196, 196), (248, 226, 160), (196, 222, 232)], float)[k] / 255
+    sw = 0.16 + 0.08 * np.sin(V * 9)  # 묶어 둔 커튼 (가운데가 잘록)
+    cur = (x < sw) | (x > 1 - sw)
+    fold = 0.85 + 0.15 * np.sin(x * 90)
+    col = np.where(cur[..., None], curc * fold[..., None], col)
+    valance = V > 0.9
+    col = np.where(valance[..., None], curc * 0.95, col)
+    return col, to_normal(cur * 0.01, 4, 4), 0.15 + 0.6 * cur
 
 
 def tex_tower(w=512, ht=1024, seed=11):
-    """시계탑 앞면 12 × 27: 하얀 벽, 1층 유리 현관문, 2층 큰 아치 창 (파란 새시), 꼭대기 박공"""
+    """시계탑 앞면 12 × 27: 크림 벽 (창·문 테는 입체), 아치 창 속·현관 유리"""
     U, V = grid(w, ht)
     x, z = U * 12 - 6, V * 27
-    col = np.ones((ht, w, 3)) * rgb(240, 240, 234) * (0.93 + 0.08 * pfbm(U, V, 6, 12, seed, 4))[..., None]
-    h = np.zeros_like(U)
-    blue = rgb(78, 106, 152)
-    # 1층 현관 유리문
+    col = np.ones((ht, w, 3)) * rgb(248, 241, 226) * (0.94 + 0.08 * pfbm(U, V, 6, 12, seed, 5))[..., None]
     door = (np.abs(x) < 3.2) & (z < 6.6)
-    dfr = door & ((np.abs(x) > 3.0) | (z > 6.4) | (np.abs(x) < 0.1) | (np.abs(np.abs(x) - 1.6) < 0.08) | (np.abs(z - 5.0) < 0.08))
-    col = np.where(door[..., None], rgb(70, 96, 110) * (0.8 + 0.3 * V)[..., None], col)
-    col = np.where(dfr[..., None], blue, col)
-    h -= door * 0.12
-    # 2층 아치 창 (사각 + 반원)
+    col = np.where(door[..., None], mix(np.ones((ht, w, 3)) * rgb(150, 118, 88), rgb(255, 214, 150), sstep(0, 6, 6.6 - z) * 0.6), col)
     cz, r = 15.6, 3.6
-    arch = ((np.abs(x) < r) & (z > 9.6) & (z < cz)) | ((np.hypot(x, z - cz) < r) & (z >= cz))
-    inner = ((np.abs(x) < r - 0.35) & (z > 9.95) & (z < cz)) | ((np.hypot(x, z - cz) < r - 0.35) & (z >= cz))
-    grid_l = (np.abs(x % 1.2 - 0.6) > 0.52) | (np.abs((z - 9.6) % 1.6 - 0.8) > 0.72)
-    glass = rgb(78, 108, 120) * (0.85 + 0.3 * pfbm(U, V, 4, 8, seed + 3, 2))[..., None]
-    col = np.where(arch[..., None], blue, col)
-    col = np.where((inner & ~grid_l)[..., None], glass, col)
-    h -= inner * 0.15
-    # 층 띠 (파란 줄) + 박공 테두리
-    stripe = (np.abs(z - 8.2) < 0.25)
-    col = np.where(stripe[..., None], blue, col)
-    gab = (z > 24.0) & (np.abs(z - (27 - np.abs(x) * 0.5)) < 0.3)
-    col = np.where(gab[..., None], blue, col)
-    return col, to_normal(h, 12, 27), 0.8 + 0 * U
+    inner = ((np.abs(x) < r) & (z > 9.6) & (z < cz)) | ((np.hypot(x, z - cz) < r) & (z >= cz))
+    glass = mix(np.ones((ht, w, 3)) * rgb(150, 170, 172), rgb(255, 220, 160), sstep(9.6, 15, 15 - z + 9.6) * 0.5)
+    col = np.where(inner[..., None], glass, col)
+    return col, to_normal(pfbm(U, V, 30, 60, seed + 2, 2) * 0.01, 12, 27), 0.85 + 0 * U
 
 
 def tex_roof(size=512, seed=21):
-    """갈색 금속 기와 지붕: 세로 골 (v 방향 = 물매), 한 장 4 × 4"""
+    """코코아색 기와: u = 가로 (한 장 2 스터드에 골 3개), v = 한 줄 (아래 0 → 위 1, 위쪽은 다음 줄 그늘)"""
     U, V = grid(size)
-    s = np.abs(np.sin(np.pi * U * 4))
-    col = np.ones((size, size, 3)) * rgb(122, 86, 78) * (0.82 + 0.22 * s)[..., None]
-    col *= (0.9 + 0.14 * pfbm(U, V, 4, 4, seed, 4))[..., None]
-    rows = (V * 8) % 1
-    col *= (1 - 0.18 * sstep(0.88, 1.0, rows))[..., None]
-    return col, to_normal(s * 0.03 - sstep(0.88, 1.0, rows) * 0.01, 4, 4), 0.55 + 0.1 * (1 - s)
+    sw = np.abs(np.sin(np.pi * U * 3))
+    tone = _h(np.floor(U * 3).astype(np.int64), 0, seed) * 0.12
+    col = np.ones((size, size, 3)) * rgb(150, 92, 74) * (0.8 + 0.22 * sw + tone - 0.06)[..., None]
+    col *= (0.92 + 0.12 * pfbm(U, V, 6, 3, seed + 2, 4))[..., None]
+    col *= (1 - 0.3 * sstep(0.7, 1.0, V))[..., None]
+    moss = sstep(0.75, 0.9, pfbm(U, V, 5, 2, seed + 5, 4)) * sstep(0.5, 1.0, V)
+    col = mix(col, rgb(128, 132, 90), moss * 0.3)
+    return col, to_normal(sw * 0.04, 2, 1), 0.6 + 0.15 * (1 - sw)
 
 
 def tex_brick(size=512, seed=31):
@@ -275,9 +255,11 @@ def tex_yard(size=1024, seed=61):
     return col, to_normal(blade * 0.01, 16, 16), 0.95 + 0 * U
 
 
-PAL = [(62, 70, 96), (82, 108, 156), (240, 240, 236), (192, 196, 200), (176, 172, 164), (96, 72, 52), (146, 182, 150), (204, 200, 192),
-       (244, 150, 44), (172, 92, 176), (226, 226, 226), (60, 70, 80), (222, 224, 228), (128, 62, 52), (226, 164, 150), (116, 92, 66)]
-NAVY, BLUE, WHITE, STEEL, CONC, BARK, GREEN, POT, ORANGE, PURPLE, NET, DARK, SILVER, COPING, SALMON, SOIL = range(16)
+PAL = [(58, 112, 116), (88, 152, 148), (248, 242, 228), (192, 196, 200), (186, 178, 164), (110, 80, 58), (150, 190, 150), (214, 204, 188),
+       (244, 150, 44), (172, 92, 176), (240, 238, 232), (60, 70, 80), (222, 224, 228), (150, 92, 72), (232, 176, 156), (124, 98, 72),
+       (184, 132, 88), (214, 96, 92), (255, 222, 150), (118, 72, 60)]
+NAVY, BLUE, WHITE, STEEL, CONC, BARK, GREEN, POT, ORANGE, PURPLE, NET, DARK, SILVER, COPING, SALMON, SOIL, WOOD, RED, LAMP, CAP = range(20)
+# NAVY = 짙은 청록 (처마), BLUE = 부드러운 청록 (현관 지붕·창 화분)
 
 
 def tex_palette(size=256):
@@ -452,51 +434,151 @@ rng = np.random.default_rng(3)
 INFO = []
 
 # ── 교사 ──
-fac, roof, paint, tower = grp("Sch_Facade"), grp("Sch_Roof"), grp("Sch_Paint"), grp("Sch_Tower")
+fac, roof, paint, tower, glass = grp("Sch_Facade"), grp("Sch_Roof"), grp("Sch_Paint"), grp("Sch_Tower"), grp("Sch_Window")
+bloom = grp("Sch_Flower")
 D = 16.0
 ORDER = [0, 1, 2, None, 0, 1, 2]  # 왼쪽 → 오른쪽 (앞에서 볼 때)
+BAYS = []
 x = -48.0
 for ci in ORDER:
     if ci is None:
         x += 12
         continue
     x0, x1 = x, x + BW
+    BAYS.append((x0, x1, ci))
 
     def fuv(ax, sg, p, x0=x0, ci=ci):
-        if ax == 1:  # 앞뒤
+        if ax == 1:
             lx = (p[0] - x0) if sg < 0 else (x0 + BW - p[0])
             return (ci / 4 + lx / BW / 4, p[2] / WH)
-        return (ci / 4 + (p[1] / D) / 4 * (1 if sg > 0 else -1) % 0.25, p[2] / WH)  # 옆 (끝 칸만 보임)
+        return (ci / 4 + (p[1] / D) * 0.25 * 0.99, p[2] / WH)
     skip = {"-z", "+z"} | ({"-x"} if x0 > -48 else set()) | ({"+x"} if x1 < 48 else set())
     cuboid(fac, (x0, 0, 0), (x1, D, WH), fuv, skip)
     x = x1
-# 모임지붕 + 남색 처마
-O, RZ = 0.9, 5.2
+
+
+def wbox(side, a0, a1, z0, z1, d0, d1, i, at):
+    """벽에 붙는 상자: side = 'f'(앞 -y), 'l'(왼 끝 -x), 'r'(오른 끝 +x); a = 벽 따라, d = 벽에서 바깥으로, at = 벽 위 기준 좌표"""
+    if side == "f":
+        palbox(paint, (at + a0, -d1, z0), (at + a1, -d0, z1), i, {"+y"})
+    elif side == "l":
+        palbox(paint, (-48 - d1, at + a0, z0), (-48 - d0, at + a1, z1), i, {"+x"})
+    else:
+        palbox(paint, (48 + d0, at + a0, z0), (48 + d1, at + a1, z1), i, {"-x"})
+
+
+def wquad(side, a0, a1, z0, z1, d, at, uv4):
+    if side == "f":
+        glass.face([(at + a0, -d, z0), (at + a1, -d, z0), (at + a1, -d, z1), (at + a0, -d, z1)], uv4)
+    elif side == "l":
+        glass.face([(-48 - d, at + a1, z0), (-48 - d, at + a0, z0), (-48 - d, at + a0, z1), (-48 - d, at + a1, z1)], uv4)
+    else:
+        glass.face([(48 + d, at + a0, z0), (48 + d, at + a1, z0), (48 + d, at + a1, z1), (48 + d, at + a0, z1)], uv4)
+
+
+n_win = 0
+
+
+def window(side, at, z0, w=3.3, h=4.2, box=False):
+    """입체 창: 유리(커튼) + 크림 창틀 + 십자 살 + 창턱, box = 청록 화분 상자 + 꽃"""
+    global n_win
+    k = n_win % 4
+    n_win += 1
+    wquad(side, -w / 2, w / 2, z0, z0 + h, 0.03, at, [(k / 4, 0), ((k + 1) / 4, 0), ((k + 1) / 4, 1), (k / 4, 1)])
+    t = 0.3
+    wbox(side, -w / 2 - t, -w / 2, z0, z0 + h, 0, 0.32, WHITE, at)
+    wbox(side, w / 2, w / 2 + t, z0, z0 + h, 0, 0.32, WHITE, at)
+    wbox(side, -w / 2 - t, w / 2 + t, z0 + h, z0 + h + t, 0, 0.36, WHITE, at)
+    wbox(side, -w / 2 - 0.45, w / 2 + 0.45, z0 - 0.28, z0, 0, 0.6, WHITE, at)
+    wbox(side, -0.07, 0.07, z0, z0 + h, 0, 0.16, WHITE, at)
+    wbox(side, -w / 2, w / 2, z0 + h * 0.68 - 0.07, z0 + h * 0.68 + 0.07, 0, 0.16, WHITE, at)
+    if box:
+        wbox(side, -w / 2 + 0.1, w / 2 - 0.1, z0 - 1.15, z0 - 0.3, 0.2, 1.05, BLUE, at)
+        c = {"f": Vector((at, -0.62, z0 - 0.2)), "l": Vector((-48.62, at, z0 - 0.2)), "r": Vector((48.62, at, z0 - 0.2))}[side]
+        sc = (w / 2 - 0.1, 0.5, 0.42) if side == "f" else (0.5, w / 2 - 0.1, 0.42)
+        q = (n_win % 2) * 0.5
+        ico(bloom, c, sc, 1, uvfn=(lambda co, nn, q=q: (0.5 + 0.45 * ((co.x * 3 + co.y * 3) % 1), q + 0.45 * ((co.z * 5) % 1))), rot=0)
+
+
+for x0, x1, ci in BAYS:
+    for f in range(2):
+        for c in (BW / 6, BW / 2, BW * 5 / 6):
+            window("f", x0 + c, f * FH + 2.3, box=(f == 1))
+for side in ("l", "r"):
+    for f in range(2):
+        for yy in (4.5, 11.5):
+            window(side, yy, f * FH + 2.3, box=(f == 1))
+# 크림 기둥 (칸 사이·끝), 층 띠, 처마 밑 몰딩, 돌 굽
+for xx in sorted({b[0] for b in BAYS} | {b[1] for b in BAYS}):
+    if abs(abs(xx) - 6) < 0.01:
+        continue
+    palbox(paint, (xx - 0.5, -0.4, 0), (xx + 0.5, 0.01, WH - 0.6), WHITE, {"+y", "-z"})
+for s_ in (-1, 1):
+    palbox(paint, (s_ * 48 - 0.5, -0.4, 0), (s_ * 48 + 0.5, D + 0.4, WH - 0.6), WHITE, {"-z"})
+for z0, z1, dd, col in ((FH - 0.1, FH + 0.45, 0.35, WHITE), (WH - 0.6, WH, 0.5, WHITE), (0, 1.0, 0.18, CONC)):
+    for xa, xb in ((-48.5, -6), (6, 48.5)):
+        palbox(paint, (xa, -dd, z0), (xb, 0.01, z1), col, {"+y"} | ({"-z"} if z0 == 0 else set()))
+    for s_ in (-1, 1):
+        palbox(paint, (s_ * 48 - (dd if s_ < 0 else -0.01), -dd, z0), (s_ * 48 + (0.01 if s_ < 0 else dd), D + dd, z1), col, ({"-z"} if z0 == 0 else set()))
+
+
+# 지붕: 기와 줄 (줄마다 아래 끝이 들려 겹쳐 보임) + 둥근 마루·추녀 + 청록 처마
+def shingles(g, e0, e1, t1, t0, N, lip=0.16):
+    e0, e1, t1, t0 = map(Vector, (e0, e1, t1, t0))
+    n = (e1 - e0).cross(t0 - e0)
+    if n.z < 0:
+        n = -n
+    n.normalize()
+    ed = (e1 - e0).normalized()
+    for k in range(N):
+        L0, R0 = e0.lerp(t0, k / N), e1.lerp(t1, k / N)
+        L1, R1 = e0.lerp(t0, (k + 1) / N), e1.lerp(t1, (k + 1) / N)
+        L0o, R0o = L0 + n * lip, R0 + n * lip
+        uvq = [((p - e0).dot(ed) / 2, v) for p, v in ((L0o, 0), (R0o, 0), (R1, 1), (L1, 1))]
+        quad = [L0o, R0o, R1, L1]
+        nn = (quad[1] - quad[0]).cross(quad[3] - quad[0])
+        if nn.dot(n) < 0:
+            quad, uvq = quad[::-1], uvq[::-1]
+        if (quad[0] - quad[1]).length > 1e-4 or (quad[2] - quad[3]).length > 1e-4:
+            g.face([tuple(p) for p in quad], uvq)
+        lipq = [L0, R0, R0o, L0o]
+        dn = (L0 - L1)
+        nn = (lipq[1] - lipq[0]).cross(lipq[3] - lipq[0])
+        uvl = [((p - e0).dot(ed) / 2, 0.02) for p in lipq]
+        if nn.dot(dn) < 0:
+            lipq, uvl = lipq[::-1], uvl[::-1]
+        if (R0 - L0).length > 1e-3:
+            g.face([tuple(p) for p in lipq], uvl)
+
+
+O, RZ = 1.1, 5.4
 ex0, ex1, ey0, ey1 = -48 - O, 48 + O, -O, D + O
 rx = 48 + O - (D / 2 + O)
-roof_pts = {"f": [(ex0, ey0, WH), (ex1, ey0, WH), (rx, D / 2, WH + RZ), (-rx, D / 2, WH + RZ)],
-            "b": [(ex1, ey1, WH), (ex0, ey1, WH), (-rx, D / 2, WH + RZ), (rx, D / 2, WH + RZ)],
-            "l": [(ex0, ey1, WH), (ex0, ey0, WH), (-rx, D / 2, WH + RZ)],
-            "r": [(ex1, ey0, WH), (ex1, ey1, WH), (rx, D / 2, WH + RZ)]}
-for k, pts in roof_pts.items():
-    if k in "fb":
-        uv = [(p[0] / 4, math.hypot(p[1] - D / 2, p[2] - WH - RZ) / 4) for p in pts]
-    else:
-        uv = [(p[1] / 4, math.hypot(p[0] - (rx if k == "r" else -rx), p[2] - WH - RZ) / 4) for p in pts]
-    roof.face(pts, uv)
-for a, b in (((ex0, ey0), (ex1, ey0)), ((ex1, ey0), (ex1, ey1)), ((ex1, ey1), (ex0, ey1)), ((ex0, ey1), (ex0, ey0))):
-    paint.face([(a[0], a[1], WH - 0.75), (b[0], b[1], WH - 0.75), (b[0], b[1], WH), (a[0], a[1], WH)], [pal(NAVY)] * 4)
-paint.face([(ex0, ey0, WH - 0.75), (ex0, ey1, WH - 0.75), (ex1, ey1, WH - 0.75), (ex1, ey0, WH - 0.75)], [pal(NAVY)] * 4)  # 처마 밑
-# 지붕 위 작은 박공 2개 (사진: 양쪽 끝 하얀 삼각 + 남색 테)
+top = WH + RZ
+A, B, C_, Dd = (ex0, ey0, WH), (ex1, ey0, WH), (ex1, ey1, WH), (ex0, ey1, WH)
+RL, RR = (-rx, D / 2, top), (rx, D / 2, top)
+NR = 9
+shingles(roof, A, B, RR, RL, NR)
+shingles(roof, C_, Dd, RL, RR, NR)
+shingles(roof, Dd, A, RL, RL, NR)
+shingles(roof, B, C_, RR, RR, NR)
+for a, b in ((RL, RR), (A, RL), (B, RR), (C_, RR), (Dd, RL)):
+    tube(paint, [Vector(a) + Vector((0, 0, 0.18)), Vector(b) + Vector((0, 0, 0.18))], 0.32, 8, CAP)
+for a, b in ((A, B), (B, C_), (C_, Dd), (Dd, A)):
+    paint.face([(a[0], a[1], WH - 0.9), (b[0], b[1], WH - 0.9), (b[0], b[1], WH + 0.05), (a[0], a[1], WH + 0.05)], [pal(NAVY)] * 4)
+paint.face([(ex0, ey0, WH - 0.9), (ex0, ey1, WH - 0.9), (ex1, ey1, WH - 0.9), (ex1, ey0, WH - 0.9)], [pal(WHITE)] * 4)
+# 지붕 위 작은 박공 2개 (크림 + 청록 테)
 for gx in (-38.0, 38.0):
-    yb, zb = 1.2, WH + RZ * (1.2 + O) / (D / 2 + O)
-    w, hh, dp = 2.6, 2.4, 3.5
-    tri = [(gx - w, yb, zb), (gx + w, yb, zb), (gx, yb, zb + hh)]
-    paint.face(tri, [pal(WHITE)] * 3)
-    for s in (-1, 1):
-        roof.face([(gx + s * (w + 0.3), yb - 0.2, zb - 0.1), (gx, yb - 0.2, zb + hh + 0.25), (gx, yb + dp, zb + hh + 0.25), (gx + s * (w + 0.3), yb + dp, zb - 0.1)][::(1 if s > 0 else -1)],
-                  [(0, 0), (0.8, 0), (0.8, 1), (0, 1)][::(1 if s > 0 else -1)])
-# 시계탑 (12 × 18, 높이 24 + 박공 3, 앞으로 2 나옴)
+    yb, zb = 1.0, WH + RZ * (1.0 + O) / (D / 2 + O) + 0.1
+    w, hh, dp = 2.6, 2.5, 3.6
+    paint.face([(gx - w, yb, zb), (gx + w, yb, zb), (gx, yb, zb + hh)], [pal(WHITE)] * 3)
+    tube(paint, [(gx - w - 0.2, yb - 0.1, zb - 0.1), (gx, yb - 0.1, zb + hh + 0.15), (gx + w + 0.2, yb - 0.1, zb - 0.1)], 0.16, 6, NAVY)
+    for s_ in (-1, 1):
+        q = [(gx + s_ * (w + 0.3), yb - 0.2, zb - 0.1), (gx, yb - 0.2, zb + hh + 0.25), (gx, yb + dp, zb + hh + 0.25), (gx + s_ * (w + 0.3), yb + dp, zb - 0.1)]
+        u = [(0, 0), (1.4, 0), (1.4, 1), (0, 1)]
+        roof.face(q if s_ > 0 else q[::-1], u if s_ > 0 else u[::-1])
+
+# 시계탑 (12 × 18.5, 높이 24 + 박공 3, 앞으로 2 나옴)
 TY0, TH, TG = -2.0, 24.0, 3.0
 
 
@@ -507,20 +589,41 @@ def tuv(ax, sg, p):
 cuboid(tower, (-6, TY0, 0), (6, D + 0.5, TH), tuv, {"-z", "+z"})
 tower.face([(-6, TY0, TH), (6, TY0, TH), (0, TY0, TH + TG)], [(0, TH / 27), (1, TH / 27), (0.5, 1)])
 tower.face([(6, D + 0.5, TH), (-6, D + 0.5, TH), (0, D + 0.5, TH + TG)], [(0.02, 0.8), (0.1, 0.8), (0.06, 0.85)])
-for s in (-1, 1):
-    pts = [(s * 6.6, TY0 - 0.6, TH - 0.3), (0, TY0 - 0.6, TH + TG + 0.15), (0, D + 1.0, TH + TG + 0.15), (s * 6.6, D + 1.0, TH - 0.3)]
-    roof.face(pts if s > 0 else pts[::-1], [(0, 0), (1.7, 0), (1.7, 5), (0, 5)] if s > 0 else [(0, 5), (1.7, 5), (1.7, 0), (0, 0)])
-paint.face([(-6.6, TY0 - 0.6, TH - 0.3), (6.6, TY0 - 0.6, TH - 0.3), (0, TY0 - 0.6, TH + TG + 0.15)][::-1], [pal(NAVY)] * 3)  # 박공 처마 테 (뒤)
-# 시계
+shingles(roof, (6.7, TY0 - 0.8, TH - 0.35), (6.7, D + 1.2, TH - 0.35), (0, D + 1.2, TH + TG + 0.1), (0, TY0 - 0.8, TH + TG + 0.1), 4)
+shingles(roof, (-6.7, D + 1.2, TH - 0.35), (-6.7, TY0 - 0.8, TH - 0.35), (0, TY0 - 0.8, TH + TG + 0.1), (0, D + 1.2, TH + TG + 0.1), 4)
+tube(paint, [(0, TY0 - 0.8, TH + TG + 0.3), (0, D + 1.2, TH + TG + 0.3)], 0.3, 8, CAP)
+tube(paint, [(-6.8, TY0 - 0.85, TH - 0.4), (0, TY0 - 0.85, TH + TG + 0.15), (6.8, TY0 - 0.85, TH - 0.4)], 0.22, 6, NAVY)
+for s_ in (-1, 1):  # 탑 모서리 기둥 + 띠
+    palbox(paint, (s_ * 6 - 0.45, TY0 - 0.35, 0), (s_ * 6 + 0.45, TY0 + 0.5, TH), WHITE, {"-z"})
+palbox(paint, (-6.4, TY0 - 0.4, 8.0), (6.4, TY0, 8.45), BLUE, {"+y"})
+palbox(paint, (-6.5, TY0 - 0.5, TH - 0.6), (6.5, TY0, TH), WHITE, {"+y"})
+# 아치 창 테 (입체) + 창턱 + 살
+cz, r = 15.6, 3.6
+arch = [(-r, 9.6)] + [(-r * math.cos(t), cz + r * math.sin(t)) for t in np.linspace(0, math.pi, 13)] + [(r, 9.6)]
+tube(paint, [(xx, TY0 - 0.2, zz) for xx, zz in arch], 0.26, 6, BLUE, cap=True)
+palbox(paint, (-r - 0.5, TY0 - 0.7, 9.25), (r + 0.5, TY0, 9.6), WHITE, {"+y"})
+for xx in (-1.2, 1.2):
+    palbox(paint, (xx - 0.08, TY0 - 0.12, 9.6), (xx + 0.08, TY0, cz + math.sqrt(max(r * r - xx * xx, 0)) - 0.1), WHITE, {"+y"})
+for zz in (12.0, cz):
+    palbox(paint, (-r + 0.1, TY0 - 0.12, zz - 0.08), (r - 0.1, TY0, zz + 0.08), WHITE, {"+y"})
+# 현관 문틀 + 등 2개
+for a0, a1, z0, z1 in ((-3.5, -3.2, 0, 6.9), (3.2, 3.5, 0, 6.9), (-3.5, 3.5, 6.6, 6.9), (-0.08, 0.08, 0, 6.6)):
+    palbox(paint, (a0, TY0 - 0.25, z0), (a1, TY0, z1), BLUE if a1 - a0 > 0.2 else WHITE, {"+y"})
+for xx in (-4.6, 4.6):
+    palbox(paint, (xx - 0.35, TY0 - 0.6, 4.6), (xx + 0.35, TY0 - 0.05, 5.6), LAMP)
+    palbox(paint, (xx - 0.45, TY0 - 0.7, 5.6), (xx + 0.45, TY0 - 0.05, 5.85), NAVY)
+# 시계 (둥근 청록 테 + 작은 차양)
 clock = grp("Sch_Clock")
-cz, cr, n = 20.9, 2.1, 20
+cz2, cr, n = 20.9, 2.1, 20
 ring = [(math.cos(2 * math.pi * j / n), math.sin(2 * math.pi * j / n)) for j in range(n)]
-clock.face([(cr * c, TY0 - 0.12, cz + cr * s) for c, s in ring][::-1], [(0.5 + 0.5 * c, 0.5 + 0.5 * s) for c, s in ring][::-1])
-tube(paint, [(cr * c, TY0 - 0.12, cz + cr * s) for c, s in ring + ring[:1]], 0.16, 6, BLUE, cap=False)
-# 파란 현관 지붕 + 기둥
-palbox(paint, (-9, -7.5, 7.4), (9, TY0, 8.6), BLUE)
+clock.face([(cr * c, TY0 - 0.2, cz2 + cr * s) for c, s in ring][::-1], [(0.5 + 0.5 * c, 0.5 + 0.5 * s) for c, s in ring][::-1])
+tube(paint, [(cr * c, TY0 - 0.2, cz2 + cr * s) for c, s in ring + ring[:1]], 0.28, 8, BLUE, cap=False)
+# 청록 현관 지붕 (앞 끝 둥글게) + 크림 둥근 기둥
+palbox(paint, (-9, -7.3, 7.6), (9, TY0, 8.5), BLUE)
+tube(paint, [(-9.3, -7.4, 8.05), (9.3, -7.4, 8.05)], 0.5, 10, BLUE)
 for px in (-8.2, 8.2):
-    palbox(paint, (px - 0.35, -7.2, 0), (px + 0.35, -6.5, 7.4), BLUE)
+    tube(paint, [(px, -6.8, 0), (px, -6.8, 7.6)], 0.38, 10, WHITE)
+    palbox(paint, (px - 0.55, -7.35, 0), (px + 0.55, -6.25, 0.4), CONC, {"-z"})
 
 # ── 화단 축대 (윗면 z 0, 앞 벽 y -10.6, 운동장 z -2.4) ──
 brick, soil = grp("Sch_Brick"), grp("Sch_Paint")
@@ -626,19 +729,21 @@ for px in (-30.0, -24.0, -18.0, 18.0, 24.0, 30.0):  # 꽃 화분 줄
     prof = [(0.55, 0), (0.55, 0.2), (0.35, 0.3), (0.35, 0.6), (0.95, 0.8), (1.15, 1.5), (1.05, 1.55)]
     lathe(pot, (px, Y0 + 4.0, ZY), prof, 10, POT)
     ico(grp("Sch_Flower"), Vector((px, Y0 + 4.0, ZY + 1.55)), (1.0, 1.0, 0.45), 2,
-        uvfn=(lambda co, nn, i=n_pot: (0.25 + 0.5 * (i % 2) + 0.2 * math.sin(co.x * 7), 0.5 + 0.2 * math.cos(co.y * 7))))
+        uvfn=(lambda co, nn, i=n_pot: (0.05 + 0.4 * ((co.x * 2 + co.y * 2) % 1), 0.5 * (i % 2) + 0.05 + 0.4 * ((co.z * 3) % 1))))
     n_pot += 1
 
 
 def tex_flower(size=256):
-    """화분 꽃: 왼쪽 반 = 주황·노랑 금잔화, 오른쪽 반 = 보라 팬지 + 잎"""
+    """꽃 4칸: 왼아래 주황 금잔화, 왼위 보라 팬지, 오른아래 분홍 철쭉, 오른위 빨강 제라늄 (사이 잎)"""
     U, V = grid(size)
     f1, f2, idv = voronoi(U, V, 24, 24, 91, 0.9, 1.0)
-    bloom = (1 - sstep(0.2, 0.4, f1)) * (idv > 0.35)
-    left = U < 0.5
-    c1 = np.where(left[..., None], mix(np.ones((size, size, 3)) * rgb(244, 150, 40), rgb(250, 206, 60), idv), mix(np.ones((size, size, 3)) * rgb(160, 80, 170), rgb(220, 150, 220), idv))
-    col = np.where((bloom > 0.5)[..., None], c1, rgb(60, 100, 50) * (0.7 + 0.5 * idv)[..., None])
-    return col, to_normal(bloom * 0.04, 2, 2), 0.85 + 0 * U
+    bl = (1 - sstep(0.2, 0.4, f1)) * (idv > 0.32)
+    q = (np.floor(U * 2) + 2 * np.floor(V * 2)).astype(int)
+    c0 = np.array([(244, 150, 60), (246, 178, 196), (176, 110, 186), (222, 92, 88)], float)[q] / 255
+    c1 = np.array([(252, 214, 90), (255, 226, 232), (224, 170, 230), (246, 150, 130)], float)[q] / 255
+    flower = c0 + (c1 - c0) * idv[..., None]
+    col = np.where((bl > 0.5)[..., None], flower, rgb(70, 110, 56) * (0.7 + 0.5 * idv)[..., None])
+    return col, to_normal(bl * 0.04, 2, 2), 0.85 + 0 * U
 
 
 MATS = {
@@ -654,6 +759,7 @@ MATS = {
     "Flag": material("SchFlag", tex_flag()),
     "Net": material("SchNet", tex_palette()),
     "Flower": material("SchFlower", tex_flower()),
+    "Window": material("SchWindow", tex_window()),
 }
 OBJ = {}
 tot = 0
@@ -703,18 +809,18 @@ for o, c in zip(person, (4.4, 2.9, 1.0)):
 w = bpy.data.worlds.new("w")
 scene.world = w
 w.use_nodes = True
-w.node_tree.nodes["Background"].inputs[0].default_value = (.72, .82, 1, 1)
+w.node_tree.nodes["Background"].inputs[0].default_value = (.58, .74, .98, 1)
 w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
-bpy.ops.object.light_add(type="SUN", rotation=(.85, .1, -.5))
+bpy.ops.object.light_add(type="SUN", rotation=(1.05, .15, -.65))
 sun = bpy.context.object.data
-sun.energy, sun.angle, sun.color = 3.0, .3, (1, .96, .88)
+sun.energy, sun.angle, sun.color = 3.4, .5, (1, .88, .72)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 scene.camera = cam
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 16 if QUICK else 64
 scene.cycles.use_denoising = True
-scene.view_settings.view_transform = "Standard"
+scene.view_settings.view_transform = "AgX"
 
 
 def look(loc, tgt, lens, res, name):
