@@ -135,7 +135,7 @@ def material(name, t, metal=0.0):
 
 # ───────────── 그림 ─────────────
 BW, WH, FH = 14.0, 16.6, 8.0  # 칸 폭, 벽 높이 (2층 + 처마 밑 띠), 층 높이
-BAY_COLORS = [(236, 176, 168), (128, 198, 122), (242, 214, 108), (238, 238, 232)]  # 분홍·초록·노랑·하양
+BAY_COLORS = [(224, 190, 182), (166, 196, 152), (230, 212, 156), (236, 234, 226)]  # 분홍·초록·노랑·하양 (12-13 사용자 "너무 쨍해" → 빛바랜 파스텔)
 
 
 def tex_facade(pw=512, ph=640, seed=1):
@@ -163,7 +163,7 @@ def tex_facade(pw=512, ph=640, seed=1):
             fr = (lx < 0.16) | (lx > x1 - x0 - 0.16) | (lz < 0.16) | (lz > z1 - z0 - 0.16)
             mull = (np.abs(lx - (x1 - x0) / 2) < 0.07) | (np.abs(lz - (z1 - z0) * 0.72) < 0.07)
             sky = 0.75 + 0.25 * (lz / (z1 - z0))
-            glass = rgb(110, 146, 168) * sky[..., None]
+            glass = rgb(126, 148, 160) * sky[..., None]
             glass = mix(glass, rgb(205, 225, 235), sstep(0.55, 0.9, pfbm(U, V, 8, 3, seed + 5, 2)) * 0.35)
             # 커튼 (창마다 다르게: 왼쪽 반·오른쪽 반·없음)
             k = int(_h(int(c * 10), f, seed + 7) * 3)
@@ -185,7 +185,7 @@ def tex_tower(w=512, ht=1024, seed=11):
     x, z = U * 12 - 6, V * 27
     col = np.ones((ht, w, 3)) * rgb(240, 240, 234) * (0.93 + 0.08 * pfbm(U, V, 6, 12, seed, 4))[..., None]
     h = np.zeros_like(U)
-    blue = rgb(40, 96, 176)
+    blue = rgb(78, 106, 152)
     # 1층 현관 유리문
     door = (np.abs(x) < 3.2) & (z < 6.6)
     dfr = door & ((np.abs(x) > 3.0) | (z > 6.4) | (np.abs(x) < 0.1) | (np.abs(np.abs(x) - 1.6) < 0.08) | (np.abs(z - 5.0) < 0.08))
@@ -197,7 +197,7 @@ def tex_tower(w=512, ht=1024, seed=11):
     arch = ((np.abs(x) < r) & (z > 9.6) & (z < cz)) | ((np.hypot(x, z - cz) < r) & (z >= cz))
     inner = ((np.abs(x) < r - 0.35) & (z > 9.95) & (z < cz)) | ((np.hypot(x, z - cz) < r - 0.35) & (z >= cz))
     grid_l = (np.abs(x % 1.2 - 0.6) > 0.52) | (np.abs((z - 9.6) % 1.6 - 0.8) > 0.72)
-    glass = rgb(52, 108, 128) * (0.85 + 0.3 * pfbm(U, V, 4, 8, seed + 3, 2))[..., None]
+    glass = rgb(78, 108, 120) * (0.85 + 0.3 * pfbm(U, V, 4, 8, seed + 3, 2))[..., None]
     col = np.where(arch[..., None], blue, col)
     col = np.where((inner & ~grid_l)[..., None], glass, col)
     h -= inner * 0.15
@@ -213,7 +213,7 @@ def tex_roof(size=512, seed=21):
     """갈색 금속 기와 지붕: 세로 골 (v 방향 = 물매), 한 장 4 × 4"""
     U, V = grid(size)
     s = np.abs(np.sin(np.pi * U * 4))
-    col = np.ones((size, size, 3)) * rgb(122, 70, 62) * (0.82 + 0.22 * s)[..., None]
+    col = np.ones((size, size, 3)) * rgb(122, 86, 78) * (0.82 + 0.22 * s)[..., None]
     col *= (0.9 + 0.14 * pfbm(U, V, 4, 4, seed, 4))[..., None]
     rows = (V * 8) % 1
     col *= (1 - 0.18 * sstep(0.88, 1.0, rows))[..., None]
@@ -228,7 +228,7 @@ def tex_brick(size=512, seed=31):
     vv = (V * 12) % 1
     joint = (np.minimum(uu, 1 - uu) < 0.035) | (np.minimum(vv, 1 - vv) < 0.09)
     hue = _h(np.floor(U * 4 + 0.5 * (row % 2)).astype(np.int64), row.astype(np.int64), seed)
-    col = mix(np.ones((size, size, 3)) * rgb(150, 72, 58), rgb(118, 56, 46), hue)
+    col = mix(np.ones((size, size, 3)) * rgb(146, 88, 74), rgb(120, 72, 60), hue)
     col *= (0.88 + 0.18 * pfbm(U, V, 16, 16, seed + 2, 3))[..., None]
     col = np.where(joint[..., None], rgb(170, 160, 146), col)
     return col, to_normal(-joint.astype(float) * 0.02, 4, 4), 0.9 - 0.1 * joint
@@ -275,7 +275,7 @@ def tex_yard(size=1024, seed=61):
     return col, to_normal(blade * 0.01, 16, 16), 0.95 + 0 * U
 
 
-PAL = [(40, 52, 96), (52, 96, 186), (240, 240, 236), (192, 196, 200), (176, 172, 164), (96, 72, 52), (112, 192, 136), (204, 200, 192),
+PAL = [(62, 70, 96), (82, 108, 156), (240, 240, 236), (192, 196, 200), (176, 172, 164), (96, 72, 52), (146, 182, 150), (204, 200, 192),
        (244, 150, 44), (172, 92, 176), (226, 226, 226), (60, 70, 80), (222, 224, 228), (128, 62, 52), (226, 164, 150), (116, 92, 66)]
 NAVY, BLUE, WHITE, STEEL, CONC, BARK, GREEN, POT, ORANGE, PURPLE, NET, DARK, SILVER, COPING, SALMON, SOIL = range(16)
 
@@ -345,7 +345,7 @@ def tex_clock(size=256):
         return (s > -0.08) & (s < ln) & (t < w)
     hands = hand(math.radians(-60), 0.5, 0.05) | hand(math.radians(60), 0.72, 0.035)
     col = np.where(hands[..., None], rgb(30, 30, 40), col)
-    col = np.where((d > 0.92)[..., None], rgb(40, 96, 176), col)
+    col = np.where((d > 0.92)[..., None], rgb(78, 106, 152), col)
     return col, to_normal(np.zeros_like(U), 1, 1), 0.4 + 0 * U
 
 
