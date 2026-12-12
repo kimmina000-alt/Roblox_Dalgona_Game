@@ -505,7 +505,9 @@ def top(pre, stand=False):
         return
     box(gb, (0, -3.3, 2.99), (12.0, 1.6, 0.12), bev=0.03)  # 진열 선반 윗면 y 3.05
     box(gb, (0, -4.1, 3.12), (12.0, 0.08, 0.3), bev=0.02)  # 앞 턱
-    box(gb, (0, -2.85, 3.30), (12.0, 0.7, 0.5), bev=0.04)  # 계단 윗면 3.55
+    # 1298-3 (사용자 "상판 보이게"): 계단은 따로 Step. 출장 만들기 화면(Making/StageScene)은 작업대 판보다 0.12 넘게 솟은 부품을
+    # 숨기는데, 계단(윗면 3.55)이 Board에 있으면 윗판까지 같이 숨었음 → Board 윗면 = 윗판 3.40이라 이제 보임
+    box(grp(pre + "Step"), (0, -2.85, 3.30), (12.0, 0.7, 0.5), bev=0.04)  # 계단 윗면 3.55
     for x in (-6.0, 6.0):  # 선반 옆막이
         box(gb, (x, -3.3, 3.2), (0.08, 1.6, 0.4), bev=0.02, grain=1)
 
@@ -666,6 +668,7 @@ MATS = {
     "Fabric": material("CartFabric", fabric[0], fabric[1], fabric[2]),
 }
 MATS["ParasolMetal"] = MATS["Metal"]
+MATS["Step"] = MATS["Board"]
 MATS["ParasolWire"] = MATS["Tyre"]
 sign_col = np.ones((64, 128, 3)) * rgb(250, 240, 220)  # 크림 간판 바탕 (글씨는 Studio SurfaceGui)
 MATS["SignL"] = MATS["SignR"] = material("CartSign", sign_col, None, np.full((64, 128), 0.8))
