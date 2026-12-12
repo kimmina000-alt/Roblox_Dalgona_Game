@@ -608,7 +608,7 @@ for xx in (-4.6, 4.6):
 clock = grp("Sch_Clock")
 cz2, cr, n = 21.3, 2.0, 16
 ring = [(math.cos(2 * math.pi * j / n), math.sin(2 * math.pi * j / n)) for j in range(n)]
-clock.face([(cr * c, TY0 - 0.2, cz2 + cr * s) for c, s in ring][::-1], [(0.5 + 0.5 * c, 0.5 + 0.5 * s) for c, s in ring][::-1])
+clock.face([(cr * c, TY0 - 0.2, cz2 + cr * s) for c, s in ring], [(0.5 + 0.5 * c, 0.5 + 0.5 * s) for c, s in ring])  # 앞(-y)을 봄: Roblox는 뒷면을 안 그림
 tube(paint, [(cr * c, TY0 - 0.2, cz2 + cr * s) for c, s in ring + ring[:1]], 0.28, 6, BLUE, cap=False)
 # 청록 현관 지붕 (앞 끝 둥글게) + 크림 둥근 기둥
 palbox(paint, (-9, -7.3, 7.6), (9, TY0, 8.5), BLUE)
@@ -709,7 +709,7 @@ for s in (-1, 1):  # 작은 골대 2개 (양 끝에서 가운데를 봄)
         net.face(q, [pal(NET)] * 4)  # 한 면만 (Studio에서 반투명으로)
 gran = grp("Sch_Granite")
 for s in (-1, 1):  # 교문 돌기둥 (계단 2번 끝 양옆, 사진: 화강암 + 연어색 띠 + 초록 갓)
-    gx = s * 12.6
+    gx = s * 11.6  # 안쪽 면 = 마을 3층 난간 끝 (난간이 기둥 속으로 들어감)
     cuboid(gran, (gx - 1.6, Y0 + 0.6, ZY), (gx + 1.6, Y0 + 3.4, ZY + 5.4), None, {"-z", "+z"})
     palbox(paint, (gx - 1.45, Y0 + 0.75, ZY + 5.4), (gx + 1.45, Y0 + 3.25, ZY + 6.3), SALMON, {"-z"})
     palbox(paint, (gx - 2.2, Y0 + 0.1, ZY + 6.3), (gx + 2.2, Y0 + 3.9, ZY + 7.3), GREEN)
