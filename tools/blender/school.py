@@ -171,9 +171,9 @@ def tex_tower(w=512, ht=1024, seed=11):
     col = np.ones((ht, w, 3)) * rgb(248, 241, 226) * (0.94 + 0.08 * pfbm(U, V, 6, 12, seed, 5))[..., None]
     door = (np.abs(x) < 3.2) & (z < 6.6)
     col = np.where(door[..., None], mix(np.ones((ht, w, 3)) * rgb(150, 118, 88), rgb(255, 214, 150), sstep(0, 6, 6.6 - z) * 0.6), col)
-    cz, r = 15.6, 3.6
+    cz, r = 14.9, 3.4  # 시계와 안 겹치게 (2026-12-13)
     inner = ((np.abs(x) < r) & (z > 9.6) & (z < cz)) | ((np.hypot(x, z - cz) < r) & (z >= cz))
-    glass = mix(np.ones((ht, w, 3)) * rgb(150, 170, 172), rgb(255, 220, 160), sstep(9.6, 15, 15 - z + 9.6) * 0.5)
+    glass = mix(np.ones((ht, w, 3)) * rgb(196, 186, 168), rgb(240, 234, 220), sstep(9.6, 18.3, z))  # 교사 창과 같은 미색 유리
     col = np.where(inner[..., None], glass, col)
     return col, to_normal(pfbm(U, V, 30, 60, seed + 2, 2) * 0.01, 12, 27), 0.85 + 0 * U
 
@@ -590,14 +590,14 @@ for s_ in (-1, 1):  # 탑 모서리 기둥 + 띠
 palbox(paint, (-6.4, TY0 - 0.4, 8.0), (6.4, TY0, 8.45), BLUE, {"+y"})
 palbox(paint, (-6.5, TY0 - 0.5, TH - 0.6), (6.5, TY0, TH), WHITE, {"+y"})
 # 아치 창 테 (입체) + 창턱 + 살
-cz, r = 15.6, 3.6
-arch = [(-r, 9.6)] + [(-r * math.cos(t), cz + r * math.sin(t)) for t in np.linspace(0, math.pi, 9)] + [(r, 9.6)]
+cz, r = 14.9, 3.4  # 시계와 안 겹치게 (2026-12-13)
+arch = [(-r, 9.6)] + [(-r * math.cos(t), cz + r * math.sin(t)) for t in np.linspace(0, math.pi, 11)] + [(r, 9.6)]
 tube(paint, [(xx, TY0 - 0.2, zz) for xx, zz in arch], 0.26, 6, BLUE, cap=True)
 palbox(paint, (-r - 0.5, TY0 - 0.7, 9.25), (r + 0.5, TY0, 9.6), WHITE, {"+y"})
 for xx in (-1.2, 1.2):
     palbox(paint, (xx - 0.08, TY0 - 0.12, 9.6), (xx + 0.08, TY0, cz + math.sqrt(max(r * r - xx * xx, 0)) - 0.1), WHITE, {"+y"})
 for zz in (12.0, cz):
-    palbox(paint, (-r + 0.1, TY0 - 0.12, zz - 0.08), (r - 0.1, TY0, zz + 0.08), WHITE, {"+y"})
+    palbox(paint, (-r + 0.1, TY0 - 0.16, zz - 0.08), (r - 0.1, TY0, zz + 0.08), WHITE, {"+y"})  # 세로 살보다 살짝 앞 (겹친 면 검게 깜빡임 방지)
 # 현관 문틀 + 등 2개
 for a0, a1, z0, z1 in ((-3.5, -3.2, 0, 6.9), (3.2, 3.5, 0, 6.9), (-3.5, 3.5, 6.6, 6.9), (-0.08, 0.08, 0, 6.6)):
     palbox(paint, (a0, TY0 - 0.25, z0), (a1, TY0, z1), BLUE if a1 - a0 > 0.2 else WHITE, {"+y"})
@@ -606,7 +606,7 @@ for xx in (-4.6, 4.6):
     palbox(paint, (xx - 0.45, TY0 - 0.7, 5.6), (xx + 0.45, TY0 - 0.05, 5.85), NAVY)
 # 시계 (둥근 청록 테 + 작은 차양)
 clock = grp("Sch_Clock")
-cz2, cr, n = 20.9, 2.1, 16
+cz2, cr, n = 21.3, 2.0, 16
 ring = [(math.cos(2 * math.pi * j / n), math.sin(2 * math.pi * j / n)) for j in range(n)]
 clock.face([(cr * c, TY0 - 0.2, cz2 + cr * s) for c, s in ring][::-1], [(0.5 + 0.5 * c, 0.5 + 0.5 * s) for c, s in ring][::-1])
 tube(paint, [(cr * c, TY0 - 0.2, cz2 + cr * s) for c, s in ring + ring[:1]], 0.28, 6, BLUE, cap=False)
